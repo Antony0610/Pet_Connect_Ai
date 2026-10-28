@@ -221,6 +221,29 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           callback: (payload) {
             debugPrint('Realtime web inquiry received in Flutter: ${payload.eventType}');
             _syncWithSupabase();
+            if (payload.eventType == PostgresChangeEvent.insert && mounted) {
+              final record = payload.newRecord;
+              final applicantName = record['applicant_name']?.toString() ?? 'An applicant';
+              final message = record['message']?.toString() ?? 'New adoption application';
+              NotificationService.instance.showNotification(
+                id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+                title: 'New Adoption Application Received!',
+                body: '$applicantName submitted an application from the web portal: "$message"',
+                isUrgent: false,
+              );
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('🐾 New adoption application received from $applicantName!'),
+                  backgroundColor: const Color(0xFF10B981),
+                  behavior: SnackBarBehavior.floating,
+                  action: SnackBarAction(
+                    label: 'Review',
+                    textColor: Colors.white,
+                    onPressed: _openMyInquiriesModal,
+                  ),
+                ),
+              );
+            }
           },
         )
         ..subscribe();
@@ -391,52 +414,117 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 'image_url': uploadedUrl,
                 'images': [uploadedUrl],
                 'status': 'active',
+                'owner_id': _currentUserId,
               });
             } catch (e) {
               debugPrint('Auto-migration error: $e');
             }
           }
         }
-      }
 
-      // 2. Fetch live inquiries for this user's listed pets
-      final currentUid = _currentUserId;
-      if (currentUid != 'anon') {
-        final inquiries = await client
-            .from('adoption_inquiries')
-            .select('*, adoption_listings!inner(owner_id, name, species)')
-            .eq('adoption_listings.owner_id', currentUid)
-            .order('created_at', ascending: false);
-
-        if (inquiries.isNotEmpty && mounted) {
-          final List<Map<String, dynamic>> cloudInquiries = [];
-          for (final inq in inquiries) {
-            final m = inq;
-            final listing = m['adoption_listings'] as Map<String, dynamic>?;
-            cloudInquiries.add({
-              'id': m['id']?.toString() ?? '',
-              'petId': m['listing_id']?.toString() ?? '',
-              'petName': listing?['name']?.toString() ?? 'Your Pet',
-              'petSpecies': listing?['species']?.toString() ?? 'Companion',
-              'shelter': 'Your Listing',
-              'adopterName': m['applicant_name']?.toString() ?? 'Applicant',
-              'adopterPhone': m['applicant_phone']?.toString() ?? '',
-              'housingType': m['living_arrangement']?.toString() ?? m['housing_type']?.toString() ?? 'Home',
-              'message': m['message']?.toString() ?? '',
-              'timestamp': m['created_at']?.toString() ?? DateTime.now().toIso8601String(),
-              'status': m['status']?.toString() ?? 'Under Review',
-              'isMyListedPet': true,
-            });
-          }
-
-          final existingInqIds = _receivedInquiries.map((i) => i['id']?.toString()).toSet();
-          final fresh = cloudInquiries.where((i) => !existingInqIds.contains(i['id'])).toList();
-          if (fresh.isNotEmpty && mounted) {
-            setState(() {
-              _receivedInquiries = [...fresh, ..._receivedInquiries];
-            });
+        // If cloud adoption_listings was empty, auto-seed default candidates so both web portal and mobile share real DB rows
+        if (listings.isEmpty) {
+          for (final defPet in _defaultCandidates) {
+            try {
+              await client.from('adoption_listings').insert({
+                'id': defPet.id,
+                'name': defPet.name.trim(),
+                'species': defPet.species.toLowerCase().trim(),
+                'breed': defPet.breed.trim(),
+                'age': defPet.age.trim(),
+                'description': defPet.description,
+                'location': defPet.shelter,
+                'contact_phone': defPet.contactPhone ?? '+91 98470 12345',
+                'adoption_fee': 'Free / Loving Home',
+                'is_vaccinated': true,
+                'temperament': defPet.personality,
+                'personality_traits': defPet.personality,
+                'image_url': defPet.imageUrl,
+                'images': [defPet.imageUrl],
+                'status': 'active',
+                'owner_id': _currentUserId,
+              });
+            } catch (e) {
+              debugPrint('Default candidate seed notice: $e');
+            }
           }
         }
+      }
+
+      // 2. Fetch live adoption inquiries (web portal applications and in-app requests)
+      try {
+        final inquiries = await client
+            .from('adoption_inquiries')
+            .select('*, adoption_listings(id, owner_id, name, species, location, image_url)')
+            .order('created_at', ascending: false)
+            .limit(50);
+
+        if (mounted) {
+          final List<Map<String, dynamic>> cloudInquiries = [];
+          for (final inq in inquiries) {
+            final m = inq as Map<String, dynamic>;
+            final listing = m['adoption_listings'] as Map<String, dynamic>?;
+            final listingId = m['listing_id']?.toString() ?? '';
+
+            // Resolve pet name & details
+            final localCandidate = _allCandidates.where((c) => c.id == listingId).firstOrNull;
+            String petName = listing?['name']?.toString() ?? localCandidate?.name ?? '';
+            final petSpecies = listing?['species']?.toString() ?? localCandidate?.species ?? 'Companion';
+            final shelter = listing?['location']?.toString() ?? localCandidate?.shelter ?? 'PetConnect Rescue Network';
+            final ownerId = listing?['owner_id']?.toString() ?? localCandidate?.ownerId;
+            final msg = m['message']?.toString() ?? '';
+
+            if (petName.isEmpty) {
+              final match = RegExp(r'for\s+([A-Za-z0-9\s]+?)(?:\s*\(|\s*\[|\s*from|\.)', caseSensitive: false).firstMatch(msg);
+              if (match != null && match.group(1) != null) {
+                petName = match.group(1)!.trim();
+              } else {
+                petName = 'Rescue Pet';
+              }
+            }
+
+            final isOwned = (ownerId != null && ownerId == _currentUserId) ||
+                (localCandidate != null && localCandidate.isUserListed);
+
+            final rawStatus = m['status']?.toString() ?? 'pending';
+            final displayStatus = rawStatus.toLowerCase() == 'pending'
+                ? 'Pending Review'
+                : (rawStatus.toLowerCase() == 'approved'
+                    ? 'Approved'
+                    : (rawStatus.toLowerCase() == 'rejected' ? 'Declined' : rawStatus));
+
+            cloudInquiries.add({
+              'id': m['id']?.toString() ?? '',
+              'petId': listingId,
+              'petName': petName,
+              'petSpecies': petSpecies,
+              'shelter': shelter,
+              'adopterName': m['applicant_name']?.toString() ?? 'Web Applicant',
+              'adopterPhone': m['applicant_phone']?.toString() ?? '',
+              'housingType': m['living_arrangement']?.toString() ?? m['housing_type']?.toString() ?? 'Home',
+              'message': msg,
+              'timestamp': m['created_at']?.toString() ?? DateTime.now().toIso8601String(),
+              'status': displayStatus,
+              'isMyListedPet': isOwned,
+              'isWebInquiry': true,
+            });
+          }
+
+          final existingIds = cloudInquiries.map((e) => e['id']?.toString()).toSet();
+          final merged = [
+            ...cloudInquiries,
+            ..._receivedInquiries.where((e) => !existingIds.contains(e['id']?.toString())),
+          ];
+
+          setState(() {
+            _receivedInquiries = merged;
+          });
+
+          final prefs = ref.read(sharedPreferencesProvider);
+          await prefs.setString(_receivedInquiriesKey, jsonEncode(merged));
+        }
+      } catch (e) {
+        debugPrint('Supabase inquiries sync notice: $e');
       }
     } catch (e) {
       debugPrint('Supabase adoption sync notice: $e');
@@ -1228,9 +1316,23 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Inquiry for $petName',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1F2937)),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                        ),
+                        child: const Text('WEB INQUIRY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+                      ),
+                      Text(
+                        'Inquiry for $petName',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1F2937)),
+                      ),
+                    ],
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1276,6 +1378,20 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                       label: Text('Call $phone', style: const TextStyle(fontSize: 11)),
                     ),
                     const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        final clean = phone.replaceAll(RegExp(r'[^\d]'), '');
+                        final msg = 'Hello $applicantName, regarding your PetConnect AI adoption application for $petName...';
+                        ExternalActions.openUrl('https://wa.me/$clean?text=${Uri.encodeComponent(msg)}');
+                      },
+                      icon: const Icon(Icons.chat_bubble_outline, size: 14, color: Color(0xFF10B981)),
+                      label: const Text('WhatsApp', style: TextStyle(fontSize: 11)),
+                    ),
                   ],
                   const Spacer(),
                   if (status != 'Approved')
@@ -1724,6 +1840,96 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // ── LIVE INCOMING ADOPTION APPLICATIONS ALERT ─────────
+                if (_receivedInquiries.isNotEmpty) ...[
+                  InkWell(
+                    onTap: _openMyInquiriesModal,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [const Color(0xFF064E3B), const Color(0xFF065F46)]
+                              : [const Color(0xFFECFDF5), const Color(0xFFD1FAE5)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.mark_email_unread_rounded, color: Colors.white, size: 20),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${_receivedInquiries.length} Adoption ${_receivedInquiries.length == 1 ? "Application" : "Applications"} Received!',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: isDark ? const Color(0xFFD1FAE5) : const Color(0xFF065F46),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF10B981),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text('LIVE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Latest from ${_receivedInquiries.first['adopterName'] ?? "Applicant"} for ${_receivedInquiries.first['petName'] ?? "Pet"}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF047857),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text('Review', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+
                 // ── AI COMPANION MATCHER HERO CARD ────────────────
                 AiGradientBorderCard(
                   child: Column(

@@ -16,7 +16,10 @@ import {
   Share2,
   Info,
   CheckCircle,
-  ExternalLink
+  ExternalLink,
+  RefreshCw,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
@@ -26,79 +29,103 @@ interface AdoptionPageProps {
   navigate: (route: string) => void;
 }
 
-const RESCUE_PROFILES: AdoptionProfile[] = [
+const DEFAULT_RESCUE_PROFILES: AdoptionProfile[] = [
   {
-    id: 'adopt-01',
-    name: 'Bruno',
-    species: 'Dog',
-    breed: 'Indie Hound Cross',
-    age: '1.5 years',
-    gender: 'Male',
-    shelter_name: 'Hope Animal Rescue Trust',
-    location: 'Kochi, Kerala',
-    image_url: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-    personality: ['Playful', 'Affectionate', 'Good with Kids', 'Leash Trained'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Rescued during monsoon flooding; fully rehabilitated with high energy and deep loyalty. Adores evening jogs and belly rubs.',
-    contact_phone: '+91 98470 12345',
-  },
-  {
-    id: 'adopt-02',
-    name: 'Mochi',
-    species: 'Cat',
-    breed: 'Domestic Longhair Mix',
-    age: '8 months',
-    gender: 'Female',
-    shelter_name: 'Paws & Whiskers Sanctuary',
-    location: 'Aluva, Kerala',
-    image_url: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=600&q=80',
-    personality: ['Gentle', 'Quiet Purrer', 'Loves Sunbeams', 'Litter Trained'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Gentle soul discovered at a local tea plantation. Soft purrs when brushed, ideal for calm apartment living.',
-    contact_phone: '+91 98470 54321',
-  },
-  {
-    id: 'adopt-03',
-    name: 'Simba',
-    species: 'Dog',
-    breed: 'Golden Retriever Mix',
-    age: '2 years',
-    gender: 'Male',
-    shelter_name: 'Cochin Pet Welfare Center',
-    location: 'Ernakulam, Kerala',
-    image_url: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=600&q=80',
-    personality: ['Swimming Lover', 'Fetch Champion', 'Gentle Giant'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Surrendered due to family relocation. Outstanding recall obedience, loves swimming and human companionship.',
-    contact_phone: '+91 98470 12345',
-  },
-  {
-    id: 'adopt-04',
+    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1001',
     name: 'Bella',
     species: 'Dog',
-    breed: 'Border Collie Cross',
-    age: '1 year',
+    breed: 'Golden Retriever',
+    age: '2 yrs',
     gender: 'Female',
-    shelter_name: 'Hope Animal Rescue Trust',
-    location: 'Kochi, Kerala',
-    image_url: 'https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=600&q=80',
-    personality: ['Agile', 'Quick Learner', 'Curious', 'Frisbee Enthusiast'],
+    shelter_name: 'Bangalore Animal Rescue & Care',
+    location: 'Bengaluru / Indiranagar',
+    image_url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=80',
+    personality: ['Gentle', 'Kid Friendly', 'Active', 'Leash Trained'],
     vaccinated: true,
     neutered: true,
     microchipped: true,
-    story: 'Energetic and whip-smart. Thrives when learning new commands and will make an incredible trail running buddy.',
-    contact_phone: '+91 98470 12345',
+    story: 'Loving, gentle, and highly trainable. Thrives with daily walks and a caring family. Fully vetted and ready for adoption.',
+    contact_phone: '+91 98765 43210',
+    adoption_fee: 'Free / Loving Home',
+  },
+  {
+    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1002',
+    name: 'Oliver',
+    species: 'Cat',
+    breed: 'Short-hair Tabby',
+    age: '3 mos',
+    gender: 'Male',
+    shelter_name: 'Feline Haven Rescue',
+    location: 'Koramangala, Bengaluru',
+    image_url: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=800&q=80',
+    personality: ['Playful', 'Affectionate', 'Litter Trained', 'Curious'],
+    vaccinated: true,
+    neutered: true,
+    microchipped: true,
+    story: 'Energetic kitten who loves climbing and catnip toys. Gets along great with other pets and purrs gently when brushed.',
+    contact_phone: '+91 98111 22334',
+    adoption_fee: 'Free / Loving Home',
+  },
+  {
+    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1003',
+    name: 'Charlie',
+    species: 'Dog',
+    breed: 'Beagle Mix Puppy',
+    age: '4 mos',
+    gender: 'Male',
+    shelter_name: 'Hope for Paws Foundation',
+    location: 'Whitefield, Bengaluru',
+    image_url: 'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?auto=format&fit=crop&w=800&q=80',
+    personality: ['Curious', 'Food Motivated', 'Social', 'Playful'],
+    vaccinated: true,
+    neutered: true,
+    microchipped: true,
+    story: 'Sweet Beagle puppy with a keen nose for adventure. Vaccinated and ready for a loving home with plenty of backyard playtime.',
+    contact_phone: '+91 97444 55667',
+    adoption_fee: 'Free / Loving Home',
+  },
+  {
+    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1004',
+    name: 'Luna',
+    species: 'Cat',
+    breed: 'Calico Cat',
+    age: '1 yr',
+    gender: 'Female',
+    shelter_name: 'Community Pet Welfare',
+    location: 'HSR Layout, Bengaluru',
+    image_url: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=800&q=80',
+    personality: ['Calm', 'Independent', 'Cuddle Bug', 'Quiet Purrer'],
+    vaccinated: true,
+    neutered: true,
+    microchipped: true,
+    story: 'Quiet and sweet companion who enjoys sunny window sills and gentle scratches. Perfectly adapted to peaceful apartment living.',
+    contact_phone: '+91 96555 88990',
+    adoption_fee: 'Free / Loving Home',
+  },
+  {
+    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1005',
+    name: 'Rocky',
+    species: 'Dog',
+    breed: 'Indian Pariah (Indie)',
+    age: '1.5 yrs',
+    gender: 'Male',
+    shelter_name: 'Compassion Unlimited Plus Action (CUPA)',
+    location: 'Kochi / Bengaluru',
+    image_url: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80',
+    personality: ['Extremely Resilient', 'Loyal', 'Tropical Adapted', 'Protective'],
+    vaccinated: true,
+    neutered: true,
+    microchipped: true,
+    story: 'Healthy, highly intelligent native Indie. Perfectly adapted to local climate with natural disease resistance and unwavering family loyalty.',
+    contact_phone: '+91 94000 12345',
+    adoption_fee: 'Free / Loving Home',
   },
 ];
 
 export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
-  const [pets, setPets] = useState<AdoptionProfile[]>(RESCUE_PROFILES);
+  const [pets, setPets] = useState<AdoptionProfile[]>(DEFAULT_RESCUE_PROFILES);
+  const [loadingPets, setLoadingPets] = useState<boolean>(true);
+  const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
   const [filterSpecies, setFilterSpecies] = useState<'All' | 'Dog' | 'Cat'>('All');
   
   // Single Pet Deep Link / Dedicated Page view state
@@ -109,8 +136,126 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   const [applicantName, setApplicantName] = useState('');
   const [applicantPhone, setApplicantPhone] = useState('');
   const [applicantHomeType, setApplicantHomeType] = useState('Apartment');
+  const [applicantMessage, setApplicantMessage] = useState('');
+  const [submittingInquiry, setSubmittingInquiry] = useState(false);
+  const [inquiryError, setInquiryError] = useState<string | null>(null);
   const [inquirySubmitted, setInquirySubmitted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Fetch real adoptable pets from Supabase database
+  const fetchPetsFromDatabase = async () => {
+    try {
+      // 1. Primary: Fetch active listings from Supabase adoption_listings table
+      const { data: listings, error: listingsError } = await supabase
+        .from('adoption_listings')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (listings && listings.length > 0) {
+        const activeListings = listings.filter((l: any) => l.status !== 'adopted');
+        if (activeListings.length > 0) {
+          const mappedListings: AdoptionProfile[] = activeListings.map((l: any) => ({
+            id: l.id,
+            name: l.name || 'Companion',
+            species: l.species ? (l.species.charAt(0).toUpperCase() + l.species.slice(1).toLowerCase()) : 'Dog',
+            breed: l.breed || 'Rescue Companion',
+            age: l.age || '1 - 2 yrs',
+            gender: l.gender || l.sex || 'Companion',
+            shelter_name: l.shelter || (l.location?.includes('Shelter') || l.location?.includes('Rescue') || l.location?.includes('Trust') || l.location?.includes('CUPA') || l.location?.includes('Foundation') ? l.location : 'PetConnect Rescue Network'),
+            location: l.location || 'Kerala, India',
+            image_url: l.image_url || (Array.isArray(l.images) && l.images[0]) || (l.species?.toLowerCase() === 'cat' ? 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=600&q=80' : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80'),
+            personality: Array.isArray(l.temperament) && l.temperament.length > 0 
+              ? l.temperament 
+              : (Array.isArray(l.personality_traits) && l.personality_traits.length > 0 
+                  ? l.personality_traits 
+                  : ['Loving', 'Healthy', 'Vaccinated']),
+            vaccinated: l.is_vaccinated ?? true,
+            neutered: l.is_neutered ?? true,
+            microchipped: l.is_microchipped ?? (l.microchip_id != null ? Boolean(l.microchip_id) : true),
+            story: l.description || `Meet ${l.name}. Rescued and clinically vetted on PetConnect AI, waiting for a loving forever home.`,
+            contact_phone: l.contact_phone || '+91 89219 98733',
+            adoption_fee: l.adoption_fee || 'Free / Loving Home',
+          }));
+
+          setPets(mappedListings);
+          setIsLiveDb(true);
+          setLoadingPets(false);
+          return;
+        }
+      }
+
+      if (listingsError) {
+        console.warn('Notice querying adoption_listings:', listingsError.message);
+      }
+
+      // 2. Secondary fallback: Check registered pets in pets table
+      const { data: dbPets } = await supabase
+        .from('pets')
+        .select('*, profiles:owner_id(full_name, city, phone)')
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (dbPets && dbPets.length > 0) {
+        const mappedPets: AdoptionProfile[] = dbPets.map((p: any) => {
+          const owner = p.profiles || {};
+          return {
+            id: p.id,
+            name: p.name || 'Companion',
+            species: p.species ? (p.species.charAt(0).toUpperCase() + p.species.slice(1).toLowerCase()) : 'Dog',
+            breed: p.breed || 'Standard Breed',
+            age: p.date_of_birth ? `${Math.max(1, Math.round((Date.now() - new Date(p.date_of_birth).getTime()) / (365 * 24 * 3600 * 1000)))} yrs` : 'Young Adult',
+            gender: p.gender || p.sex || 'Companion',
+            shelter_name: owner.full_name || 'PetConnect Community',
+            location: owner.city || 'Kerala, India',
+            image_url: p.image_url || (p.species?.toLowerCase() === 'cat' ? 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=600&q=80' : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80'),
+            personality: Array.isArray(p.personality) && p.personality.length > 0 ? p.personality : ['Friendly', 'Healthy', 'Vaccinated'],
+            vaccinated: true,
+            neutered: true,
+            microchipped: !!p.microchip_id,
+            story: `Registered companion ${p.name} on PetConnect AI. Looking for an affectionate forever home.`,
+            contact_phone: owner.phone || '+91 89219 98733',
+            adoption_fee: 'Free / Loving Home',
+          };
+        });
+
+        setPets(mappedPets);
+        setIsLiveDb(true);
+        setLoadingPets(false);
+        return;
+      }
+
+      // 3. Fallback to default candidate catalog with authoritative UUIDs
+      setPets(DEFAULT_RESCUE_PROFILES);
+      setIsLiveDb(false);
+    } catch (err) {
+      console.warn('Error fetching live adoption pets from database:', err);
+      setPets(DEFAULT_RESCUE_PROFILES);
+      setIsLiveDb(false);
+    } finally {
+      setLoadingPets(false);
+    }
+  };
+
+  // Initial load and Realtime listener on adoption_listings
+  useEffect(() => {
+    fetchPetsFromDatabase();
+
+    const channel = supabase
+      .channel('public:adoption_listings')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'adoption_listings' },
+        () => {
+          fetchPetsFromDatabase();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   // Handle URL deep link check on load and popstate
   useEffect(() => {
@@ -155,9 +300,44 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
         return;
       }
 
-      // 2. Fetch from Supabase pets table or construct profile
+      // 2. Fetch from Supabase adoption_listings or pets table
       const fetchCloudPet = async (cleanId: string) => {
         try {
+          // Check adoption_listings first
+          const { data: listingRow } = await supabase
+            .from('adoption_listings')
+            .select('*')
+            .eq('id', cleanId)
+            .maybeSingle();
+
+          if (listingRow) {
+            const cloudProfile: AdoptionProfile = {
+              id: listingRow.id,
+              name: listingRow.name || pName || 'Companion',
+              species: listingRow.species ? (listingRow.species.charAt(0).toUpperCase() + listingRow.species.slice(1)) : (pSpecies || 'Dog'),
+              breed: listingRow.breed || pBreed || 'Standard Breed',
+              age: listingRow.age || pAge || '1 - 2 yrs',
+              gender: listingRow.gender || pGender || 'Not Specified',
+              shelter_name: pShelter || listingRow.location || 'PetConnect Rescue Network',
+              location: pLocation || listingRow.location || 'Kerala, India',
+              image_url: listingRow.image_url || (Array.isArray(listingRow.images) && listingRow.images[0]) || pImg || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
+              personality: Array.isArray(listingRow.temperament) && listingRow.temperament.length > 0 
+                ? listingRow.temperament 
+                : (Array.isArray(listingRow.personality_traits) && listingRow.personality_traits.length > 0
+                    ? listingRow.personality_traits
+                    : ['Clinically Vetted', 'Healthy', 'Adoption Ready']),
+              vaccinated: listingRow.is_vaccinated ?? true,
+              neutered: true,
+              microchipped: true,
+              story: listingRow.description || pStory || `Meet ${listingRow.name}. Rescued and vetted on PetConnect AI, waiting for a warm forever home.`,
+              contact_phone: listingRow.contact_phone || pPhone || '+91 89219 98733',
+              adoption_fee: listingRow.adoption_fee || 'Free / Loving Home',
+            };
+            setSelectedPetForDetail(cloudProfile);
+            return;
+          }
+
+          // Check pets table
           const { data: petRow } = await supabase
             .from('pets')
             .select('*, profiles:owner_id(full_name, city, phone)')
@@ -239,29 +419,77 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
     filterSpecies === 'All' ? true : p.species === filterSpecies
   );
 
-  const handleApply = (e: React.FormEvent) => {
+  const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!applicantName || !applicantPhone) return;
+    const targetPet = selectedPet || selectedPetForDetail;
+    if (!applicantName.trim() || !applicantPhone.trim() || !targetPet) return;
 
-    // Trigger celebration confetti
+    setSubmittingInquiry(true);
+    setInquiryError(null);
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetPet.id);
+    const customMsg = applicantMessage.trim();
+    const messageContent = customMsg 
+      ? `Web Application for ${targetPet.name} (${targetPet.breed}): "${customMsg}" | Housing: ${applicantHomeType} | Contact: ${applicantPhone.trim()}`
+      : `Web Application for ${targetPet.name} (${targetPet.breed}) from ${applicantHomeType}. Phone: ${applicantPhone.trim()}`;
+
     try {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#10B981', '#06B6D4', '#F59E0B', '#FFFFFF'],
-      });
-    } catch (_e) {
-      // Confetti fallback
-    }
+      // 1. Prepare Supabase adoption_inquiries payload
+      const payload: Record<string, any> = {
+        applicant_name: applicantName.trim(),
+        applicant_phone: applicantPhone.trim(),
+        living_arrangement: applicantHomeType,
+        housing_type: applicantHomeType,
+        message: messageContent,
+        status: 'pending',
+      };
 
-    setInquirySubmitted(true);
-    setTimeout(() => {
-      setInquirySubmitted(false);
-      setSelectedPet(null);
-      setApplicantName('');
-      setApplicantPhone('');
-    }, 2500);
+      if (isUuid) {
+        payload.listing_id = targetPet.id;
+      }
+
+      // Try inserting into adoption_inquiries table
+      let { error: insertErr } = await supabase
+        .from('adoption_inquiries')
+        .insert([payload]);
+
+      // If foreign key constraint failed on listing_id, retry without listing_id so record is preserved
+      if (insertErr && payload.listing_id && (insertErr.code === '23503' || insertErr.message.includes('foreign key'))) {
+        delete payload.listing_id;
+        const retryResult = await supabase
+          .from('adoption_inquiries')
+          .insert([payload]);
+        insertErr = retryResult.error;
+      }
+
+      if (insertErr) {
+        throw new Error(insertErr.message);
+      }
+
+      // Trigger celebration confetti
+      try {
+        confetti({
+          particleCount: 100,
+          spread: 80,
+          origin: { y: 0.6 },
+          colors: ['#10B981', '#06B6D4', '#F59E0B', '#FFFFFF'],
+        });
+      } catch (_e) {}
+
+      setInquirySubmitted(true);
+      setTimeout(() => {
+        setInquirySubmitted(false);
+        setSelectedPet(null);
+        setApplicantName('');
+        setApplicantPhone('');
+        setApplicantMessage('');
+      }, 3500);
+    } catch (err: any) {
+      console.error('Failed to submit adoption application:', err);
+      setInquiryError(err.message || 'Failed to submit application to database. Please check your connection.');
+    } finally {
+      setSubmittingInquiry(false);
+    }
   };
 
   const handleSharePet = (pet: AdoptionProfile) => {
@@ -646,10 +874,10 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                 <div style={{ textAlign: 'center', padding: '24px 0' }}>
                   <CheckCircle2 size={54} color="var(--primary)" style={{ margin: '0 auto 16px' }} />
                   <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>
-                    Adoption Inquiry Dispatched!
+                    Adoption Application Dispatched to App!
                   </h3>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: '1.6' }}>
-                    {selectedPet.shelter_name} has received your inquiry for <strong>{selectedPet.name}</strong>. Their coordinator will reach out via WhatsApp / Call within 24 hours to schedule a meet-and-greet!
+                    {selectedPet.shelter_name} and the guardian have received your inquiry for <strong>{selectedPet.name}</strong> directly in their PetConnect AI mobile app. Their coordinator will reach out via WhatsApp / Call within 24 hours to schedule a meet-and-greet!
                   </p>
                 </div>
               ) : (
@@ -708,7 +936,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     />
                   </div>
 
-                  <div style={{ marginBottom: '24px' }}>
+                  <div style={{ marginBottom: '16px' }}>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                       Home Environment
                     </label>
@@ -731,8 +959,39 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     </select>
                   </div>
 
+                  <div style={{ marginBottom: '20px' }}>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                      Personal Note / Experience (Optional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Tell the shelter a little about yourself, family, or past pet experience..."
+                      value={applicantMessage}
+                      onChange={(e) => setApplicantMessage(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        border: '1px solid var(--border-medium)',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.9rem',
+                        resize: 'vertical',
+                        fontFamily: 'inherit',
+                      }}
+                    />
+                  </div>
+
+                  {inquiryError && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#FCA5A5', fontSize: '0.85rem', marginBottom: '16px' }}>
+                      <AlertCircle size={16} />
+                      <span>{inquiryError}</span>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
+                    disabled={submittingInquiry}
                     style={{
                       width: '100%',
                       padding: '14px',
@@ -743,10 +1002,25 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                       fontSize: '0.96rem',
                       boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                       border: 'none',
-                      cursor: 'pointer',
+                      cursor: submittingInquiry ? 'not-allowed' : 'pointer',
+                      opacity: submittingInquiry ? 0.7 : 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
                     }}
                   >
-                    Submit Adoption Application
+                    {submittingInquiry ? (
+                      <>
+                        <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+                        <span>Transmitting to PetConnect AI App...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={18} />
+                        <span>Submit Adoption Application</span>
+                      </>
+                    )}
                   </button>
                 </form>
               )}
@@ -763,22 +1037,35 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   return (
     <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '40px 24px 80px' }}>
       {/* Header */}
-      <div style={{ marginBottom: '40px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px' }}>
+      <div style={{ marginBottom: '36px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px' }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontSize: '0.85rem', fontFamily: 'var(--font-mono)', fontWeight: 700, marginBottom: '10px' }}>
-            <HeartHandshake size={16} />
-            <span>VERIFIED SHELTER ADOPTION PIPELINE</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', color: 'var(--primary)', fontSize: '0.85rem', fontFamily: 'var(--font-mono)', fontWeight: 700, marginBottom: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <HeartHandshake size={16} />
+              <span>VERIFIED SHELTER ADOPTION PIPELINE</span>
+            </div>
+            {isLiveDb ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#34D399', padding: '3px 10px', borderRadius: '20px', fontSize: '0.74rem' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block' }}></span>
+                LIVE DATABASE ({pets.length} PETS)
+              </span>
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#FBBF24', padding: '3px 10px', borderRadius: '20px', fontSize: '0.74rem' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B', display: 'inline-block' }}></span>
+                LOCAL CATALOG ({pets.length} PETS)
+              </span>
+            )}
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, letterSpacing: '-0.03em' }}>
             Find Your Lifelong Companion
           </h1>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', fontSize: '1rem', marginTop: '8px' }}>
-            Every companion below is clinically vetted, microchipped, fully vaccinated, and registered with an active PetConnect AI Sovereign Health Pass.
+          <p style={{ color: 'var(--text-secondary)', maxWidth: '640px', fontSize: '1rem', marginTop: '8px', lineHeight: '1.6' }}>
+            Every companion below is clinically vetted, microchipped, fully vaccinated, and registered on PetConnect AI. Applications submitted here notify the shelter and guardian directly inside their mobile app.
           </p>
         </div>
 
-        {/* Filter Tabs */}
-        <div style={{ display: 'flex', gap: '8px' }}>
+        {/* Filter Tabs and Refresh */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {(['All', 'Dog', 'Cat'] as const).map(sp => (
             <button
               key={sp}
@@ -797,10 +1084,59 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               {sp === 'All' ? 'All Companions' : `${sp}s`}
             </button>
           ))}
+
+          <button
+            onClick={fetchPetsFromDatabase}
+            disabled={loadingPets}
+            title="Refresh database listings"
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+              color: 'var(--text-secondary)',
+              border: '1px solid var(--border-subtle)',
+              cursor: loadingPets ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <RefreshCw size={14} style={{ animation: loadingPets ? 'spin 1s linear infinite' : 'none' }} />
+            <span>{loadingPets ? 'Syncing...' : 'Refresh'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Grid of Pets */}
+      {/* Loading State or Grid of Pets */}
+      {loadingPets ? (
+        <div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-secondary)' }}>
+          <Loader2 size={36} color="var(--primary)" style={{ margin: '0 auto 16px', animation: 'spin 1s linear infinite' }} />
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px' }}>Fetching Live Adoption Listings...</h3>
+          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Querying Supabase PostgreSQL real-time database.</p>
+        </div>
+      ) : filteredPets.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-secondary)' }}>
+          <Info size={40} color="var(--text-muted)" style={{ margin: '0 auto 16px' }} />
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px' }}>No {filterSpecies}s Available Currently</h3>
+          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '20px' }}>Try switching to "All Companions" or check back shortly.</p>
+          <button
+            onClick={() => setFilterSpecies('All')}
+            style={{
+              padding: '10px 20px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--primary)',
+              color: '#FFFFFF',
+              border: 'none',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Show All Companions
+          </button>
+        </div>
+      ) : (
       <div 
         style={{
           display: 'grid',
@@ -937,6 +1273,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
           </div>
         ))}
       </div>
+      )}
 
       {/* Adoption Application Modal */}
       {selectedPet && (
@@ -970,10 +1307,10 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               <div style={{ textAlign: 'center', padding: '24px 0' }}>
                 <CheckCircle2 size={54} color="var(--primary)" style={{ margin: '0 auto 16px' }} />
                 <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>
-                  Adoption Inquiry Dispatched!
+                  Adoption Application Dispatched to App!
                 </h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: '1.6' }}>
-                  {selectedPet.shelter_name} has received your inquiry for <strong>{selectedPet.name}</strong>. Their coordinator will reach out via WhatsApp / Call within 24 hours to schedule a meet-and-greet!
+                  {selectedPet.shelter_name} and the guardian have received your inquiry for <strong>{selectedPet.name}</strong> directly in their PetConnect AI mobile app. Their coordinator will reach out via WhatsApp / Call within 24 hours to schedule a meet-and-greet!
                 </p>
               </div>
             ) : (
@@ -1032,7 +1369,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   />
                 </div>
 
-                <div style={{ marginBottom: '24px' }}>
+                <div style={{ marginBottom: '16px' }}>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                     Home Environment
                   </label>
@@ -1055,8 +1392,39 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   </select>
                 </div>
 
+                <div style={{ marginBottom: '20px' }}>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                    Personal Note / Experience (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Tell the shelter a little about yourself, family, or past pet experience..."
+                    value={applicantMessage}
+                    onChange={(e) => setApplicantMessage(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      border: '1px solid var(--border-medium)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem',
+                      resize: 'vertical',
+                      fontFamily: 'inherit',
+                    }}
+                  />
+                </div>
+
+                {inquiryError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#FCA5A5', fontSize: '0.85rem', marginBottom: '16px' }}>
+                    <AlertCircle size={16} />
+                    <span>{inquiryError}</span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
+                  disabled={submittingInquiry}
                   style={{
                     width: '100%',
                     padding: '14px',
@@ -1067,10 +1435,25 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     fontSize: '0.96rem',
                     boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                     border: 'none',
-                    cursor: 'pointer',
+                    cursor: submittingInquiry ? 'not-allowed' : 'pointer',
+                    opacity: submittingInquiry ? 0.7 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
                   }}
                 >
-                  Submit Adoption Application
+                  {submittingInquiry ? (
+                    <>
+                      <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+                      <span>Transmitting to PetConnect AI App...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={18} />
+                      <span>Submit Adoption Application</span>
+                    </>
+                  )}
                 </button>
               </form>
             )}
