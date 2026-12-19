@@ -25,7 +25,7 @@ class GlassCard extends StatelessWidget {
     this.padding = AppSpacing.cardPadding,
     this.borderRadius = AppRadius.brSection,
     this.onTap,
-    this.blurSigma = 20,
+    this.blurSigma = 10,
     this.clipContent = true,
     super.key,
   });
@@ -99,9 +99,7 @@ class GlassCard extends StatelessWidget {
           isDark ? Brightness.dark : Brightness.light,
         ),
       ),
-      child: clipContent
-          ? blurred
-          : ClipRRect(borderRadius: borderRadius, child: blurred),
+      child: clipContent ? blurred : surfaceLayer,
     );
   }
 }

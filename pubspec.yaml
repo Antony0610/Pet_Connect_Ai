@@ -39,8 +39,6 @@ dependencies:
   flutter_secure_storage: ^9.2.2
 
   # Push Notifications
-  firebase_messaging: ^15.1.5
-  firebase_core: ^3.8.1
   flutter_local_notifications: ^18.0.1
 
   # Maps (OpenStreetMap - Free & No API Key Required)
@@ -54,9 +52,6 @@ dependencies:
 
   # Connectivity
   connectivity_plus: ^6.1.2
-
-  # Environment Config
-  flutter_dotenv: ^5.2.1
 
   # Utilities
   intl: ^0.20.2
@@ -102,7 +97,6 @@ flutter:
   generate: true
 
   assets:
-    - .env
     - assets/images/
     - assets/icons/
     - assets/illustrations/

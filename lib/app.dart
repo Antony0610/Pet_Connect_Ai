@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,28 +17,64 @@ import 'package:petconnect_ai/router/app_router.dart';
 /// Consumes the router, locale, and theme from the provider graph. The bootstrapper
 /// overrides [appConfigProvider] and [supabaseClientProvider] at the root
 /// [ProviderScope] before [runApp], so everything downstream can read them.
-class App extends ConsumerWidget {
+class App extends ConsumerStatefulWidget {
   const App({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<App> createState() => _AppState();
+}
+
+class _AppState extends ConsumerState<App> {
+  StreamSubscription<String>? _notificationTapSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _notificationTapSub =
+        NotificationService.instance.onNotificationTap.listen((payload) {
+      if (!mounted) return;
+      if (payload.startsWith('/')) {
+        ref.read(routerProvider).push(payload);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _notificationTapSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // App-wide live listener for notifications to dispatch real Android OS status-bar notifications
     ref.listen<AsyncValue<UserNotification>>(
       liveUserNotificationsStreamProvider,
       (previous, next) {
         next.whenData((notif) {
-          final currentUserId = ref.read(supabaseClientProvider).auth.currentUser?.id;
-          if (currentUserId == null || currentUserId.isEmpty || notif.userId != currentUserId) {
+          final currentUserId =
+              ref.read(supabaseClientProvider).auth.currentUser?.id;
+          if (currentUserId == null ||
+              currentUserId.isEmpty ||
+              notif.userId != currentUserId) {
             return;
           }
-          ref.read(userNotificationsProvider.notifier).addLiveNotification(notif);
-          final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
+          ref
+              .read(userNotificationsProvider.notifier)
+              .addLiveNotification(notif);
           final type = notif.notificationType.toUpperCase();
-          final isUrgent = type == 'LOST_PET' || type == 'EMERGENCY' || type == 'CRITICAL';
+          final isUrgent =
+              type == 'LOST_PET' || type == 'EMERGENCY' || type == 'CRITICAL';
+          final payload = switch (type) {
+            'LOST_PET' || 'EMERGENCY' || 'CRITICAL' => '/owner/collar/tracking',
+            'ADOPTION_INQUIRY' || 'ADOPTION' => '/owner/community/adoption',
+            _ => '/owner/notifications',
+          };
           NotificationService.instance.showNotification(
-            id: id,
+            id: NotificationService.instance.nextNotificationId(),
             title: notif.title,
             body: notif.body,
+            payload: payload,
             isUrgent: isUrgent,
           );
         });
@@ -77,4 +115,3 @@ class App extends ConsumerWidget {
     );
   }
 }
-

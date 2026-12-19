@@ -9,37 +9,42 @@ void main() {
       notifier = RescueMissionStatusNotifier();
     });
 
-    test('Initializes with active rescue mission telemetry', () {
-      expect(notifier.state.id, equals('mission-8841'));
-      expect(notifier.state.petName, equals('Luna'));
-      expect(notifier.state.stage, equals(RescueStage.enRoute));
-      expect(notifier.state.responders.length, equals(2));
+    test('Initializes in clean standby state with zero hardcoded dummy mission', () {
+      expect(notifier.state.id, equals('standby'));
+      expect(notifier.state.isStandby, isTrue);
+      expect(notifier.state.stage, equals(RescueStage.dispatched));
+      expect(notifier.state.isBeaconActive, isFalse);
+      expect(notifier.state.responders, isEmpty);
+      expect(notifier.state.latitude, isNull);
+      expect(notifier.state.longitude, isNull);
+      expect(notifier.state.beaconDistanceMeters, isNull);
+      expect(notifier.state.createdAt, isNull);
     });
 
-    test('Advances rescue mission stage through lifecycle', () {
+    test('Advances rescue mission stage through lifecycle', () async {
+      expect(notifier.state.stage, equals(RescueStage.dispatched));
+
+      await notifier.advanceStage();
       expect(notifier.state.stage, equals(RescueStage.enRoute));
 
-      // Advance: enRoute -> onScene
-      notifier.advanceStage();
+      await notifier.advanceStage();
       expect(notifier.state.stage, equals(RescueStage.onScene));
 
-      // Advance: onScene -> petSecured
-      notifier.advanceStage();
+      await notifier.advanceStage();
       expect(notifier.state.stage, equals(RescueStage.petSecured));
 
-      // Advance: petSecured -> atClinic
-      notifier.advanceStage();
+      await notifier.advanceStage();
       expect(notifier.state.stage, equals(RescueStage.atClinic));
     });
 
     test('Toggles collar beacon locator correctly', () {
-      expect(notifier.state.isBeaconActive, isTrue);
-
-      notifier.toggleCollarBeacon();
       expect(notifier.state.isBeaconActive, isFalse);
 
       notifier.toggleCollarBeacon();
       expect(notifier.state.isBeaconActive, isTrue);
+
+      notifier.toggleCollarBeacon();
+      expect(notifier.state.isBeaconActive, isFalse);
     });
 
     test('Broadcasts verified civilian sighting update', () {
@@ -52,17 +57,17 @@ void main() {
     test('Dispatches additional volunteer responder to active team', () {
       notifier.addResponder(
         const RescueResponder(
-          name: 'David Kim',
+          name: 'Test Responder',
           role: 'K9 Tracker & Handler',
-          distanceMeters: 800,
           status: 'Dispatched',
           isLead: false,
-          phone: '+1 (555) 321-4567',
         ),
       );
 
-      expect(notifier.state.responders.length, equals(3));
-      expect(notifier.state.responders.last.name, equals('David Kim'));
+      expect(notifier.state.responders.length, equals(1));
+      expect(notifier.state.responders.last.name, equals('Test Responder'));
+      expect(notifier.state.responders.last.distanceMeters, isNull);
+      expect(notifier.state.responders.last.phone, isNull);
     });
   });
 }

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/providers/rescue_mission_status_notifier.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
@@ -84,7 +83,10 @@ class VolunteerAssistanceScreen extends ConsumerWidget {
                 color: AppColors.success.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.shield_outlined, color: AppColors.success),
+              child: const Icon(
+                Icons.shield_outlined,
+                color: AppColors.success,
+              ),
             ),
             AppSpacing.hGapSm,
             Expanded(
@@ -169,7 +171,15 @@ class VolunteerAssistanceScreen extends ConsumerWidget {
           child: AppButton(
             text: 'Call Dispatch Hotline',
             icon: Icons.call,
-            onPressed: () => ExternalActions.callPhone('+919876543210'),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'No verified dispatch hotline is configured yet.',
+                  ),
+                ),
+              );
+            },
             backgroundColor: colorScheme.primary,
             textColor: colorScheme.onPrimary,
           ),
@@ -281,10 +291,7 @@ class VolunteerAssistanceScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildFieldSafetySection(
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
+  Widget _buildFieldSafetySection(ThemeData theme, ColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

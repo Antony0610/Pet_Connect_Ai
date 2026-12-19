@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { APP_APK_URL, APP_VERSION, GITHUB_REPO_URL } from '../lib/constants';
 
 interface FooterProps {
   navigate: (route: string) => void;
@@ -7,7 +8,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ navigate }) => {
   return (
-    <footer 
+    <footer
       style={{
         marginTop: 'auto',
         borderTop: '1px solid var(--border-subtle)',
@@ -16,7 +17,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
         color: 'var(--text-secondary)',
       }}
     >
-      <div 
+      <div
         style={{
           maxWidth: '1280px',
           margin: '0 auto',
@@ -28,27 +29,24 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
       >
         {/* Brand & Description */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <div 
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '6px',
-                backgroundColor: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-medium)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Activity size={15} />
-            </div>
-            <span style={{ 
-              fontFamily: 'var(--font-display)', 
-              fontSize: '1.1rem', 
-              fontWeight: 800, 
-              color: 'var(--text-primary)' 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+            <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="12" stroke="var(--primary)" strokeWidth="1.8" />
+              <path
+                d="M6.5 14h3.2l2-4.6 3.1 9.2 2.2-4.6h4.5"
+                stroke="var(--primary)"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="14" cy="2" r="2" fill="var(--accent-amber)" />
+            </svg>
+            <span style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.15rem',
+              fontWeight: 600,
+              letterSpacing: '-0.025em',
+              color: 'var(--text-primary)',
             }}>
               PetConnect
             </span>
@@ -57,10 +55,10 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
             Connected health monitoring, verified emergency passes, and community lost pet network.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ 
-              width: '6px', 
-              height: '6px', 
-              borderRadius: '50%', 
+            <div style={{
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
               backgroundColor: 'var(--primary)'
             }} />
             <span style={{ fontSize: '0.78rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
@@ -76,8 +74,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
           </h4>
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem' }}>
             <li>
-              <a 
-                onClick={() => navigate('emergency')} 
+              <a
+                onClick={() => navigate('emergency')}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -86,8 +84,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               </a>
             </li>
             <li>
-              <a 
-                onClick={() => navigate('missing')} 
+              <a
+                onClick={() => navigate('missing')}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -96,8 +94,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               </a>
             </li>
             <li>
-              <a 
-                onClick={() => navigate('adopt')} 
+              <a
+                onClick={() => navigate('adopt')}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -106,8 +104,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               </a>
             </li>
             <li>
-              <a 
-                onClick={() => navigate('verify')} 
+              <a
+                onClick={() => navigate('verify')}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -125,7 +123,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
           </h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <a
-              href="https://github.com/Antony0610/Pet_Connect_Ai/releases/download/v1.0.2/PetConnectAI-v1.0.2.apk"
+              href={APP_APK_URL}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -139,12 +137,12 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
               onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
             >
-              <span>Download Android APK (v1.0.2)</span>
+              <span>Download Android APK ({APP_VERSION})</span>
               <ArrowUpRight size={14} />
             </a>
 
             <a
-              href="https://github.com/Antony0610/Pet_Connect_Ai"
+              href={GITHUB_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -166,7 +164,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
       </div>
 
       {/* Bottom Bar */}
-      <div 
+      <div
         style={{
           maxWidth: '1280px',
           margin: '0 auto',

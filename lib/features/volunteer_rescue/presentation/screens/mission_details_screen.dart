@@ -323,7 +323,13 @@ class MissionDetailsScreen extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.phone_outlined, size: 18),
                   label: const Text('Call Dispatch'),
-                  onPressed: () => ExternalActions.callPhone('+919876543210'),
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No verified dispatch phone number is configured yet.'),
+                      ),
+                    );
+                  },
                 ),
               ),
               AppSpacing.hGapSm,

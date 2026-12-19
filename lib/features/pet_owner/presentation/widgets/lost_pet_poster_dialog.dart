@@ -10,13 +10,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:petconnect_ai/core/config/env.dart';
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/core/utils/qr_generator_helper.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Modal dialog for generating and exporting high-impact Lost Pet Posters.
 /// Designed after the classic cream-and-crimson missing pet poster template.
@@ -213,28 +213,33 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
 
       final location = _locationController.text.trim().isNotEmpty
           ? _locationController.text.trim()
-          : (profile?.city ?? 'Meladoor, Kerala');
+          : (profile?.city ?? '');
       final phone = _phoneController.text.trim().isNotEmpty
           ? _phoneController.text.trim()
-          : (profile?.phone ?? '8921998733');
+          : (profile?.phone ?? '');
       final reward = _rewardController.text.trim();
       final notes = _notesController.text.trim().isNotEmpty
           ? _notesController.text.trim()
           : 'Active emergency missing pet poster. Scanning this QR code enables passersby to instantly alert the caregiver with live sighting coordinates.';
 
       unawaited(
-        Supabase.instance.client.from('lost_pet_alerts').upsert({
+        ref.read(supabaseClientProvider).from('lost_pet_alerts').upsert({
           'pet_id': pet.id,
           'owner_id': ownerId,
-          'alert_status': 'active',
+          'alert_status': 'ACTIVE',
           'last_seen_location': location,
           'last_seen_time': DateTime.now().toIso8601String(),
           'contact_phone': phone,
           'reward_amount': reward,
           'description': notes,
-        }, onConflict: 'pet_id').catchError((_) => null),
+        }, onConflict: 'pet_id').catchError((Object err) {
+          ref.read(loggerProvider).warning('Failed to sync lost pet alert: $err');
+          return null;
+        }),
       );
-    } catch (_) {}
+    } catch (e) {
+      ref.read(loggerProvider).warning('Lost pet alert sync error: $e');
+    }
   }
 
   @override
@@ -276,7 +281,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Emergency Contact Phone',
-                  hintText: 'e.g. +91 9876543210',
+                  hintText: 'Enter contact phone number',
                 ),
               ),
             ],
@@ -342,8 +347,8 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     final pet = widget.pet;
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
 
-    final ownerPhone = _cleanText(_phoneController.text.isNotEmpty ? _phoneController.text : (profile?.phone ?? '8921998733'));
-    final ownerEmail = _cleanText(profile?.email ?? 'antonythomson0610@gmail.com');
+    final ownerPhone = _cleanText(_phoneController.text.isNotEmpty ? _phoneController.text : (profile?.phone ?? ''));
+    final ownerEmail = _cleanText(profile?.email ?? '');
     final lastSeenLocation = _cleanText(_locationController.text);
     final rewardAmount = _cleanText(_rewardController.text);
     final todayStr = DateFormat('dd MMM').format(DateTime.now());
@@ -354,8 +359,8 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
         ? rawBaseUrl
         : 'https://$rawBaseUrl';
 
-    final cleanLocation = lastSeenLocation.isNotEmpty ? lastSeenLocation : (profile?.city ?? 'Meladoor, Kerala');
-    final cleanOwnerName = profile?.fullName ?? 'Antony';
+    final cleanLocation = lastSeenLocation.isNotEmpty ? lastSeenLocation : (profile?.city ?? '');
+    final cleanOwnerName = profile?.fullName ?? 'Pet Guardian';
 
     // Omit local file paths or large base64 data URIs so QR payload stays compact and scannable
     final hasWebImg = pet.imageUrl != null &&

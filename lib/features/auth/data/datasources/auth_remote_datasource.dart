@@ -204,7 +204,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> resetPasswordForEmail({required String email}) async {
     try {
-      final redirectUrl = '${Env.webBaseUrl}/reset-password';
+      const redirectUrl = '${Env.webBaseUrl}/reset-password';
       await _client.auth.resetPasswordForEmail(
         email,
         redirectTo: redirectUrl,
@@ -229,21 +229,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           .maybeSingle();
 
       if (data == null) return null;
-      final profile = UserProfileModel.fromJson(data);
-      if (profile.email.toLowerCase().trim() == 'antonythomson06@gmail.com' &&
-          profile.role != AppPortal.administrator) {
-        final adminProfile = profile.copyWith(role: AppPortal.administrator);
-        try {
-          unawaited(
-            _client
-                .from('profiles')
-                .update({'role': 'administrator'})
-                .eq('id', userId),
-          );
-        } catch (_) {}
-        return adminProfile;
-      }
-      return profile;
+      return UserProfileModel.fromJson(data);
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
     } catch (e) {

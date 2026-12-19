@@ -1,62 +1,52 @@
-import 'package:flutter/animation.dart';
+import 'package:flutter/widgets.dart';
 
-/// Motion tokens for the **PetConnect AI Core** design system.
+/// Motion tokens for the **PetConnect AI — Clinical Herbarium** design system.
 ///
-/// Per frozen `DESIGN.md`: motion is quick and easy, emphasized-easing for
-/// entrances, standard-easing for small state changes. Durations follow the
-/// Material 3 motion spec.
-///
-/// Consume these instead of hardcoding `Duration`/`Curve` literals so the
-/// whole app shares one motion language.
+/// Motion language: *"Tactile Paper & Living Pulse"* — calm, weighted, organic
+/// arrival curves paired with crisp spring rebounds. Always honor
+/// [prefersReducedMotion] before playing non-essential animations.
 abstract final class AppDurations {
   const AppDurations._();
 
-  // ── Duration scale (M3) ────────────────────────────────────────
-
-  /// 50ms — micro state (ripple start, tiny toggles).
+  // ── Duration scale ─────────────────────────────────────────────
   static const Duration short1 = Duration(milliseconds: 50);
-
-  /// 100ms.
   static const Duration short2 = Duration(milliseconds: 100);
-
-  /// 150ms — small utility transitions.
-  static const Duration short3 = Duration(milliseconds: 150);
-
-  /// 200ms — default control transitions (buttons, switches).
-  static const Duration short4 = Duration(milliseconds: 200);
-
-  /// 250ms.
-  static const Duration medium1 = Duration(milliseconds: 250);
-
-  /// 300ms — default component enter/exit.
+  static const Duration short3 = Duration(milliseconds: 140);
+  static const Duration short4 = Duration(milliseconds: 180);
+  static const Duration medium1 = Duration(milliseconds: 240);
   static const Duration medium2 = Duration(milliseconds: 300);
+  static const Duration medium3 = Duration(milliseconds: 360);
+  static const Duration medium4 = Duration(milliseconds: 440);
+  static const Duration long1 = Duration(milliseconds: 520);
+  static const Duration long2 = Duration(milliseconds: 640);
+  static const Duration shimmer = Duration(milliseconds: 1350);
 
-  /// 350ms.
-  static const Duration medium3 = Duration(milliseconds: 350);
-
-  /// 400ms — expressive component transitions.
-  static const Duration medium4 = Duration(milliseconds: 400);
-
-  /// 450ms — page / route transitions.
-  static const Duration long1 = Duration(milliseconds: 450);
-
-  /// 500ms — large surface transitions (bottom sheets, full-screen).
-  static const Duration long2 = Duration(milliseconds: 500);
-
-  /// 700ms — skeleton shimmer loop.
-  static const Duration shimmer = Duration(milliseconds: 700);
-
-  // ── Curves (M3 easing) ─────────────────────────────────────────
-
-  /// Standard easing — most transitions.
-  static const Curve standard = Curves.easeInOutCubicEmphasized;
-
-  /// Decelerate — entering elements.
-  static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
-
-  /// Accelerate — exiting elements.
-  static const Curve emphasizedAccelerate = Cubic(0.3, 0, 0.8, 0.15);
-
-  /// Linear — progress indicators, shimmer.
+  // ── Curves ─────────────────────────────────────────────────────
+  static const Curve standard = Cubic(0.22, 1.0, 0.36, 1.0);
+  static const Curve emphasizedDecelerate = Cubic(0.16, 1.0, 0.3, 1.0);
+  static const Curve emphasizedAccelerate = Cubic(0.3, 0.0, 0.8, 0.15);
   static const Curve linear = Curves.linear;
+
+  // ── Springs ────────────────────────────────────────────────────
+  static const SpringDescription tactileSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 380.0,
+    damping: 30.0,
+  );
+
+  static const SpringDescription sheetSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 280.0,
+    damping: 28.0,
+  );
+
+  /// Capped stagger delay so lists never feel sluggish.
+  static Duration staggerDelay(int index, {int stepMs = 45, int maxIndex = 6}) {
+    final clamped = index.clamp(0, maxIndex);
+    return Duration(milliseconds: clamped * stepMs);
+  }
+
+  /// Respects OS "reduce motion" / accessibility preferences.
+  static bool prefersReducedMotion(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 }

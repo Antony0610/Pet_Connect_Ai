@@ -34,34 +34,45 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
 
   // Check for recovery token in URL hash / query / Supabase session
   useEffect(() => {
-    const checkRecoverySession = async () => {
-      const hash = window.location.hash;
-      const search = window.location.search;
+    let active = true;
+    const hash = window.location.hash;
+    const search = window.location.search;
 
-      // If hash contains type=recovery or access_token, or search has code
-      if (hash.includes('type=recovery') || hash.includes('access_token') || search.includes('code=')) {
-        setMode('update');
-      }
+    if (
+      hash.includes('type=recovery') ||
+      hash.includes('access_token') ||
+      search.includes('code=')
+    ) {
+      setMode('update');
+    }
 
-      // Supabase Auth state listener for PASSWORD_RECOVERY event
-      const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'PASSWORD_RECOVERY' || (session && hash.includes('type=recovery'))) {
+    // Subscribe synchronously so React properly unsubscribes on unmount
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!active) return;
+        if (
+          event === 'PASSWORD_RECOVERY' ||
+          (session && hash.includes('type=recovery'))
+        ) {
           setMode('update');
         }
-      });
+      },
+    );
 
-      // Also check if there's already an active session
-      const { data } = await supabase.auth.getSession();
-      if (data.session && (hash.includes('type=recovery') || hash.includes('access_token'))) {
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (
+        data.session &&
+        (hash.includes('type=recovery') || hash.includes('access_token'))
+      ) {
         setMode('update');
       }
+    }).catch(() => {});
 
-      return () => {
-        authListener.subscription.unsubscribe();
-      };
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
     };
-
-    checkRecoverySession();
   }, []);
 
   // Calculate password strength
@@ -76,7 +87,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
 
     if (score <= 2) return { score, label: 'Weak', color: '#EF4444' };
     if (score <= 4) return { score, label: 'Moderate', color: '#F59E0B' };
-    return { score, label: 'Strong', color: '#10B981' };
+    return { score, label: 'Strong', color: 'var(--primary)' };
   };
 
   const strength = getPasswordStrength(newPassword);
@@ -143,7 +154,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
             particleCount: 100,
             spread: 80,
             origin: { y: 0.6 },
-            colors: ['#10B981', '#06B6D4', '#F59E0B', '#FFFFFF'],
+            colors: ['#0F4C3A', '#9A6F22', '#5CC4A0', '#FCFBF7'],
           });
         } catch (_) {}
       }
@@ -165,7 +176,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
           gap: '8px',
           padding: '8px 16px',
           borderRadius: '8px',
-          backgroundColor: 'rgba(255, 255, 255, 0.05)',
+          backgroundColor: 'var(--bg-inset)',
           border: '1px solid var(--border-subtle)',
           color: 'var(--text-secondary)',
           cursor: 'pointer',
@@ -329,8 +340,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                 style={{
                   padding: '14px 28px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #059669 100%)',
-                  color: '#FFFFFF',
+                  background: 'var(--btn-primary-bg)',
+                  color: 'var(--btn-primary-text)',
                   fontWeight: 800,
                   fontSize: '0.96rem',
                   border: 'none',
@@ -360,7 +371,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                       width: '100%',
                       padding: '12px 44px 12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.94rem',
@@ -393,7 +404,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                       <span style={{ color: 'var(--text-muted)' }}>Strength:</span>
                       <span style={{ color: strength.color, fontWeight: 700 }}>{strength.label}</span>
                     </div>
-                    <div style={{ height: '4px', backgroundColor: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div style={{ height: '4px', backgroundColor: 'var(--bg-surface-elevated)', borderRadius: '2px', overflow: 'hidden' }}>
                       <div 
                         style={{
                           height: '100%',
@@ -423,7 +434,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                       width: '100%',
                       padding: '12px 44px 12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.94rem',
@@ -457,8 +468,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   width: '100%',
                   padding: '14px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #059669 100%)',
-                  color: '#FFFFFF',
+                  background: 'var(--btn-primary-bg)',
+                  color: 'var(--btn-primary-text)',
                   fontWeight: 800,
                   fontSize: '0.98rem',
                   border: 'none',
@@ -481,14 +492,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   <input
                     type="email"
                     required
-                    placeholder="e.g. antonythomson06@gmail.com"
+                    placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     style={{
                       width: '100%',
                       padding: '12px 14px 12px 42px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.94rem',
@@ -518,8 +529,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   width: '100%',
                   padding: '14px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #059669 100%)',
-                  color: '#FFFFFF',
+                  background: 'var(--btn-primary-bg)',
+                  color: 'var(--btn-primary-text)',
                   fontWeight: 800,
                   fontSize: '0.98rem',
                   border: 'none',

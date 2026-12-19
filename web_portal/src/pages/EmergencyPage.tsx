@@ -20,28 +20,15 @@ interface EmergencyPageProps {
 }
 
 export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
-  const [dossier, setDossier] = useState<EmergencyPetDossier>({
-    id: 'DOS-BUDDY-8291',
-    name: 'Buddy',
-    species: 'Dog',
-    breed: 'Golden Retriever',
-    gender: 'Male',
-    weight_kg: 28.5,
-    microchip_id: 'PC-98210-IND-2026',
-    health_status: 'Optimal',
-    allergies: ['Penicillin Allergy (High Risk)', 'Chicken Protein Intolerance'],
-    chronic_conditions: ['Mild Hip Dysplasia (Right Side)'],
-    image_url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=600&q=80',
-    emergency_contact_name: 'Verified Pet Guardian',
-    emergency_contact_phone: '+91 98470 12345',
-    owner_city: 'Kochi, Kerala',
-  });
-
+  const [dossier, setDossier] = useState<EmergencyPetDossier | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [locationSent, setLocationSent] = useState(false);
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
+    const demoRequested = urlParams.get('demo') === 'true';
     let petId = urlParams.get('id');
 
     if (!petId) {
@@ -52,102 +39,88 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
       }
     }
 
-    // Extract param overrides if available
-    const paramName = urlParams.get('name');
-    const paramSpecies = urlParams.get('species');
-    const paramBreed = urlParams.get('breed');
-    const paramChip = urlParams.get('chip');
-
-    if (paramName) {
-      setDossier(prev => ({
-        ...prev,
-        name: paramName,
-        species: paramSpecies || prev.species,
-        breed: paramBreed || prev.breed,
-        microchip_id: paramChip || prev.microchip_id,
-      }));
-    }
-
-    if (!petId || petId.startsWith('demo')) {
+    if (demoRequested || petId?.startsWith('demo')) {
+      setIsDemo(true);
+      setDossier({
+        id: 'DEMO-BUDDY-8291',
+        name: 'Buddy (Demo Sample)',
+        species: 'Dog',
+        breed: 'Golden Retriever',
+        gender: 'Male',
+        weight_kg: 28.5,
+        microchip_id: 'DEMO-CHIP-0001',
+        health_status: 'Optimal',
+        allergies: ['Sample Allergy — Demo Mode Only'],
+        chronic_conditions: ['Sample Condition — Demo Mode Only'],
+        image_url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=600&q=80',
+        emergency_contact_name: 'Demo Guardian',
+        emergency_contact_phone: '+91 00000 00000',
+        owner_city: 'Kochi, Kerala',
+      });
       setLoading(false);
       return;
     }
 
-    // Fetch from Supabase sanitized emergency view with direct pets fallback
-    async function fetchEmergencyDossier() {
-      try {
-        const { data, error } = await supabase
-          .from('vw_public_emergency_pet')
-          .select('*')
-          .eq('id', petId)
-          .maybeSingle();
+    if (!petId) {
+      setErrorMsg('No pet ID was provided in this emergency pass link. Please scan the pet’s collar QR tag directly.');
+      setLoading(false);
+      return;
+    }
 
-        if (data && !error) {
-          setDossier({
-            id: data.id,
-            name: data.name || 'Companion',
-            species: data.species || 'Pet',
-            breed: data.breed || 'Standard Breed',
-            gender: data.gender || 'Not specified',
-            weight_kg: data.weight_kg,
-            microchip_id: data.microchip_id || 'Registered & Active',
-            health_status: data.health_status || 'Optimal',
-            allergies: Array.isArray(data.allergies) && data.allergies.length > 0 ? data.allergies : ['No Known Drug Allergies (NKDA)'],
-            chronic_conditions: Array.isArray(data.chronic_conditions) ? data.chronic_conditions : [],
-            image_url: data.image_url || 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=600&q=80',
-            emergency_contact_name: data.emergency_contact_name || 'Verified Guardian',
-            emergency_contact_phone: data.emergency_contact_phone || '+91 98470 12345',
-            owner_city: data.owner_city || 'India',
-          });
+    // Strictly use the scoped SECURITY DEFINER RPC (no direct anon table join,
+    // no dummy fallback that could display wrong medical allergies to rescuers).
+    async function fetchEmergencyDossier(targetId: string) {
+      try {
+        const { data, error } = await supabase.rpc('get_emergency_pet_dossier', {
+          p_pet_id: targetId,
+        });
+
+        if (error || !data || !data.id) {
+          setErrorMsg('This emergency pass could not be verified or found. Please contact a local veterinarian or animal rescue service if the pet needs urgent help.');
           return;
         }
 
-        // Direct pets table join fallback
-        const { data: petRow } = await supabase
-          .from('pets')
-          .select('*, profiles:owner_id(full_name, city, phone)')
-          .eq('id', petId)
-          .maybeSingle();
-
-        if (petRow) {
-          const ownerProf = petRow.profiles || {};
-          setDossier({
-            id: petRow.id,
-            name: petRow.name || 'Companion',
-            species: petRow.species || 'Pet',
-            breed: petRow.breed || 'Standard Breed',
-            gender: petRow.gender || 'Not specified',
-            weight_kg: petRow.weight_kg,
-            microchip_id: petRow.microchip_id || 'Registered & Active',
-            health_status: petRow.health_status || 'Optimal',
-            allergies: Array.isArray(petRow.allergies) && petRow.allergies.length > 0 ? petRow.allergies : ['No Known Drug Allergies (NKDA)'],
-            chronic_conditions: Array.isArray(petRow.chronic_conditions) ? petRow.chronic_conditions : [],
-            image_url: petRow.image_url || 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=600&q=80',
-            emergency_contact_name: ownerProf.full_name || 'Verified Guardian',
-            emergency_contact_phone: ownerProf.phone || '+91 98470 12345',
-            owner_city: ownerProf.city || 'India',
-          });
-        }
-      } catch (err) {
-        console.warn('Fallback to URL params / offline dossier:', err);
+        setDossier({
+          id: data.id,
+          name: data.name || 'Companion',
+          species: data.species || 'Pet',
+          breed: data.breed || 'Standard Breed',
+          gender: data.gender || 'Not specified',
+          weight_kg: data.weight_kg,
+          microchip_id: data.microchip_id || 'Registered & Active',
+          health_status: data.health_status || 'Optimal',
+          allergies: Array.isArray(data.allergies) && data.allergies.length > 0 ? data.allergies : ['No Known Drug Allergies (NKDA)'],
+          chronic_conditions: Array.isArray(data.chronic_conditions) ? data.chronic_conditions : [],
+          image_url: data.image_url || 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=600&q=80',
+          emergency_contact_name: data.owner_name || data.emergency_contact_name || 'Verified Guardian',
+          emergency_contact_phone: data.owner_phone || data.emergency_contact_phone || 'Not shared publicly',
+          owner_city: data.owner_city || 'India',
+        });
+      } catch {
+        setErrorMsg('Unable to reach PetConnect right now. Please retry in a moment or take the pet to the nearest veterinary clinic.');
       } finally {
         setLoading(false);
       }
     }
 
-    fetchEmergencyDossier();
+    fetchEmergencyDossier(petId);
   }, []);
 
   const handleShareLocation = () => {
+    if (!dossier) return;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const lat = pos.coords.latitude;
           const lon = pos.coords.longitude;
           const cleanPhone = dossier.emergency_contact_phone.replace(/[^0-9]/g, '').slice(-10);
+          if (cleanPhone.length < 10) {
+            alert('Owner phone number is not publicly available for WhatsApp relay.');
+            return;
+          }
           const mapLink = `https://maps.google.com/?q=${lat},${lon}`;
           const message = encodeURIComponent(`🚨 FOUND YOUR PET: I just scanned ${dossier.name}'s collar pass! Here is my current GPS location: ${mapLink}`);
-          window.open(`https://wa.me/91${cleanPhone}?text=${message}`, '_blank');
+          window.open(`https://wa.me/91${cleanPhone}?text=${message}`, '_blank', 'noopener,noreferrer');
           setLocationSent(true);
         },
         () => {
@@ -157,10 +130,53 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
     }
   };
 
+  if (loading) {
+    return (
+      <div style={{ maxWidth: '780px', margin: '0 auto', padding: '80px 20px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        Loading verified emergency pass...
+      </div>
+    );
+  }
+
+  if (errorMsg || !dossier) {
+    return (
+      <div style={{ maxWidth: '640px', margin: '0 auto', padding: '60px 20px' }}>
+        <button
+          onClick={() => navigate('home')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            color: 'var(--text-secondary)',
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            marginBottom: '20px',
+          }}
+        >
+          <ArrowLeft size={16} />
+          <span>Return to Platform</span>
+        </button>
+        <div className="flat-card" style={{ padding: '32px', borderColor: 'rgba(239, 68, 68, 0.4)' }}>
+          <h2 style={{ color: 'var(--danger)', marginBottom: '10px', fontSize: '1.25rem' }}>
+            Emergency Pass Unavailable
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {errorMsg || 'Record not found.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const cleanDigits = dossier.emergency_contact_phone.replace(/[^0-9]/g, '').slice(-10);
 
   return (
     <div style={{ maxWidth: '780px', margin: '0 auto', padding: '32px 20px 80px' }}>
+      {isDemo && (
+        <div style={{ padding: '10px 14px', marginBottom: '16px', borderRadius: '8px', backgroundColor: 'var(--accent-amber-subtle)', border: '1px solid var(--accent-amber)', color: 'var(--accent-amber)', fontSize: '0.82rem', fontWeight: 700 }}>
+          DEMO PREVIEW — Sample emergency dossier. Do not rely on these allergies for real medical care.
+        </div>
+      )}
       {/* Back Button */}
       <button
         onClick={() => navigate('home')}
@@ -203,10 +219,10 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
           }}
         />
         <div>
-          <div style={{ color: '#FCA5A5', fontWeight: 800, fontSize: '1rem', letterSpacing: '0.02em' }}>
-            🚨 VERIFIED EMERGENCY CLINICAL PASS ACTIVE
+          <div style={{ color: 'var(--danger)', fontWeight: 700, fontSize: '0.96rem', letterSpacing: '0.02em' }}>
+            VERIFIED EMERGENCY CLINICAL PASS ACTIVE
           </div>
-          <div style={{ color: '#FECACA', fontSize: '0.82rem' }}>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
             If you have found this pet, please immediately call or send your location to the verified guardian below.
           </div>
         </div>
@@ -323,21 +339,21 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
             marginBottom: '28px',
           }}
         >
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>MICROCHIP IDENTIFIER</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', color: 'var(--primary)' }}>
               {dossier.microchip_id}
             </div>
           </div>
 
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>HEALTH & RABIES STATUS</div>
             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
               Certified Optimal
             </div>
           </div>
 
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>PASS DOSSIER ID</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
               {dossier.id.substring(0, 16)}
@@ -373,7 +389,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
             style={{
               padding: '16px',
               borderRadius: '12px',
-              backgroundColor: '#10B981',
+              backgroundColor: 'var(--primary)',
               color: '#FFFFFF',
               fontWeight: 800,
               fontSize: '0.96rem',
@@ -420,7 +436,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
               flex: 1,
               padding: '12px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              backgroundColor: 'var(--bg-inset)',
               border: '1px solid var(--border-medium)',
               color: 'var(--text-primary)',
               fontSize: '0.88rem',
@@ -443,7 +459,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
               flex: 1,
               padding: '12px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              backgroundColor: 'var(--bg-inset)',
               border: '1px solid var(--border-medium)',
               color: 'var(--text-primary)',
               fontSize: '0.88rem',

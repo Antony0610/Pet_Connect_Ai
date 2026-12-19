@@ -1,0 +1,14 @@
+{
+  "APP_ENV": "dev",
+  "APP_NAME": "PetConnect AI",
+  "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co",
+  "SUPABASE_ANON_KEY": "YOUR_SUPABASE_ANON_KEY",
+  "GOOGLE_MAPS_API_KEY": "",
+  "AI_EDGE_FUNCTION_URL": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/ai-assistant",
+  "FCM_SENDER_ID": "",
+  "COLLAR_INGEST_URL": "https://YOUR_PROJECT_REF.supabase.co/functions/v1/collar-ingest",
+  "N8N_WEBHOOK_BASE_URL": "",
+  "WEB_BASE_URL": "https://petconnectai.vercel.app",
+  "FEATURE_SMART_COLLAR": true,
+  "FEATURE_AI_ASSISTANT": true
+}

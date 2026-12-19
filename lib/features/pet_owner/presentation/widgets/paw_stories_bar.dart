@@ -63,63 +63,8 @@ class PawStoriesBar extends ConsumerStatefulWidget {
 }
 
 class _PawStoriesBarState extends ConsumerState<PawStoriesBar> {
-  final List<PawStory> _stories = [
-    const PawStory(
-      id: 'story-1',
-      petName: 'Max',
-      authorName: 'Sarah Jenkins',
-      avatarUrl:
-          'https://images.unsplash.com/photo-1552053831-71594a27632d?w=150',
-      imageUrl:
-          'https://images.unsplash.com/photo-1552053831-71594a27632d?w=800',
-      caption: 'Beach morning sprint! 🏖️ Loving the sunny weather today.',
-      timeAgo: '2h ago',
-    ),
-    const PawStory(
-      id: 'story-2',
-      petName: 'Luna',
-      authorName: 'David Miller',
-      avatarUrl:
-          'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=150',
-      imageUrl:
-          'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=800',
-      caption: 'Clean bill of health at Dr. Lee\'s clinic! 🩺🐾',
-      timeAgo: '4h ago',
-    ),
-    const PawStory(
-      id: 'story-3',
-      petName: 'Rocky',
-      authorName: 'Alex Thorne',
-      avatarUrl:
-          'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=150',
-      imageUrl:
-          'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=800',
-      caption: 'New smart collar tracking our 5-mile mountain trail hike! 🏔️',
-      timeAgo: '5h ago',
-    ),
-    const PawStory(
-      id: 'story-4',
-      petName: 'Bella',
-      authorName: 'Emily Watson',
-      avatarUrl:
-          'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?w=150',
-      imageUrl:
-          'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?w=800',
-      caption: 'Meetup with local rescue puppies at Central Park! 🎉',
-      timeAgo: '6h ago',
-    ),
-    const PawStory(
-      id: 'story-5',
-      petName: 'Milo',
-      authorName: 'Chris Evans',
-      avatarUrl:
-          'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=150',
-      imageUrl:
-          'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=800',
-      caption: 'Graduated from intermediate agility course today! 🏅🐾',
-      timeAgo: '8h ago',
-    ),
-  ];
+  // Stories are populated from real community posts only — no dummy stories.
+  final List<PawStory> _stories = const [];
 
   void _openStoryViewer(int index) {
     Navigator.of(context).push(

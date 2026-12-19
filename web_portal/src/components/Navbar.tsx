@@ -1,17 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ShieldAlert, 
-  Radio, 
-  HeartHandshake, 
-  FileCheck, 
-  Download, 
-  Sun, 
-  Moon, 
-  Menu, 
-  X, 
-  QrCode,
-  Activity
-} from 'lucide-react';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { Sun, Moon, Menu, X, QrCode, Download } from 'lucide-react';
+import { APP_APK_URL } from '../lib/constants';
 
 interface NavbarProps {
   currentRoute: string;
@@ -19,281 +8,265 @@ interface NavbarProps {
   onOpenQrSimulator: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentRoute, navigate, onOpenQrSimulator }) => {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+const NAV_LINKS = [
+  { label: 'Overview', route: 'home' },
+  { label: 'Emergency', route: 'emergency' },
+  { label: 'Lost Radar', route: 'missing' },
+  { label: 'Adoptions', route: 'adopt' },
+  { label: 'Registry', route: 'verify' },
+];
+
+export const Navbar: React.FC<NavbarProps> = ({
+  currentRoute,
+  navigate,
+  onOpenQrSimulator,
+}) => {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [sliderStyle, setSliderStyle] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
 
   useEffect(() => {
-    const saved = localStorage.getItem('petconnect_theme') as 'dark' | 'light' | null;
-    const initial = saved || 'dark';
+    const saved = localStorage.getItem('petconnect_theme');
+    const initial: 'light' | 'dark' =
+      saved === 'dark' || saved === 'light' ? saved : 'light';
     setTheme(initial);
     document.documentElement.setAttribute('data-theme', initial);
   }, []);
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useLayoutEffect(() => {
+    const updateSlider = () => {
+      const track = trackRef.current;
+      const activeEl = itemRefs.current[currentRoute];
+      if (!track || !activeEl) {
+        setSliderStyle((prev) => ({ ...prev, ready: false }));
+        return;
+      }
+      setSliderStyle({
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+        ready: true,
+      });
+    };
+
+    updateSlider();
+    window.addEventListener('resize', updateSlider);
+    return () => window.removeEventListener('resize', updateSlider);
+  }, [currentRoute]);
+
   const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+    const next = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
     localStorage.setItem('petconnect_theme', next);
     document.documentElement.setAttribute('data-theme', next);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', next === 'dark' ? '#0E1210' : '#F6F3EC');
   };
 
-  const navLinks = [
-    { label: 'Overview', route: 'home' },
-    { label: 'Emergency Pass', route: 'emergency' },
-    { label: 'Lost Pet Radar', route: 'missing' },
-    { label: 'Adoptions', route: 'adopt' },
-    { label: 'Vaccine Registry', route: 'verify' },
-  ];
+  const handleNav = (route: string) => {
+    setIsMobileMenuOpen(false);
+    navigate(route);
+  };
 
   return (
-    <header 
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 100,
-        width: '100%',
-        backgroundColor: 'var(--bg-canvas)',
-        borderBottom: '1px solid var(--border-subtle)',
-        transition: 'background-color var(--transition-fast)',
-      }}
-    >
-      <div 
+    <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
+      <div
         style={{
-          maxWidth: '1280px',
+          maxWidth: '1240px',
           margin: '0 auto',
           padding: '0 24px',
-          height: '64px',
+          height: '68px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '16px',
         }}
       >
-        {/* Brand Logo - Minimalist Monochrome */}
-        <div 
-          onClick={() => navigate('home')}
+        {/* Brand Emblem + Fraunces Wordmark */}
+        <button
+          onClick={() => handleNav('home')}
+          aria-label="PetConnect Home"
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
-            cursor: 'pointer',
             userSelect: 'none',
           }}
         >
-          <div 
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <circle cx="14" cy="14" r="12" stroke="var(--primary)" strokeWidth="1.8" />
+            <path
+              d="M6.5 14h3.2l2-4.6 3.1 9.2 2.2-4.6h4.5"
+              stroke="var(--primary)"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="14" cy="2" r="2" fill="var(--accent-amber)" />
+          </svg>
+          <span
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-surface-elevated)',
-              border: '1px solid var(--border-medium)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.25rem',
+              fontWeight: 600,
+              letterSpacing: '-0.03em',
               color: 'var(--text-primary)',
             }}
           >
-            <Activity size={18} strokeWidth={2.5} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ 
-              fontFamily: 'var(--font-display)', 
-              fontSize: '1.15rem', 
-              fontWeight: 800, 
-              letterSpacing: '-0.02em',
-              color: 'var(--text-primary)'
-            }}>
-              PetConnect
-            </span>
-            <span style={{
-              fontSize: '0.68rem',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 700,
-              padding: '2px 5px',
-              borderRadius: '4px',
-              backgroundColor: 'var(--bg-surface-elevated)',
-              color: 'var(--text-muted)',
-              border: '1px solid var(--border-subtle)',
-            }}>
-              v1.0.2
-            </span>
-          </div>
-        </div>
+            PetConnect
+          </span>
+        </button>
 
-        {/* Desktop Navigation Links */}
-        <nav 
-          style={{
-            display: 'none',
-            alignItems: 'center',
-            gap: '4px',
-          }}
-          className="desktop-nav"
+        {/* Desktop Sliding Pill Navigation */}
+        <nav
+          ref={trackRef}
+          aria-label="Primary navigation"
+          className="nav-pill-track desktop-nav-only"
         >
-          {navLinks.map((item) => {
-            const isActive = currentRoute === item.route;
-            return (
-              <button
-                key={item.route}
-                onClick={() => navigate(item.route)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.88rem',
-                  fontWeight: isActive ? 700 : 500,
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  backgroundColor: isActive ? 'var(--bg-surface-elevated)' : 'transparent',
-                  border: isActive ? '1px solid var(--border-subtle)' : '1px solid transparent',
-                  transition: 'color var(--transition-fast)',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) e.currentTarget.style.color = 'var(--text-primary)';
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) e.currentTarget.style.color = 'var(--text-secondary)';
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          {sliderStyle.ready && (
+            <span
+              className="nav-pill-slider"
+              style={{
+                width: `${sliderStyle.width}px`,
+                transform: `translateX(${sliderStyle.left - 4}px)`,
+              }}
+            />
+          )}
+          {NAV_LINKS.map((link) => (
+            <button
+              key={link.route}
+              ref={(el) => {
+                itemRefs.current[link.route] = el;
+              }}
+              onClick={() => handleNav(link.route)}
+              className={`nav-pill-link ${currentRoute === link.route ? 'is-active' : ''}`}
+            >
+              {link.label}
+            </button>
+          ))}
         </nav>
 
-        {/* Action Controls - Flat Minimalist */}
+        {/* Right Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {/* Simulator Modal Trigger */}
           <button
             onClick={onOpenQrSimulator}
-            className="btn-secondary hide-mobile"
-            style={{ padding: '8px 14px', fontSize: '0.84rem' }}
+            className="btn-secondary desktop-nav-only"
+            style={{ padding: '8px 14px', fontSize: '0.82rem' }}
           >
-            <QrCode size={15} />
-            <span>Collar Tag</span>
+            <QrCode size={14} />
+            <span>Tag Simulator</span>
           </button>
 
-          {/* Download APK Link */}
-          <a
-            href="https://github.com/Antony0610/Pet_Connect_Ai/releases/download/v1.0.2/PetConnectAI-v1.0.2.apk"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary"
-            style={{ padding: '8px 16px', fontSize: '0.84rem' }}
-          >
-            <Download size={15} />
-            <span>App (APK)</span>
-          </a>
-
-          {/* Theme Switcher */}
           <button
             onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+            title={`Switch to ${theme === 'light' ? 'Obsidian Pine (Dark)' : 'Warm Bone (Light)'}`}
             style={{
               width: '36px',
               height: '36px',
-              borderRadius: 'var(--radius-sm)',
-              display: 'flex',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
               color: 'var(--text-secondary)',
+              transition: 'border-color var(--transition-fast), transform var(--transition-spring)',
             }}
-            aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
 
-          {/* Mobile Menu Toggle */}
           <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="mobile-menu-only"
+            onClick={() => setIsMobileMenuOpen((v) => !v)}
+            aria-label="Toggle navigation menu"
             style={{
               width: '36px',
               height: '36px',
-              borderRadius: 'var(--radius-sm)',
-              display: 'none',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
               color: 'var(--text-primary)',
             }}
-            className="mobile-toggle"
-            aria-label="Toggle mobile navigation"
           >
-            {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            {isMobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {isMobileMenuOpen && (
-        <div 
+      {/* Animated Mobile Drawer */}
+      <div className={`mobile-drawer mobile-menu-only ${isMobileMenuOpen ? 'is-open' : ''}`}>
+        <div
           style={{
-            padding: '16px 20px 20px',
-            backgroundColor: 'var(--bg-surface)',
+            padding: '12px 24px 22px',
             borderTop: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px',
           }}
         >
-          {navLinks.map((item) => {
-            const isActive = currentRoute === item.route;
-            return (
-              <button
-                key={item.route}
-                onClick={() => {
-                  navigate(item.route);
-                  setIsMobileMenuOpen(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: isActive ? 'var(--bg-surface-elevated)' : 'transparent',
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.92rem',
-                }}
-              >
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-          <button
-            onClick={() => {
-              onOpenQrSimulator();
-              setIsMobileMenuOpen(false);
-            }}
-            className="btn-secondary"
-            style={{ width: '100%', marginTop: '8px', padding: '10px' }}
-          >
-            <QrCode size={16} />
-            <span>Collar Tag Simulator</span>
-          </button>
+          {NAV_LINKS.map((link) => (
+            <button
+              key={link.route}
+              onClick={() => handleNav(link.route)}
+              style={{
+                textAlign: 'left',
+                padding: '11px 14px',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.94rem',
+                fontWeight: currentRoute === link.route ? 600 : 500,
+                color: currentRoute === link.route ? 'var(--primary)' : 'var(--text-primary)',
+                backgroundColor:
+                  currentRoute === link.route ? 'var(--primary-subtle)' : 'transparent',
+              }}
+            >
+              {link.label}
+            </button>
+          ))}
+          <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+            <button
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onOpenQrSimulator();
+              }}
+              className="btn-secondary"
+              style={{ flex: 1, fontSize: '0.84rem' }}
+            >
+              <QrCode size={14} />
+              <span>Simulator</span>
+            </button>
+            <a
+              href={APP_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary"
+              style={{ flex: 1, fontSize: '0.84rem' }}
+            >
+              <Download size={14} />
+              <span>App APK</span>
+            </a>
+          </div>
         </div>
-      )}
-
-      <style>{`
-        @media (min-width: 860px) {
-          .desktop-nav {
-            display: flex !important;
-          }
-          .mobile-toggle {
-            display: none !important;
-          }
-        }
-        @media (max-width: 859px) {
-          .desktop-nav {
-            display: none !important;
-          }
-          .mobile-toggle {
-            display: flex !important;
-          }
-          .hide-mobile {
-            display: none !important;
-          }
-        }
-      `}</style>
+      </div>
     </header>
   );
 };

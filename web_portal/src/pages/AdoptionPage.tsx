@@ -29,107 +29,16 @@ interface AdoptionPageProps {
   navigate: (route: string) => void;
 }
 
-const DEFAULT_RESCUE_PROFILES: AdoptionProfile[] = [
-  {
-    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1001',
-    name: 'Bella',
-    species: 'Dog',
-    breed: 'Golden Retriever',
-    age: '2 yrs',
-    gender: 'Female',
-    shelter_name: 'Bangalore Animal Rescue & Care',
-    location: 'Bengaluru / Indiranagar',
-    image_url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=80',
-    personality: ['Gentle', 'Kid Friendly', 'Active', 'Leash Trained'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Loving, gentle, and highly trainable. Thrives with daily walks and a caring family. Fully vetted and ready for adoption.',
-    contact_phone: '+91 98765 43210',
-    adoption_fee: 'Free / Loving Home',
-  },
-  {
-    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1002',
-    name: 'Oliver',
-    species: 'Cat',
-    breed: 'Short-hair Tabby',
-    age: '3 mos',
-    gender: 'Male',
-    shelter_name: 'Feline Haven Rescue',
-    location: 'Koramangala, Bengaluru',
-    image_url: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=800&q=80',
-    personality: ['Playful', 'Affectionate', 'Litter Trained', 'Curious'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Energetic kitten who loves climbing and catnip toys. Gets along great with other pets and purrs gently when brushed.',
-    contact_phone: '+91 98111 22334',
-    adoption_fee: 'Free / Loving Home',
-  },
-  {
-    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1003',
-    name: 'Charlie',
-    species: 'Dog',
-    breed: 'Beagle Mix Puppy',
-    age: '4 mos',
-    gender: 'Male',
-    shelter_name: 'Hope for Paws Foundation',
-    location: 'Whitefield, Bengaluru',
-    image_url: 'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?auto=format&fit=crop&w=800&q=80',
-    personality: ['Curious', 'Food Motivated', 'Social', 'Playful'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Sweet Beagle puppy with a keen nose for adventure. Vaccinated and ready for a loving home with plenty of backyard playtime.',
-    contact_phone: '+91 97444 55667',
-    adoption_fee: 'Free / Loving Home',
-  },
-  {
-    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1004',
-    name: 'Luna',
-    species: 'Cat',
-    breed: 'Calico Cat',
-    age: '1 yr',
-    gender: 'Female',
-    shelter_name: 'Community Pet Welfare',
-    location: 'HSR Layout, Bengaluru',
-    image_url: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=800&q=80',
-    personality: ['Calm', 'Independent', 'Cuddle Bug', 'Quiet Purrer'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Quiet and sweet companion who enjoys sunny window sills and gentle scratches. Perfectly adapted to peaceful apartment living.',
-    contact_phone: '+91 96555 88990',
-    adoption_fee: 'Free / Loving Home',
-  },
-  {
-    id: 'e2831d10-8b43-4f9e-a89c-567e89ab1005',
-    name: 'Rocky',
-    species: 'Dog',
-    breed: 'Indian Pariah (Indie)',
-    age: '1.5 yrs',
-    gender: 'Male',
-    shelter_name: 'Compassion Unlimited Plus Action (CUPA)',
-    location: 'Kochi / Bengaluru',
-    image_url: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=800&q=80',
-    personality: ['Extremely Resilient', 'Loyal', 'Tropical Adapted', 'Protective'],
-    vaccinated: true,
-    neutered: true,
-    microchipped: true,
-    story: 'Healthy, highly intelligent native Indie. Perfectly adapted to local climate with natural disease resistance and unwavering family loyalty.',
-    contact_phone: '+91 94000 12345',
-    adoption_fee: 'Free / Loving Home',
-  },
-];
-
 export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
-  const [pets, setPets] = useState<AdoptionProfile[]>(DEFAULT_RESCUE_PROFILES);
+  const [pets, setPets] = useState<AdoptionProfile[]>([]);
   const [loadingPets, setLoadingPets] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [isLiveDb, setIsLiveDb] = useState<boolean>(false);
   const [filterSpecies, setFilterSpecies] = useState<'All' | 'Dog' | 'Cat'>('All');
-  
+
   // Single Pet Deep Link / Dedicated Page view state
   const [selectedPetForDetail, setSelectedPetForDetail] = useState<AdoptionProfile | null>(null);
+  const [detailNotFound, setDetailNotFound] = useState<boolean>(false);
 
   // Application form modal state
   const [selectedPet, setSelectedPet] = useState<AdoptionProfile | null>(null);
@@ -142,96 +51,61 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   const [inquirySubmitted, setInquirySubmitted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Fetch real adoptable pets from Supabase database
+  const mapListingRow = (l: any): AdoptionProfile => {
+    const rawSpecies = typeof l.species === 'string' && l.species.trim() ? l.species.trim() : 'Companion';
+    const normalizedSpecies = rawSpecies.charAt(0).toUpperCase() + rawSpecies.slice(1).toLowerCase();
+    const rawTraits = Array.isArray(l.temperament) && l.temperament.length > 0
+      ? l.temperament
+      : (Array.isArray(l.personality_traits) ? l.personality_traits : []);
+    const imageUrl =
+      l.image_url ||
+      (Array.isArray(l.images) && l.images[0]) ||
+      '';
+
+    return {
+      id: l.id,
+      name: l.name || 'Unnamed Companion',
+      species: normalizedSpecies,
+      breed: l.breed || 'Not specified',
+      age: l.age || 'Not specified',
+      gender: l.gender || l.sex || 'Not specified',
+      shelter_name: l.shelter || l.shelter_name || 'PetConnect Listing',
+      location: l.location || 'Location not specified',
+      image_url: imageUrl,
+      personality: rawTraits,
+      vaccinated: Boolean(l.is_vaccinated),
+      neutered: Boolean(l.is_neutered),
+      microchipped: Boolean(l.is_microchipped || l.microchip_id),
+      story: l.description || 'No description provided yet.',
+      contact_phone: l.contact_phone || '',
+      adoption_fee: l.adoption_fee || 'Not specified',
+    };
+  };
+
+  // Fetch ONLY real active adoption listings from Supabase `adoption_listings`
+  // (never falls back to dummy pets or private user records from `pets`).
   const fetchPetsFromDatabase = async () => {
+    setLoadingPets(true);
+    setFetchError(null);
     try {
-      // 1. Primary: Fetch active listings from Supabase adoption_listings table
       const { data: listings, error: listingsError } = await supabase
         .from('adoption_listings')
         .select('*')
+        .eq('status', 'active')
         .order('created_at', { ascending: false });
 
-      if (listings && listings.length > 0) {
-        const activeListings = listings.filter((l: any) => l.status !== 'adopted');
-        if (activeListings.length > 0) {
-          const mappedListings: AdoptionProfile[] = activeListings.map((l: any) => ({
-            id: l.id,
-            name: l.name || 'Companion',
-            species: l.species ? (l.species.charAt(0).toUpperCase() + l.species.slice(1).toLowerCase()) : 'Dog',
-            breed: l.breed || 'Rescue Companion',
-            age: l.age || '1 - 2 yrs',
-            gender: l.gender || l.sex || 'Companion',
-            shelter_name: l.shelter || (l.location?.includes('Shelter') || l.location?.includes('Rescue') || l.location?.includes('Trust') || l.location?.includes('CUPA') || l.location?.includes('Foundation') ? l.location : 'PetConnect Rescue Network'),
-            location: l.location || 'Kerala, India',
-            image_url: l.image_url || (Array.isArray(l.images) && l.images[0]) || (l.species?.toLowerCase() === 'cat' ? 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=600&q=80' : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80'),
-            personality: Array.isArray(l.temperament) && l.temperament.length > 0 
-              ? l.temperament 
-              : (Array.isArray(l.personality_traits) && l.personality_traits.length > 0 
-                  ? l.personality_traits 
-                  : ['Loving', 'Healthy', 'Vaccinated']),
-            vaccinated: l.is_vaccinated ?? true,
-            neutered: l.is_neutered ?? true,
-            microchipped: l.is_microchipped ?? (l.microchip_id != null ? Boolean(l.microchip_id) : true),
-            story: l.description || `Meet ${l.name}. Rescued and clinically vetted on PetConnect AI, waiting for a loving forever home.`,
-            contact_phone: l.contact_phone || '+91 89219 98733',
-            adoption_fee: l.adoption_fee || 'Free / Loving Home',
-          }));
-
-          setPets(mappedListings);
-          setIsLiveDb(true);
-          setLoadingPets(false);
-          return;
-        }
-      }
-
       if (listingsError) {
-        console.warn('Notice querying adoption_listings:', listingsError.message);
+        throw new Error(listingsError.message);
       }
 
-      // 2. Secondary fallback: Check registered pets in pets table
-      const { data: dbPets } = await supabase
-        .from('pets')
-        .select('*, profiles:owner_id(full_name, city, phone)')
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .limit(20);
-
-      if (dbPets && dbPets.length > 0) {
-        const mappedPets: AdoptionProfile[] = dbPets.map((p: any) => {
-          const owner = p.profiles || {};
-          return {
-            id: p.id,
-            name: p.name || 'Companion',
-            species: p.species ? (p.species.charAt(0).toUpperCase() + p.species.slice(1).toLowerCase()) : 'Dog',
-            breed: p.breed || 'Standard Breed',
-            age: p.date_of_birth ? `${Math.max(1, Math.round((Date.now() - new Date(p.date_of_birth).getTime()) / (365 * 24 * 3600 * 1000)))} yrs` : 'Young Adult',
-            gender: p.gender || p.sex || 'Companion',
-            shelter_name: owner.full_name || 'PetConnect Community',
-            location: owner.city || 'Kerala, India',
-            image_url: p.image_url || (p.species?.toLowerCase() === 'cat' ? 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=600&q=80' : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80'),
-            personality: Array.isArray(p.personality) && p.personality.length > 0 ? p.personality : ['Friendly', 'Healthy', 'Vaccinated'],
-            vaccinated: true,
-            neutered: true,
-            microchipped: !!p.microchip_id,
-            story: `Registered companion ${p.name} on PetConnect AI. Looking for an affectionate forever home.`,
-            contact_phone: owner.phone || '+91 89219 98733',
-            adoption_fee: 'Free / Loving Home',
-          };
-        });
-
-        setPets(mappedPets);
-        setIsLiveDb(true);
-        setLoadingPets(false);
-        return;
-      }
-
-      // 3. Fallback to default candidate catalog with authoritative UUIDs
-      setPets(DEFAULT_RESCUE_PROFILES);
+      const mappedListings: AdoptionProfile[] = (listings ?? []).map(mapListingRow);
+      setPets(mappedListings);
+      setIsLiveDb(true);
+    } catch (err: any) {
+      console.error('Error fetching live adoption listings:', err);
+      setPets([]);
       setIsLiveDb(false);
-    } catch (err) {
-      console.warn('Error fetching live adoption pets from database:', err);
-      setPets(DEFAULT_RESCUE_PROFILES);
-      setIsLiveDb(false);
+      setFetchError(err?.message || 'Unable to load adoption listings from Supabase.');
     } finally {
       setLoadingPets(false);
     }
@@ -275,122 +149,41 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
 
       if (!petIdFromUrl) {
         setSelectedPetForDetail(null);
+        setDetailNotFound(false);
         return;
       }
 
-      const pName = params.get('name');
-      const pBreed = params.get('breed');
-      const pSpecies = params.get('species');
-      const pAge = params.get('age');
-      const pGender = params.get('gender');
-      const pShelter = params.get('shelter');
-      const pLocation = params.get('location');
-      const pImg = params.get('img');
-      const pPhone = params.get('phone');
-      const pStory = params.get('story') || params.get('desc');
-
-      // 1. Check local catalog first
+      // 1. Check loaded real listings first
       const existing = pets.find(
-        p => p.id.toLowerCase() === petIdFromUrl?.toLowerCase() || 
-             (pName && p.name.toLowerCase() === pName.toLowerCase())
+        p => p.id.toLowerCase() === petIdFromUrl?.toLowerCase()
       );
 
       if (existing) {
         setSelectedPetForDetail(existing);
+        setDetailNotFound(false);
         return;
       }
 
-      // 2. Fetch from Supabase adoption_listings or pets table
+      // 2. Fetch directly from Supabase `adoption_listings` only (no fake fallback)
       const fetchCloudPet = async (cleanId: string) => {
         try {
-          // Check adoption_listings first
-          const { data: listingRow } = await supabase
+          const { data: listingRow, error } = await supabase
             .from('adoption_listings')
             .select('*')
             .eq('id', cleanId)
             .maybeSingle();
 
-          if (listingRow) {
-            const cloudProfile: AdoptionProfile = {
-              id: listingRow.id,
-              name: listingRow.name || pName || 'Companion',
-              species: listingRow.species ? (listingRow.species.charAt(0).toUpperCase() + listingRow.species.slice(1)) : (pSpecies || 'Dog'),
-              breed: listingRow.breed || pBreed || 'Standard Breed',
-              age: listingRow.age || pAge || '1 - 2 yrs',
-              gender: listingRow.gender || pGender || 'Not Specified',
-              shelter_name: pShelter || listingRow.location || 'PetConnect Rescue Network',
-              location: pLocation || listingRow.location || 'Kerala, India',
-              image_url: listingRow.image_url || (Array.isArray(listingRow.images) && listingRow.images[0]) || pImg || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-              personality: Array.isArray(listingRow.temperament) && listingRow.temperament.length > 0 
-                ? listingRow.temperament 
-                : (Array.isArray(listingRow.personality_traits) && listingRow.personality_traits.length > 0
-                    ? listingRow.personality_traits
-                    : ['Clinically Vetted', 'Healthy', 'Adoption Ready']),
-              vaccinated: listingRow.is_vaccinated ?? true,
-              neutered: true,
-              microchipped: true,
-              story: listingRow.description || pStory || `Meet ${listingRow.name}. Rescued and vetted on PetConnect AI, waiting for a warm forever home.`,
-              contact_phone: listingRow.contact_phone || pPhone || '+91 89219 98733',
-              adoption_fee: listingRow.adoption_fee || 'Free / Loving Home',
-            };
-            setSelectedPetForDetail(cloudProfile);
-            return;
-          }
-
-          // Check pets table
-          const { data: petRow } = await supabase
-            .from('pets')
-            .select('*, profiles:owner_id(full_name, city, phone)')
-            .eq('id', cleanId)
-            .maybeSingle();
-
-          if (petRow) {
-            const owner = petRow.profiles || {};
-            const cloudProfile: AdoptionProfile = {
-              id: petRow.id,
-              name: petRow.name || pName || 'Companion',
-              species: petRow.species ? (petRow.species.charAt(0).toUpperCase() + petRow.species.slice(1)) : (pSpecies || 'Dog'),
-              breed: petRow.breed || pBreed || 'Standard Breed',
-              age: pAge || (petRow.date_of_birth ? `${(Math.max(1, Math.round((Date.now() - new Date(petRow.date_of_birth).getTime()) / (365 * 24 * 3600 * 1000))))} yrs` : 'Young Adult'),
-              gender: petRow.gender || pGender || 'Not Specified',
-              shelter_name: pShelter || owner.full_name || 'PetConnect Rescue Network',
-              location: pLocation || owner.city || 'Kerala, India',
-              image_url: petRow.image_url || pImg || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-              personality: Array.isArray(petRow.personality) && petRow.personality.length > 0 
-                ? petRow.personality 
-                : ['Clinically Vetted', 'Healthy', 'Adoption Ready'],
-              vaccinated: true,
-              neutered: true,
-              microchipped: !!petRow.microchip_id,
-              story: pStory || `Meet ${petRow.name || 'this companion'}. Clinically verified and microchipped on PetConnect AI Sovereign OS, ready for a warm and caring forever home.`,
-              contact_phone: pPhone || owner.phone || '+91 89219 98733',
-            };
-            setSelectedPetForDetail(cloudProfile);
+          if (!error && listingRow && listingRow.status !== 'adopted') {
+            setSelectedPetForDetail(mapListingRow(listingRow));
+            setDetailNotFound(false);
             return;
           }
         } catch (err) {
-          console.warn('Fallback to URL params for adoption pet:', err);
+          console.error('Error fetching adoption listing detail:', err);
         }
 
-        // 3. Fallback: Build rich profile from QR parameters
-        const fallbackProfile: AdoptionProfile = {
-          id: cleanId,
-          name: pName || 'Rescue Companion',
-          species: pSpecies ? (pSpecies.charAt(0).toUpperCase() + pSpecies.slice(1)) : 'Dog',
-          breed: pBreed || 'Companion Animal',
-          age: pAge || '1 - 2 years',
-          gender: pGender || 'Companion',
-          shelter_name: pShelter || 'Verified Shelter / Foster',
-          location: pLocation || 'Kerala, India',
-          image_url: pImg || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-          personality: ['Playful', 'Affectionate', 'Adoption Ready'],
-          vaccinated: true,
-          neutered: true,
-          microchipped: true,
-          story: pStory || `Rescued companion registered on PetConnect AI. Clinically inspected and ready for adoption into a permanent loving home.`,
-          contact_phone: pPhone || '+91 89219 98733',
-        };
-        setSelectedPetForDetail(fallbackProfile);
+        setSelectedPetForDetail(null);
+        setDetailNotFound(true);
       };
 
       fetchCloudPet(petIdFromUrl);
@@ -404,6 +197,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   // Navigate back to all adoption pets
   const handleBackToAllPets = () => {
     setSelectedPetForDetail(null);
+    setDetailNotFound(false);
     window.history.pushState({}, '', '/adopt');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -448,19 +242,10 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
         payload.listing_id = targetPet.id;
       }
 
-      // Try inserting into adoption_inquiries table
-      let { error: insertErr } = await supabase
+      // Always preserve the real listing_id link — never insert orphaned inquiries
+      const { error: insertErr } = await supabase
         .from('adoption_inquiries')
         .insert([payload]);
-
-      // If foreign key constraint failed on listing_id, retry without listing_id so record is preserved
-      if (insertErr && payload.listing_id && (insertErr.code === '23503' || insertErr.message.includes('foreign key'))) {
-        delete payload.listing_id;
-        const retryResult = await supabase
-          .from('adoption_inquiries')
-          .insert([payload]);
-        insertErr = retryResult.error;
-      }
 
       if (insertErr) {
         throw new Error(insertErr.message);
@@ -472,7 +257,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
           particleCount: 100,
           spread: 80,
           origin: { y: 0.6 },
-          colors: ['#10B981', '#06B6D4', '#F59E0B', '#FFFFFF'],
+          colors: ['#0F4C3A', '#9A6F22', '#5CC4A0', '#FCFBF7'],
         });
       } catch (_e) {}
 
@@ -512,7 +297,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   // =========================================================================
   if (selectedPetForDetail) {
     const pet = selectedPetForDetail;
-    const cleanPhone = (pet.contact_phone || '+918921998733').replace(/[^0-9]/g, '').slice(-10);
+    const cleanPhone = (pet.contact_phone || '').replace(/[^0-9]/g, '').slice(-10);
 
     return (
       <div style={{ maxWidth: '960px', margin: '0 auto', padding: '32px 20px 80px' }}>
@@ -525,7 +310,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
             gap: '8px',
             padding: '10px 18px',
             borderRadius: '10px',
-            backgroundColor: 'rgba(255, 255, 255, 0.05)',
+            backgroundColor: 'var(--bg-inset)',
             border: '1px solid var(--border-medium)',
             color: 'var(--text-secondary)',
             cursor: 'pointer',
@@ -535,11 +320,11 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
             transition: 'all var(--transition-smooth)',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+            e.currentTarget.style.backgroundColor = 'var(--bg-surface-active)';
             e.currentTarget.style.color = 'var(--text-primary)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+            e.currentTarget.style.backgroundColor = 'var(--bg-inset)';
             e.currentTarget.style.color = 'var(--text-secondary)';
           }}
         >
@@ -574,12 +359,18 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               <HeartHandshake size={18} />
               <span>VERIFIED ADOPTION CANDIDATE DOSSIER</span>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <span style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'rgba(16, 185, 129, 0.2)', color: 'var(--primary)', fontWeight: 700 }}>
-                HEALTH PASS VERIFIED
-              </span>
-              <span style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'rgba(59, 130, 246, 0.2)', color: '#60A5FA', fontWeight: 700 }}>
-                READY FOR REHOMING
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {(pet.vaccinated || pet.neutered || pet.microchipped) ? (
+                <span style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'var(--primary-subtle)', color: 'var(--primary)', fontWeight: 700 }}>
+                  HEALTH STATUS RECORDED
+                </span>
+              ) : (
+                <span style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-inset)', color: 'var(--text-secondary)', fontWeight: 700 }}>
+                  ACTIVE LISTING
+                </span>
+              )}
+              <span style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'var(--secondary-subtle)', color: 'var(--secondary)', fontWeight: 700 }}>
+                OPEN FOR ADOPTION
               </span>
             </div>
           </div>
@@ -596,17 +387,25 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   borderRadius: 'var(--radius-md)',
                   overflow: 'hidden',
                   border: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-inset)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <img
-                  src={pet.image_url}
-                  alt={pet.name}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                  }}
-                />
+                {pet.image_url ? (
+                  <img
+                    src={pet.image_url}
+                    alt={pet.name}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <HeartHandshake size={56} color="var(--text-muted)" />
+                )}
                 <div
                   style={{
                     position: 'absolute',
@@ -627,29 +426,31 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               </div>
 
               {/* Personality Pills */}
-              <div style={{ marginTop: '20px' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Key Personality Traits
+              {pet.personality.length > 0 && (
+                <div style={{ marginTop: '20px' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Key Personality Traits
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {pet.personality.map((trait, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          fontSize: '0.82rem',
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--bg-inset)',
+                          border: '1px solid var(--border-medium)',
+                          color: 'var(--text-secondary)',
+                          fontWeight: 500,
+                        }}
+                      >
+                        {trait}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {pet.personality.map((trait, i) => (
-                    <span
-                      key={i}
-                      style={{
-                        fontSize: '0.82rem',
-                        padding: '5px 12px',
-                        borderRadius: '8px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                        border: '1px solid var(--border-medium)',
-                        color: 'var(--text-secondary)',
-                        fontWeight: 500,
-                      }}
-                    >
-                      ✨ {trait}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Right: Detailed Dossier & Actions */}
@@ -667,7 +468,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                       gap: '6px',
                       padding: '8px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                      backgroundColor: 'var(--bg-surface-elevated)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-secondary)',
                       cursor: 'pointer',
@@ -689,7 +490,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, 1fr)',
                   gap: '12px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                  backgroundColor: 'var(--bg-inset)',
                   padding: '16px',
                   borderRadius: '12px',
                   border: '1px solid var(--border-subtle)',
@@ -717,7 +518,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: '10px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                  backgroundColor: 'var(--bg-inset)',
                   padding: '14px 16px',
                   borderRadius: '10px',
                   border: '1px solid var(--border-subtle)',
@@ -741,31 +542,43 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                 </p>
               </div>
 
-              {/* Verified Health Badges */}
+              {/* Verified Health Flags (rendered strictly from real DB columns) */}
               <div 
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: '10px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px',
                   padding: '14px',
                   borderRadius: '10px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.06)',
-                  border: '1px solid rgba(16, 185, 129, 0.2)',
+                  backgroundColor: 'var(--bg-inset)',
+                  border: '1px solid var(--border-subtle)',
                   marginBottom: '26px',
+                  fontSize: '0.82rem',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                  <ShieldCheck size={16} color="var(--primary)" />
-                  <span>Vaccinated</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                  <ShieldCheck size={16} color="var(--primary)" />
-                  <span>Neutered</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-primary)' }}>
-                  <ShieldCheck size={16} color="var(--primary)" />
-                  <span>Microchipped</span>
-                </div>
+                {pet.vaccinated && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)' }}>
+                    <ShieldCheck size={16} color="var(--primary)" />
+                    <span>Vaccinated</span>
+                  </div>
+                )}
+                {pet.neutered && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)' }}>
+                    <ShieldCheck size={16} color="var(--primary)" />
+                    <span>Neutered</span>
+                  </div>
+                )}
+                {pet.microchipped && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)' }}>
+                    <ShieldCheck size={16} color="var(--primary)" />
+                    <span>Microchipped</span>
+                  </div>
+                )}
+                {!pet.vaccinated && !pet.neutered && !pet.microchipped && (
+                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    Health status not yet recorded in database
+                  </span>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -776,67 +589,74 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     width: '100%',
                     padding: '15px',
                     borderRadius: '12px',
-                    background: 'linear-gradient(135deg, var(--primary) 0%, #059669 100%)',
-                    color: '#FFFFFF',
+                    background: 'var(--btn-primary-bg)',
+                    color: 'var(--btn-primary-text)',
                     fontWeight: 800,
                     fontSize: '1rem',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '10px',
-                    boxShadow: '0 6px 20px rgba(16, 185, 129, 0.35)',
+                    boxShadow: 'var(--shadow-sm)',
+                    border: 'none',
                     cursor: 'pointer',
                   }}
                 >
-                  <Heart size={18} fill="#FFFFFF" />
+                  <Heart size={18} />
                   <span>Apply to Adopt {pet.name}</span>
                 </button>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <a
-                    href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hi, I am interested in adopting ${pet.name} (${pet.breed}) from PetConnect AI!`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      padding: '12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '0.88rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <MessageSquare size={16} color="var(--primary)" />
-                    <span>WhatsApp</span>
-                  </a>
+                {cleanPhone.length >= 10 ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <a
+                      href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hi, I am interested in adopting ${pet.name} (${pet.breed}) from PetConnect AI!`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        padding: '12px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--bg-inset)',
+                        border: '1px solid var(--border-medium)',
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
+                        fontSize: '0.88rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <MessageSquare size={16} color="var(--primary)" />
+                      <span>WhatsApp</span>
+                    </a>
 
-                  <a
-                    href={`tel:+91${cleanPhone}`}
-                    style={{
-                      padding: '12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '0.88rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <Phone size={16} color="#60A5FA" />
-                    <span>Call Shelter</span>
-                  </a>
-                </div>
+                    <a
+                      href={`tel:+91${cleanPhone}`}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--bg-inset)',
+                        border: '1px solid var(--border-medium)',
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
+                        fontSize: '0.88rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <Phone size={16} color="var(--secondary)" />
+                      <span>Call Shelter</span>
+                    </a>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '2px' }}>
+                    Direct phone contact not listed — submit an application above to reach the guardian in-app.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -899,14 +719,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Dr. Ananya Menon"
+                      placeholder="Your full name"
                       value={applicantName}
                       onChange={(e) => setApplicantName(e.target.value)}
                       style={{
                         width: '100%',
                         padding: '12px 14px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        backgroundColor: 'var(--bg-inset)',
                         border: '1px solid var(--border-medium)',
                         color: 'var(--text-primary)',
                         fontSize: '0.92rem',
@@ -921,14 +741,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     <input
                       type="tel"
                       required
-                      placeholder="e.g. +91 98470 12345"
+                      placeholder="Your WhatsApp phone number"
                       value={applicantPhone}
                       onChange={(e) => setApplicantPhone(e.target.value)}
                       style={{
                         width: '100%',
                         padding: '12px 14px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        backgroundColor: 'var(--bg-inset)',
                         border: '1px solid var(--border-medium)',
                         color: 'var(--text-primary)',
                         fontSize: '0.92rem',
@@ -972,7 +792,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                         width: '100%',
                         padding: '10px 14px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        backgroundColor: 'var(--bg-inset)',
                         border: '1px solid var(--border-medium)',
                         color: 'var(--text-primary)',
                         fontSize: '0.9rem',
@@ -983,7 +803,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   </div>
 
                   {inquiryError && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#FCA5A5', fontSize: '0.85rem', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--danger-subtle)', border: '1px solid var(--danger)', color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '16px' }}>
                       <AlertCircle size={16} />
                       <span>{inquiryError}</span>
                     </div>
@@ -996,11 +816,11 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                       width: '100%',
                       padding: '14px',
                       borderRadius: '10px',
-                      backgroundColor: 'var(--primary)',
-                      color: '#FFFFFF',
+                      backgroundColor: 'var(--btn-primary-bg)',
+                      color: 'var(--btn-primary-text)',
                       fontWeight: 800,
                       fontSize: '0.96rem',
-                      boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                      boxShadow: 'var(--shadow-sm)',
                       border: 'none',
                       cursor: submittingInquiry ? 'not-allowed' : 'pointer',
                       opacity: submittingInquiry ? 0.7 : 1,
@@ -1045,15 +865,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               <span>VERIFIED SHELTER ADOPTION PIPELINE</span>
             </div>
             {isLiveDb ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#34D399', padding: '3px 10px', borderRadius: '20px', fontSize: '0.74rem' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block' }}></span>
-                LIVE DATABASE ({pets.length} PETS)
+              <span className="pill-badge success">
+                <span className="live-beacon" />
+                <span>LIVE DATABASE ({pets.length} {pets.length === 1 ? 'PET' : 'PETS'})</span>
               </span>
+            ) : fetchError ? (
+              <span className="pill-badge danger">DATABASE UNAVAILABLE</span>
             ) : (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#FBBF24', padding: '3px 10px', borderRadius: '20px', fontSize: '0.74rem' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B', display: 'inline-block' }}></span>
-                LOCAL CATALOG ({pets.length} PETS)
-              </span>
+              <span className="pill-badge">CONNECTING...</span>
             )}
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, letterSpacing: '-0.03em' }}>
@@ -1075,7 +894,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                 borderRadius: '8px',
                 fontSize: '0.86rem',
                 fontWeight: 600,
-                backgroundColor: filterSpecies === sp ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                backgroundColor: filterSpecies === sp ? 'var(--primary-subtle)' : 'var(--bg-inset)',
                 color: filterSpecies === sp ? 'var(--primary)' : 'var(--text-secondary)',
                 border: filterSpecies === sp ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
                 cursor: 'pointer',
@@ -1094,7 +913,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
               borderRadius: '8px',
               fontSize: '0.86rem',
               fontWeight: 600,
-              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+              backgroundColor: 'var(--bg-inset)',
               color: 'var(--text-secondary)',
               border: '1px solid var(--border-subtle)',
               cursor: loadingPets ? 'not-allowed' : 'pointer',
@@ -1109,32 +928,56 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
         </div>
       </div>
 
-      {/* Loading State or Grid of Pets */}
+      {/* Loading / Error / Empty / Grid */}
+      {detailNotFound && (
+        <div className="dossier-card" style={{ padding: '24px', marginBottom: '24px', borderColor: 'rgba(194, 81, 45, 0.35)' }}>
+          <strong style={{ color: 'var(--danger)' }}>Listing not found.</strong>{' '}
+          <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            This adoption listing may have been adopted or removed.
+          </span>
+        </div>
+      )}
       {loadingPets ? (
-        <div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-secondary)' }}>
-          <Loader2 size={36} color="var(--primary)" style={{ margin: '0 auto 16px', animation: 'spin 1s linear infinite' }} />
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px' }}>Fetching Live Adoption Listings...</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Querying Supabase PostgreSQL real-time database.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '28px' }}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="dossier-card" style={{ overflow: 'hidden' }}>
+              <div className="skeleton-shimmer" style={{ height: '240px', borderRadius: 0 }} />
+              <div style={{ padding: '24px' }}>
+                <div className="skeleton-shimmer" style={{ height: '24px', width: '55%', marginBottom: '12px' }} />
+                <div className="skeleton-shimmer" style={{ height: '14px', width: '80%', marginBottom: '18px' }} />
+                <div className="skeleton-shimmer" style={{ height: '42px', borderRadius: '10px' }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : fetchError ? (
+        <div className="dossier-card" style={{ textAlign: 'center', padding: '64px 24px', borderColor: 'rgba(194, 81, 45, 0.35)' }}>
+          <AlertCircle size={36} color="var(--danger)" style={{ margin: '0 auto 14px' }} />
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '6px' }}>Unable to Load Adoption Listings</h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '20px' }}>{fetchError}</p>
+          <button onClick={fetchPetsFromDatabase} className="btn-primary">
+            <RefreshCw size={15} />
+            <span>Retry</span>
+          </button>
         </div>
       ) : filteredPets.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-secondary)' }}>
-          <Info size={40} color="var(--text-muted)" style={{ margin: '0 auto 16px' }} />
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px' }}>No {filterSpecies}s Available Currently</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '20px' }}>Try switching to "All Companions" or check back shortly.</p>
-          <button
-            onClick={() => setFilterSpecies('All')}
-            style={{
-              padding: '10px 20px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--primary)',
-              color: '#FFFFFF',
-              border: 'none',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Show All Companions
-          </button>
+        <div className="dossier-card" style={{ textAlign: 'center', padding: '72px 24px' }}>
+          <Info size={38} color="var(--text-muted)" style={{ margin: '0 auto 14px' }} />
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>
+            {pets.length === 0
+              ? 'No Pets Currently Listed for Adoption'
+              : `No ${filterSpecies}s Available Currently`}
+          </h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '22px' }}>
+            {pets.length === 0
+              ? 'This page displays only real active listings published from the PetConnect AI app.'
+              : 'Try switching back to "All Companions" or check back shortly.'}
+          </p>
+          {pets.length > 0 && (
+            <button onClick={() => setFilterSpecies('All')} className="btn-primary">
+              Show All Companions
+            </button>
+          )}
         </div>
       ) : (
       <div 
@@ -1159,19 +1002,23 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
             onClick={() => handleOpenPetDetail(pet)}
           >
             {/* Pet Photo Container */}
-            <div style={{ position: 'relative', height: '240px', overflow: 'hidden' }}>
-              <img
-                src={pet.image_url}
-                alt={pet.name}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  transition: 'transform 0.5s ease',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
-              />
+            <div style={{ position: 'relative', height: '240px', overflow: 'hidden', backgroundColor: 'var(--bg-inset)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {pet.image_url ? (
+                <img
+                  src={pet.image_url}
+                  alt={pet.name}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    transition: 'transform 0.5s ease',
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                  onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                />
+              ) : (
+                <HeartHandshake size={42} color="var(--text-muted)" />
+              )}
               <div 
                 style={{
                   position: 'absolute',
@@ -1183,12 +1030,12 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   backdropFilter: 'blur(8px)',
                   fontSize: '0.74rem',
                   fontFamily: 'var(--font-mono)',
-                  color: 'var(--primary)',
+                  color: '#FFFFFF',
                   fontWeight: 700,
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
                 }}
               >
-                PASS READY
+                {pet.species.toUpperCase()}
               </div>
             </div>
 
@@ -1217,7 +1064,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                       fontSize: '0.72rem',
                       padding: '3px 8px',
                       borderRadius: '6px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-subtle)',
                       color: 'var(--text-secondary)',
                     }}
@@ -1227,20 +1074,31 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                 ))}
               </div>
 
-              {/* Verified Health Flags */}
-              <div style={{ display: 'flex', gap: '14px', fontSize: '0.78rem', color: 'var(--text-secondary)', paddingBottom: '18px', borderBottom: '1px solid var(--border-subtle)', marginBottom: '18px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <ShieldCheck size={14} color="var(--primary)" />
-                  <span>Vaccinated</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <ShieldCheck size={14} color="var(--primary)" />
-                  <span>Neutered</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <ShieldCheck size={14} color="var(--primary)" />
-                  <span>Microchipped</span>
-                </div>
+              {/* Verified Health Flags (rendered strictly from real DB columns) */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '0.78rem', color: 'var(--text-secondary)', paddingBottom: '18px', borderBottom: '1px solid var(--border-subtle)', marginBottom: '18px' }}>
+                {pet.vaccinated && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <ShieldCheck size={14} color="var(--primary)" />
+                    <span>Vaccinated</span>
+                  </div>
+                )}
+                {pet.neutered && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <ShieldCheck size={14} color="var(--primary)" />
+                    <span>Neutered</span>
+                  </div>
+                )}
+                {pet.microchipped && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <ShieldCheck size={14} color="var(--primary)" />
+                    <span>Microchipped</span>
+                  </div>
+                )}
+                {!pet.vaccinated && !pet.neutered && !pet.microchipped && (
+                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    Health status not yet recorded
+                  </span>
+                )}
               </div>
 
               {/* Action Button */}
@@ -1253,15 +1111,15 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   width: '100%',
                   padding: '12px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #059669 100%)',
-                  color: '#FFFFFF',
+                  background: 'var(--btn-primary-bg)',
+                  color: 'var(--btn-primary-text)',
                   fontWeight: 700,
                   fontSize: '0.92rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.25)',
+                  boxShadow: 'var(--shadow-sm)',
                   border: 'none',
                   cursor: 'pointer',
                 }}
@@ -1332,14 +1190,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dr. Ananya Menon"
+                    placeholder="Your full name"
                     value={applicantName}
                     onChange={(e) => setApplicantName(e.target.value)}
                     style={{
                       width: '100%',
                       padding: '12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.92rem',
@@ -1354,14 +1212,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   <input
                     type="tel"
                     required
-                    placeholder="e.g. +91 98470 12345"
+                    placeholder="Your WhatsApp phone number"
                     value={applicantPhone}
                     onChange={(e) => setApplicantPhone(e.target.value)}
                     style={{
                       width: '100%',
                       padding: '12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.92rem',
@@ -1405,7 +1263,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                       width: '100%',
                       padding: '10px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.9rem',
@@ -1416,7 +1274,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                 </div>
 
                 {inquiryError && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#FCA5A5', fontSize: '0.85rem', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--danger-subtle)', border: '1px solid var(--danger)', color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '16px' }}>
                     <AlertCircle size={16} />
                     <span>{inquiryError}</span>
                   </div>
@@ -1429,11 +1287,11 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     width: '100%',
                     padding: '14px',
                     borderRadius: '10px',
-                    backgroundColor: 'var(--primary)',
-                    color: '#FFFFFF',
+                    backgroundColor: 'var(--btn-primary-bg)',
+                    color: 'var(--btn-primary-text)',
                     fontWeight: 800,
                     fontSize: '0.96rem',
-                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                    boxShadow: 'var(--shadow-sm)',
                     border: 'none',
                     cursor: submittingInquiry ? 'not-allowed' : 'pointer',
                     opacity: submittingInquiry ? 0.7 : 1,

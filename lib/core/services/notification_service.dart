@@ -3,22 +3,39 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// App-wide **Notification Service**
 ///
-/// Dispatches local push notifications for:
-/// - Community post likes and comments
-/// - Smart Collar Geofence exit/breach warnings
-/// - Medication & Vaccination reminders
-/// - Clinic Appointment confirmations
+/// Dispatches local OS notifications with non-colliding IDs and exposes a
+/// tap-payload stream/callback so [App] can deep-link via `GoRouter`.
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
-  bool _initialized = false;
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  final StreamController<String> _tapPayloadController =
+      StreamController<String>.broadcast();
 
-  Future<void> initialize() async {
+  bool _initialized = false;
+  int _nextId = 1000;
+
+  /// Emits notification payload strings when the user taps a notification.
+  Stream<String> get onNotificationTap => _tapPayloadController.stream;
+
+  /// Generates a monotonic, non-colliding 31-bit notification ID.
+  int nextNotificationId() {
+    _nextId = (_nextId + 1) & 0x7fffffff;
+    return _nextId == 0 ? 1 : _nextId;
+  }
+
+  Future<void> initialize({
+    void Function(String payload)? onTap,
+  }) async {
+    if (onTap != null) {
+      _tapPayloadController.stream.listen(onTap);
+    }
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -34,18 +51,23 @@ class NotificationService {
       await _plugin.initialize(
         initSettings,
         onDidReceiveNotificationResponse: (details) {
-          // Handle notification tap
+          final payload = details.payload;
+          if (payload != null && payload.isNotEmpty) {
+            _tapPayloadController.add(payload);
+          }
         },
       );
 
-      final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
       if (androidImpl != null) {
         await androidImpl.requestNotificationsPermission();
         await androidImpl.createNotificationChannel(
           const AndroidNotificationChannel(
             'petconnect_urgent_channel',
             'Urgent Pet Alerts',
-            description: 'Critical geofence breach, lost pet sightings, and emergency alerts',
+            description:
+                'Critical geofence breach, lost pet sightings, and emergency alerts',
             importance: Importance.max,
             enableVibration: true,
             playSound: true,
@@ -55,7 +77,8 @@ class NotificationService {
           const AndroidNotificationChannel(
             'petconnect_general_channel',
             'General Notifications',
-            description: 'Community activity, adoption inquiries, appointments, and care reminders',
+            description:
+                'Community activity, adoption inquiries, appointments, and care reminders',
             importance: Importance.high,
             enableVibration: true,
             playSound: true,
@@ -107,56 +130,53 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// Triggers a Community Like Notification
   Future<void> showCommunityLikeNotification({
     required String authorName,
     required String postTitle,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
     await showNotification(
-      id: id,
+      id: nextNotificationId(),
       title: '❤️ New Like on your post',
       body: '$authorName liked "$postTitle"',
+      payload: '/owner/community',
     );
   }
 
-  /// Triggers a Community Comment Notification
   Future<void> showCommunityCommentNotification({
     required String commenterName,
     required String commentSnippet,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
     await showNotification(
-      id: id,
+      id: nextNotificationId(),
       title: '💬 New Reply from $commenterName',
       body: commentSnippet,
+      payload: '/owner/community',
     );
   }
 
-  /// Triggers a Smart Collar Geofence Exit Alarm Notification
   Future<void> showGeofenceBreachAlarm({
     required String petName,
     required String zoneName,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
     await showNotification(
-      id: id,
+      id: nextNotificationId(),
       title: '🚨 SAFE ZONE BREACH: $petName',
-      body: '$petName has wandered outside $zoneName! Open live GPS radar to track.',
+      body:
+          '$petName has wandered outside $zoneName! Open live GPS radar to track.',
+      payload: '/owner/collar/tracking',
       isUrgent: true,
     );
   }
 
-  /// Triggers a Medication / Vaccine Reminder
   Future<void> showCareReminder({
     required String petName,
     required String reminderTitle,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
     await showNotification(
-      id: id,
+      id: nextNotificationId(),
       title: '💊 Care Reminder for $petName',
       body: reminderTitle,
+      payload: '/owner/health',
     );
   }
 }

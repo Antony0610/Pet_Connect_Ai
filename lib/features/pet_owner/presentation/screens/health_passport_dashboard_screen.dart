@@ -95,7 +95,9 @@ class HealthPassportDashboardScreen extends ConsumerWidget {
     if (pet != null) {
       PetEmergencyQrModal.show(context, pet);
     } else {
-      context.showSnackbar('Please select a pet to generate an Emergency Pass.');
+      context.showSnackbar(
+        'Please select a pet to generate an Emergency Pass.',
+      );
     }
   }
 
@@ -105,14 +107,19 @@ class HealthPassportDashboardScreen extends ConsumerWidget {
     Pet? pet,
   ) async {
     if (pet == null) {
-      context.showSnackbar('Please select a pet to export the Health Passport.');
+      context.showSnackbar(
+        'Please select a pet to export the Health Passport.',
+      );
       return;
     }
 
     final owner = ref.read(currentUserProfileProvider).valueOrNull;
-    final vaccinations = ref.read(vaccinationsProvider(pet.id)).valueOrNull ?? [];
-    final healthRecords = ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
-    final weightLogs = ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
+    final vaccinations =
+        ref.read(vaccinationsProvider(pet.id)).valueOrNull ?? [];
+    final healthRecords =
+        ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
+    final weightLogs =
+        ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
 
     await HealthPassportExporter.exportAndShare(
       context: context,
@@ -162,7 +169,9 @@ class _DashboardBody extends ConsumerWidget {
       ],
     );
   }
-}class _MedicationAdherenceCard extends ConsumerWidget {
+}
+
+class _MedicationAdherenceCard extends ConsumerWidget {
   const _MedicationAdherenceCard({required this.petId});
 
   final String petId;
@@ -225,12 +234,16 @@ class _DashboardBody extends ConsumerWidget {
               final t = titleCtrl.text.trim();
               final d = dosageCtrl.text.trim();
               if (t.isEmpty) return;
-              ref.read(medicationAdherenceProvider(petId).notifier).addItem(
-                title: t,
-                dosage: d.isNotEmpty ? d : 'As directed',
-                scheduledTime: timeCtrl.text.trim(),
-                instructions: notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : null,
-              );
+              ref
+                  .read(medicationAdherenceProvider(petId).notifier)
+                  .addItem(
+                    title: t,
+                    dosage: d.isNotEmpty ? d : 'As directed',
+                    scheduledTime: timeCtrl.text.trim(),
+                    instructions: notesCtrl.text.trim().isNotEmpty
+                        ? notesCtrl.text.trim()
+                        : null,
+                  );
               Navigator.of(ctx).pop();
             },
             child: const Text('Save Reminder'),
@@ -300,7 +313,10 @@ class _DashboardBody extends ConsumerWidget {
               ),
               if (isAllDone)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green.shade100,
                     borderRadius: AppRadius.brPill,
@@ -308,7 +324,11 @@ class _DashboardBody extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle, size: 14, color: Colors.green.shade800),
+                      Icon(
+                        Icons.check_circle,
+                        size: 14,
+                        color: Colors.green.shade800,
+                      ),
                       AppSpacing.hGapXs,
                       Text(
                         'ALL DONE',
@@ -337,14 +357,20 @@ class _DashboardBody extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
                 borderRadius: AppRadius.brMd,
-                border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.verified_outlined, size: 18, color: scheme.primary),
+                      Icon(
+                        Icons.verified_outlined,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
                       AppSpacing.hGapSm,
                       Expanded(
                         child: Text(
@@ -373,7 +399,8 @@ class _DashboardBody extends ConsumerWidget {
                         style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
-                        onPressed: () => notifier.loadStandardWellnessProtocol(),
+                        onPressed: () =>
+                            notifier.loadStandardWellnessProtocol(),
                         child: const Text('Load Protocol'),
                       ),
                     ],
@@ -439,7 +466,9 @@ class _DashboardBody extends ConsumerWidget {
                           ),
                           IconButton(
                             icon: const Icon(Icons.close, size: 16),
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
+                            ),
                             tooltip: 'Remove',
                             onPressed: () => notifier.removeItem(item.id),
                           ),
@@ -502,7 +531,8 @@ class _WellnessCard extends ConsumerWidget {
       }
 
       // 4. Weight Tracking History (up to +10 pts)
-      final weightLogs = ref.watch(petWeightLogsProvider(petId)).valueOrNull ?? [];
+      final weightLogs =
+          ref.watch(petWeightLogsProvider(petId)).valueOrNull ?? [];
       if (weightLogs.isNotEmpty) {
         computed += 10;
       } else if (selectedPet.weightKg != null && selectedPet.weightKg! > 0) {
@@ -563,29 +593,29 @@ class _WellnessCard extends ConsumerWidget {
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$score',
-                      style: context.textTheme.displayMedium?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: AppTypography.bold,
-                        height: 1,
+                    children: [
+                      Text(
+                        '$score',
+                        style: context.textTheme.displayMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: AppTypography.bold,
+                          height: 1,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'out of 100',
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      Text(
+                        'out of 100',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        AppSpacing.vGapLg,
-        HealthCategoryChip(
+          AppSpacing.vGapLg,
+          HealthCategoryChip(
             label: statusLabel,
             icon: Icons.verified_rounded,
             background: container,
@@ -615,7 +645,9 @@ class _WellnessCard extends ConsumerWidget {
                   weightKg: selectedPet.weightKg,
                 );
               } else {
-                context.showSnackbar('Please select a pet to share milestones.');
+                context.showSnackbar(
+                  'Please select a pet to share milestones.',
+                );
               }
             },
           ),
@@ -677,7 +709,6 @@ class _WellnessGaugePainter extends CustomPainter {
 
 // ═══════════════════════════════════════════════════════════════════
 
-
 // ═══════════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════════
 // Quick actions & Real Clinical Consultation Booking
@@ -686,12 +717,17 @@ class _WellnessGaugePainter extends CustomPainter {
 void _showBookConsultationModal(BuildContext context, WidgetRef ref) {
   final client = ref.read(supabaseClientProvider);
   final pets = ref.read(petsProvider).valueOrNull ?? [];
-  final activePet = ref.read(selectedPetProvider) ?? (pets.isNotEmpty ? pets.first : null);
+  final activePet =
+      ref.read(selectedPetProvider) ?? (pets.isNotEmpty ? pets.first : null);
   final owner = ref.read(currentUserProfileProvider).valueOrNull;
 
   if (activePet == null) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Please select or add a pet first to schedule a consultation.')),
+      const SnackBar(
+        content: Text(
+          'Please select or add a pet first to schedule a consultation.',
+        ),
+      ),
     );
     return;
   }
@@ -742,8 +778,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
   DateTime _selectedDate = DateTime.now();
   String _selectedTime = '10:00 AM';
   String _selectedPriority = 'routine';
-  final TextEditingController _reasonController =
-      TextEditingController(text: 'General Clinical Health Checkup');
+  final TextEditingController _reasonController = TextEditingController(
+    text: 'General Clinical Health Checkup',
+  );
 
   final List<String> _timeSlots = const [
     '09:30 AM',
@@ -781,9 +818,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
             .from('profiles')
             .select('id, full_name, city, avatar_url, phone')
             .eq('role', 'veterinarian'),
-        widget.client
-            .from('vet_clinics')
-            .select('id, name, address, phone'),
+        widget.client.from('vet_clinics').select('id, name, address, phone'),
         widget.client
             .from('clinic_staff')
             .select('clinic_id, user_id, role, is_active'),
@@ -802,7 +837,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       final staffMap = <String, String>{};
       for (final s in staffData) {
         final map = s as Map<String, dynamic>;
-        if (map['is_active'] == true && map['user_id'] != null && map['clinic_id'] != null) {
+        if (map['is_active'] == true &&
+            map['user_id'] != null &&
+            map['clinic_id'] != null) {
           staffMap[map['user_id'] as String] = map['clinic_id'] as String;
         }
       }
@@ -811,18 +848,25 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       for (final v in vetsData) {
         final map = v as Map<String, dynamic>;
         final vetId = map['id'] as String;
-        final clinicId = staffMap[vetId] ??
-            (clinicsData.isNotEmpty ? (clinicsData.first as Map<String, dynamic>)['id'] as String : '0a83807a-a7ca-4f97-9792-c38ce0368bd5');
+        final clinicId =
+            staffMap[vetId] ??
+            (clinicsData.isNotEmpty
+                ? (clinicsData.first as Map<String, dynamic>)['id'] as String
+                : '0a83807a-a7ca-4f97-9792-c38ce0368bd5');
         final clinic = clinicsMap[clinicId];
         final rawName = (map['full_name'] as String?)?.trim() ?? 'Veterinarian';
-        final displayName = rawName.toLowerCase().startsWith('dr.') ? rawName : 'Dr. $rawName';
+        final displayName = rawName.toLowerCase().startsWith('dr.')
+            ? rawName
+            : 'Dr. $rawName';
 
         parsed.add({
           'id': vetId,
           'name': displayName,
           'clinic': clinic?['name'] as String? ?? 'Veterinary Clinic',
           'clinic_id': clinicId,
-          'address': clinic?['address'] as String? ?? (map['city'] as String? ?? 'Kerala, India'),
+          'address':
+              clinic?['address'] as String? ??
+              (map['city'] as String? ?? 'Kerala, India'),
           'avatar_url': map['avatar_url'] as String?,
           'phone': map['phone'] as String?,
           'city': map['city'] as String?,
@@ -836,37 +880,15 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       debugPrint('Error loading real vets: $e');
     }
 
-    // Reliable fallback to verified Supabase veterinarians if query empty
-    if (_realVets.isEmpty) {
-      _realVets = [
-        {
-          'id': 'a541724f-f830-4917-9388-50d5a68a0c08',
-          'name': 'Dr. Prithiviraj',
-          'clinic': 'Veterinary Practice',
-          'clinic_id': '0a83807a-a7ca-4f97-9792-c38ce0368bd5',
-          'address': 'Mala, Kerala',
-          'avatar_url': 'https://cghgslyikjqghrzhrqxz.supabase.co/storage/v1/object/public/user-avatars/a541724f-f830-4917-9388-50d5a68a0c08/avatar_1788373419041.jpg',
-          'phone': '8653294845',
-          'city': 'Mala, Kerala',
-        },
-        {
-          'id': 'a5813d9b-00fb-4b5a-9a64-b6da339ad38d',
-          'name': 'Dr. Anthony',
-          'clinic': 'Anthony Practice',
-          'clinic_id': '047df1fe-4dcb-4ca1-8de0-20d41a8b1020',
-          'address': 'Koratty, Kerala',
-          'avatar_url': null,
-          'phone': '8921998633',
-          'city': 'Koratty, Kerala',
-        },
-      ];
-    }
-
     if (mounted) {
       setState(() {
         _isLoadingVets = false;
-        _selectedVetId = _realVets.first['id'] as String;
-        _selectedClinicId = _realVets.first['clinic_id'] as String;
+        _selectedVetId = _realVets.isNotEmpty
+            ? _realVets.first['id'] as String?
+            : null;
+        _selectedClinicId = _realVets.isNotEmpty
+            ? _realVets.first['clinic_id'] as String?
+            : null;
       });
     }
   }
@@ -876,7 +898,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
     try {
       final res = await widget.client
           .from('appointments')
-          .select('*, profiles:veterinarian_id(full_name, city, avatar_url), vet_clinics:clinic_id(name, address)')
+          .select(
+            '*, profiles:veterinarian_id(full_name, city, avatar_url), vet_clinics:clinic_id(name, address)',
+          )
           .eq('pet_id', widget.pet.id)
           .order('appointment_date', ascending: false);
 
@@ -899,7 +923,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cancel Consultation?'),
-        content: const Text('Are you sure you want to cancel this scheduled veterinary consultation?'),
+        content: const Text(
+          'Are you sure you want to cancel this scheduled veterinary consultation?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -907,7 +933,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
             child: const Text('Confirm Cancel'),
           ),
         ],
@@ -982,7 +1010,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                       color: scheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.medical_services_rounded, color: scheme.primary, size: 20),
+                    child: Icon(
+                      Icons.medical_services_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -1014,12 +1046,21 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     ),
                   ),
                   child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
                     leading: CircleAvatar(
                       backgroundColor: scheme.primary.withValues(alpha: 0.15),
-                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                      backgroundImage: avatarUrl != null
+                          ? NetworkImage(avatarUrl)
+                          : null,
                       child: avatarUrl == null
-                          ? Icon(Icons.person_rounded, color: scheme.primary, size: 20)
+                          ? Icon(
+                              Icons.person_rounded,
+                              color: scheme.primary,
+                              size: 20,
+                            )
                           : null,
                     ),
                     title: Row(
@@ -1030,20 +1071,31 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14.5,
-                              color: isSelected ? scheme.primary : scheme.onSurface,
+                              color: isSelected
+                                  ? scheme.primary
+                                  : scheme.onSurface,
                             ),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            color: const Color(
+                              0xFF10B981,
+                            ).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.verified_rounded, size: 12, color: Color(0xFF10B981)),
+                              Icon(
+                                Icons.verified_rounded,
+                                size: 12,
+                                color: Color(0xFF10B981),
+                              ),
                               SizedBox(width: 3),
                               Text(
                                 'Verified',
@@ -1064,12 +1116,18 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                         const SizedBox(height: 2),
                         Text(
                           '${v['clinic']} • ${v['address']}',
-                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
                     trailing: isSelected
-                        ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: scheme.primary,
+                          )
                         : null,
                     onTap: () {
                       setState(() {
@@ -1105,7 +1163,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
     final reason = _reasonController.text.trim();
     if (reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please describe the reason for consultation.')),
+        const SnackBar(
+          content: Text('Please describe the reason for consultation.'),
+        ),
       );
       return;
     }
@@ -1119,7 +1179,8 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       );
 
       final vetId = selectedVet['id'] as String;
-      final clinicId = _selectedClinicId ?? (selectedVet['clinic_id'] as String);
+      final clinicId =
+          _selectedClinicId ?? (selectedVet['clinic_id'] as String);
 
       // Parse appointment combined timestamp
       final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
@@ -1138,26 +1199,34 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       });
 
       // Dispatch real clinical alert notification to the attending veterinarian
-      await widget.client.from('user_notifications').insert({
-        'user_id': vetId,
-        'title': '🩺 New Consultation: ${widget.pet.name}',
-        'body': '${widget.pet.name} (${widget.pet.species}) booked on ${DateFormat('MMM d').format(_selectedDate)} at $_selectedTime. Reason: $reason',
-        'notification_type': 'vet_consultation',
-        'is_read': false,
-        'created_at': DateTime.now().toIso8601String(),
-      }).catchError((_) => null);
+      await widget.client
+          .from('user_notifications')
+          .insert({
+            'user_id': vetId,
+            'title': '🩺 New Consultation: ${widget.pet.name}',
+            'body':
+                '${widget.pet.name} (${widget.pet.species}) booked on ${DateFormat('MMM d').format(_selectedDate)} at $_selectedTime. Reason: $reason',
+            'notification_type': 'vet_consultation',
+            'is_read': false,
+            'created_at': DateTime.now().toIso8601String(),
+          })
+          .catchError((_) => null);
 
       // Dispatch real appointment confirmation notification to Pet Owner
       final currentUserId = widget.client.auth.currentUser?.id;
       if (currentUserId != null) {
-        await widget.client.from('user_notifications').insert({
-          'user_id': currentUserId,
-          'title': '📅 Appointment Confirmed: ${widget.pet.name}',
-          'body': 'Your consultation for ${widget.pet.name} with ${selectedVet['name']} is booked for ${DateFormat('MMM d, yyyy').format(_selectedDate)} at $_selectedTime.',
-          'notification_type': 'appointment',
-          'is_read': false,
-          'created_at': DateTime.now().toIso8601String(),
-        }).catchError((_) => null);
+        await widget.client
+            .from('user_notifications')
+            .insert({
+              'user_id': currentUserId,
+              'title': '📅 Appointment Confirmed: ${widget.pet.name}',
+              'body':
+                  'Your consultation for ${widget.pet.name} with ${selectedVet['name']} is booked for ${DateFormat('MMM d, yyyy').format(_selectedDate)} at $_selectedTime.',
+              'notification_type': 'appointment',
+              'is_read': false,
+              'created_at': DateTime.now().toIso8601String(),
+            })
+            .catchError((_) => null);
       }
 
       if (mounted) {
@@ -1237,7 +1306,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   color: const Color(0xFFE11D48).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.medical_services_rounded, color: Color(0xFFE11D48), size: 22),
+                child: const Icon(
+                  Icons.medical_services_rounded,
+                  color: Color(0xFFE11D48),
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1254,7 +1327,10 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     ),
                     Text(
                       'For ${widget.pet.name} • ${widget.pet.breed ?? widget.pet.species}',
-                      style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -1284,7 +1360,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _currentTabIndex == 0 ? scheme.primary : Colors.transparent,
+                        color: _currentTabIndex == 0
+                            ? scheme.primary
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: _currentTabIndex == 0
                             ? [
@@ -1292,7 +1370,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                                   color: scheme.primary.withValues(alpha: 0.25),
                                   blurRadius: 6,
                                   offset: const Offset(0, 2),
-                                )
+                                ),
                               ]
                             : null,
                       ),
@@ -1303,15 +1381,21 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                           Icon(
                             Icons.add_circle_outline_rounded,
                             size: 15,
-                            color: _currentTabIndex == 0 ? Colors.white : scheme.onSurfaceVariant,
+                            color: _currentTabIndex == 0
+                                ? Colors.white
+                                : scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'Book Visit',
                             style: TextStyle(
                               fontSize: 12.5,
-                              fontWeight: _currentTabIndex == 0 ? FontWeight.bold : FontWeight.w500,
-                              color: _currentTabIndex == 0 ? Colors.white : scheme.onSurfaceVariant,
+                              fontWeight: _currentTabIndex == 0
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: _currentTabIndex == 0
+                                  ? Colors.white
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1329,7 +1413,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _currentTabIndex == 1 ? scheme.primary : Colors.transparent,
+                        color: _currentTabIndex == 1
+                            ? scheme.primary
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: _currentTabIndex == 1
                             ? [
@@ -1337,7 +1423,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                                   color: scheme.primary.withValues(alpha: 0.25),
                                   blurRadius: 6,
                                   offset: const Offset(0, 2),
-                                )
+                                ),
                               ]
                             : null,
                       ),
@@ -1348,15 +1434,21 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                           Icon(
                             Icons.calendar_month_rounded,
                             size: 15,
-                            color: _currentTabIndex == 1 ? Colors.white : scheme.onSurfaceVariant,
+                            color: _currentTabIndex == 1
+                                ? Colors.white
+                                : scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'Scheduled (${_scheduledAppointments.length})',
                             style: TextStyle(
                               fontSize: 12.5,
-                              fontWeight: _currentTabIndex == 1 ? FontWeight.bold : FontWeight.w500,
-                              color: _currentTabIndex == 1 ? Colors.white : scheme.onSurfaceVariant,
+                              fontWeight: _currentTabIndex == 1
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: _currentTabIndex == 1
+                                  ? Colors.white
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1401,15 +1493,25 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
             children: [
               Text(
                 'Attending Veterinarian',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: scheme.primary,
+                ),
               ),
               if (_realVets.length > 1)
                 TextButton.icon(
                   onPressed: _showVetSelectionSheet,
                   icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                  label: const Text('Change Vet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'Change Vet',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -1425,16 +1527,24 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: scheme.primary.withValues(alpha: 0.15),
-                    backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                    backgroundImage: avatarUrl != null
+                        ? NetworkImage(avatarUrl)
+                        : null,
                     child: avatarUrl == null
-                        ? Icon(Icons.person_rounded, color: scheme.primary, size: 20)
+                        ? Icon(
+                            Icons.person_rounded,
+                            color: scheme.primary,
+                            size: 20,
+                          )
                         : null,
                   ),
                   const SizedBox(width: 12),
@@ -1447,21 +1557,33 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                             Expanded(
                               child: Text(
                                 currentVet['name'] as String,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                color: const Color(
+                                  0xFF10B981,
+                                ).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.verified_rounded, size: 11, color: Color(0xFF10B981)),
+                                  Icon(
+                                    Icons.verified_rounded,
+                                    size: 11,
+                                    color: Color(0xFF10B981),
+                                  ),
                                   SizedBox(width: 3),
                                   Text(
                                     'Verified Vet',
@@ -1478,13 +1600,21 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                         ),
                         Text(
                           '${currentVet['clinic']}',
-                          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           '📍 ${currentVet['address']}',
-                          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant.withValues(alpha: 0.8)),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.8,
+                            ),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1493,7 +1623,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   ),
                   if (_realVets.length > 1) ...[
                     const SizedBox(width: 6),
-                    const Icon(Icons.keyboard_arrow_right_rounded, size: 20, color: Colors.grey),
+                    const Icon(
+                      Icons.keyboard_arrow_right_rounded,
+                      size: 20,
+                      color: Colors.grey,
+                    ),
                   ],
                 ],
               ),
@@ -1504,7 +1638,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           // Date Picker
           Text(
             'Consultation Date',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 6),
           InkWell(
@@ -1515,7 +1653,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
@@ -1524,10 +1664,17 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   Expanded(
                     child: Text(
                       DateFormat('EEE, MMM d, yyyy').format(_selectedDate),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  Icon(Icons.edit_calendar_rounded, size: 16, color: scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.edit_calendar_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ],
               ),
             ),
@@ -1537,7 +1684,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           // Time Slots
           Text(
             'Preferred Time Slot',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -1562,7 +1713,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           // Priority Selection
           Text(
             'Triage Urgency Priority',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1571,12 +1726,15 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 child: ChoiceChip(
                   label: const Center(child: Text('Routine (P3)')),
                   selected: _selectedPriority == 'routine',
-                  onSelected: (_) => setState(() => _selectedPriority = 'routine'),
+                  onSelected: (_) =>
+                      setState(() => _selectedPriority = 'routine'),
                   selectedColor: const Color(0xFF10B981),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: _selectedPriority == 'routine' ? Colors.white : scheme.onSurface,
+                    color: _selectedPriority == 'routine'
+                        ? Colors.white
+                        : scheme.onSurface,
                   ),
                 ),
               ),
@@ -1585,12 +1743,15 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 child: ChoiceChip(
                   label: const Center(child: Text('Urgent (P2)')),
                   selected: _selectedPriority == 'urgent',
-                  onSelected: (_) => setState(() => _selectedPriority = 'urgent'),
+                  onSelected: (_) =>
+                      setState(() => _selectedPriority = 'urgent'),
                   selectedColor: const Color(0xFFF59E0B),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: _selectedPriority == 'urgent' ? Colors.white : scheme.onSurface,
+                    color: _selectedPriority == 'urgent'
+                        ? Colors.white
+                        : scheme.onSurface,
                   ),
                 ),
               ),
@@ -1599,12 +1760,15 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 child: ChoiceChip(
                   label: const Center(child: Text('Critical (P1)')),
                   selected: _selectedPriority == 'critical',
-                  onSelected: (_) => setState(() => _selectedPriority = 'critical'),
+                  onSelected: (_) =>
+                      setState(() => _selectedPriority = 'critical'),
                   selectedColor: const Color(0xFFEF4444),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: _selectedPriority == 'critical' ? Colors.white : scheme.onSurface,
+                    color: _selectedPriority == 'critical'
+                        ? Colors.white
+                        : scheme.onSurface,
                   ),
                 ),
               ),
@@ -1615,7 +1779,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           // Symptoms / Clinical Reason
           Text(
             'Symptoms / Clinical Reason',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 6),
           TextField(
@@ -1626,9 +1794,14 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
               fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                borderSide: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.3),
+                ),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
             ),
             maxLines: 2,
           ),
@@ -1639,9 +1812,13 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
             children: _commonReasons.map((reason) {
               return ActionChip(
                 label: Text(reason),
-                labelStyle: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+                labelStyle: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurfaceVariant,
+                ),
                 padding: EdgeInsets.zero,
-                onPressed: () => setState(() => _reasonController.text = reason),
+                onPressed: () =>
+                    setState(() => _reasonController.text = reason),
               );
             }).toList(),
           ),
@@ -1656,16 +1833,26 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Icon(Icons.check_circle_rounded),
               label: Text(
-                _isSubmitting ? 'Booking Consultation...' : 'Confirm & Schedule Consultation',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                _isSubmitting
+                    ? 'Booking Consultation...'
+                    : 'Confirm & Schedule Consultation',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFE11D48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
               onPressed: _isSubmitting ? null : _submitAppointment,
             ),
@@ -1694,7 +1881,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   color: scheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.event_busy_rounded, size: 40, color: scheme.primary),
+                child: Icon(
+                  Icons.event_busy_rounded,
+                  size: 40,
+                  color: scheme.primary,
+                ),
               ),
               const SizedBox(height: 14),
               Text(
@@ -1709,7 +1900,10 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
               Text(
                 'You have not scheduled any clinical consultations for ${widget.pet.name} yet.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -1718,7 +1912,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 label: const Text('Schedule New Visit'),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -1737,15 +1933,23 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           final aptId = apt['id'] as String;
           final dateStr = apt['appointment_date'] as String?;
           final status = (apt['status'] as String? ?? 'waiting').toLowerCase();
-          final priority = (apt['priority'] as String? ?? 'routine').toLowerCase();
+          final priority = (apt['priority'] as String? ?? 'routine')
+              .toLowerCase();
           final reason = apt['reason'] as String? ?? 'General Consultation';
           final vetMap = apt['profiles'] as Map<String, dynamic>?;
           final clinicMap = apt['vet_clinics'] as Map<String, dynamic>?;
 
-          final vetName = (vetMap?['full_name'] as String?)?.trim() ?? 'Attending Veterinarian';
-          final displayVetName = vetName.toLowerCase().startsWith('dr.') ? vetName : 'Dr. $vetName';
-          final clinicName = clinicMap?['name'] as String? ?? 'Veterinary Clinic';
-          final clinicAddress = clinicMap?['address'] as String? ?? (vetMap?['city'] as String? ?? '');
+          final vetName =
+              (vetMap?['full_name'] as String?)?.trim() ??
+              'Attending Veterinarian';
+          final displayVetName = vetName.toLowerCase().startsWith('dr.')
+              ? vetName
+              : 'Dr. $vetName';
+          final clinicName =
+              clinicMap?['name'] as String? ?? 'Veterinary Clinic';
+          final clinicAddress =
+              clinicMap?['address'] as String? ??
+              (vetMap?['city'] as String? ?? '');
 
           DateTime? parsedDate;
           if (dateStr != null) {
@@ -1789,7 +1993,9 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.25)),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.25),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1800,11 +2006,17 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.calendar_month_rounded, size: 16, color: scheme.primary),
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           parsedDate != null
-                              ? DateFormat('EEE, MMM d, yyyy').format(parsedDate)
+                              ? DateFormat(
+                                  'EEE, MMM d, yyyy',
+                                ).format(parsedDate)
                               : 'Date Pending',
                           style: TextStyle(
                             fontSize: 13,
@@ -1815,7 +2027,10 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
@@ -1846,7 +2061,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     CircleAvatar(
                       radius: 16,
                       backgroundColor: scheme.primary.withValues(alpha: 0.15),
-                      child: Icon(Icons.medical_services_rounded, size: 16, color: scheme.primary),
+                      child: Icon(
+                        Icons.medical_services_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1855,11 +2074,17 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                         children: [
                           Text(
                             displayVetName,
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           Text(
                             '$clinicName${clinicAddress.isNotEmpty ? ' • $clinicAddress' : ''}',
-                            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1872,7 +2097,10 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
 
                 // Reason & Priority
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.surface.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(10),
@@ -1882,18 +2110,28 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                       Expanded(
                         child: Text(
                           'Reason: $reason',
-                          style: TextStyle(fontSize: 12, color: scheme.onSurface),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurface,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (priority != 'routine')
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: priority == 'critical'
-                                ? const Color(0xFFEF4444).withValues(alpha: 0.15)
-                                : const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                ? const Color(
+                                    0xFFEF4444,
+                                  ).withValues(alpha: 0.15)
+                                : const Color(
+                                    0xFFF59E0B,
+                                  ).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1918,13 +2156,24 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: () => _cancelAppointment(aptId),
-                      icon: const Icon(Icons.cancel_outlined, size: 14, color: Color(0xFFEF4444)),
+                      icon: const Icon(
+                        Icons.cancel_outlined,
+                        size: 14,
+                        color: Color(0xFFEF4444),
+                      ),
                       label: const Text(
                         'Cancel Appointment',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFFEF4444),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -2031,13 +2280,21 @@ class _StatGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedPet = ref.watch(selectedPetProvider);
     final petId = selectedPet?.id ?? '';
-    final vaxAsync = petId.isNotEmpty ? ref.watch(vaccinationsProvider(petId)) : null;
-    final treatmentsAsync = petId.isNotEmpty ? ref.watch(treatmentPlansProvider(petId)) : null;
+    final vaxAsync = petId.isNotEmpty
+        ? ref.watch(vaccinationsProvider(petId))
+        : null;
+    final treatmentsAsync = petId.isNotEmpty
+        ? ref.watch(treatmentPlansProvider(petId))
+        : null;
 
     final vaxCount = vaxAsync?.valueOrNull?.length ?? 0;
     final vaxStr = vaxCount > 0 ? '$vaxCount Logged' : '0 Recorded';
-    
-    final medCount = treatmentsAsync?.valueOrNull?.where((t) => t.status.toLowerCase() == 'active').length ?? 0;
+
+    final medCount =
+        treatmentsAsync?.valueOrNull
+            ?.where((t) => t.status.toLowerCase() == 'active')
+            .length ??
+        0;
     final medStr = '$medCount Active';
 
     final weightStr = selectedPet?.weightKg != null
@@ -2118,14 +2375,23 @@ class _RecentEventCard extends ConsumerWidget {
     final scheme = context.colorScheme;
     final selectedPet = ref.watch(selectedPetProvider);
     final petId = selectedPet?.id ?? '';
-    final eventsAsync = petId.isNotEmpty ? ref.watch(healthTimelineEventsProvider(petId)) : null;
-    final recordsAsync = petId.isNotEmpty ? ref.watch(healthRecordsProvider(petId)) : null;
+    final eventsAsync = petId.isNotEmpty
+        ? ref.watch(healthTimelineEventsProvider(petId))
+        : null;
+    final recordsAsync = petId.isNotEmpty
+        ? ref.watch(healthRecordsProvider(petId))
+        : null;
 
     final recentEvent = eventsAsync?.valueOrNull?.firstOrNull;
     final recentRecord = recordsAsync?.valueOrNull?.firstOrNull;
 
     final title = recentEvent?.title ?? recentRecord?.title;
-    final meta = recentEvent?.description ?? recentRecord?.diagnosis ?? (recentRecord != null ? 'Recorded by ${recentRecord.veterinarianName ?? 'Clinic'}' : null);
+    final meta =
+        recentEvent?.description ??
+        recentRecord?.diagnosis ??
+        (recentRecord != null
+            ? 'Recorded by ${recentRecord.veterinarianName ?? 'Clinic'}'
+            : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2204,7 +2470,8 @@ class _ArticleCard extends ConsumerWidget {
         articleTitle = 'Feline Hydration & Renal Health Essentials';
         articleSubtitle = 'Tailored for ${pet.name} • Feline Care';
       } else if (species.contains('dog')) {
-        if (ageStr.toLowerCase().contains('mo') || ageStr.toLowerCase().contains('puppy')) {
+        if (ageStr.toLowerCase().contains('mo') ||
+            ageStr.toLowerCase().contains('puppy')) {
           articleTitle = 'Puppy Socialization & Nutrition Milestones';
           articleSubtitle = 'Tailored for ${pet.name} • Growth Guide';
         } else if (ageStr.contains(RegExp(r'([7-9]|1[0-9])\s*yr'))) {

@@ -53,7 +53,7 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     );
     String selectedCat = existingPlan?.category ?? _category;
     int progressVal = existingPlan?.progressPercent ?? _progress;
-    DateTime targetDateVal = existingPlan?.targetDate ?? _targetDate ?? DateTime.now().add(const Duration(days: 21));
+    DateTime? targetDateVal = existingPlan?.targetDate ?? _targetDate;
 
     final categories = [
       'General Medicine',
@@ -105,7 +105,7 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     onTap: () async {
                       final picked = await showDatePicker(
                         context: context,
-                        initialDate: targetDateVal,
+                        initialDate: targetDateVal ?? DateTime.now(),
                         firstDate: DateTime.now().subtract(const Duration(days: 7)),
                         lastDate: DateTime.now().add(const Duration(days: 365)),
                       );
@@ -129,11 +129,13 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'Target Completion Date',
+                                  'Target Completion Date (Optional)',
                                   style: TextStyle(fontSize: 11, color: Colors.grey),
                                 ),
                                 Text(
-                                  DateFormat('EEEE, MMM dd, yyyy').format(targetDateVal),
+                                  targetDateVal != null
+                                      ? DateFormat('EEEE, MMM dd, yyyy').format(targetDateVal!)
+                                      : 'Not scheduled — tap to set',
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                 ),
                               ],

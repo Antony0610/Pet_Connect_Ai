@@ -674,16 +674,18 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen>
           authUser?.email?.split('@').first ??
           'Pet Parent';
 
-      final userCity = profile?.city ?? 'Meladoor, Kerala, India';
-      final lat = profile?.latitude ?? 10.2740;
-      final lng = profile?.longitude ?? 76.3216;
+      final userCity = profile?.city ?? 'Not specified';
+      final lat = profile?.latitude;
+      final lng = profile?.longitude;
       final now = DateTime.now().toLocal();
 
       buffer.writeln('PET OWNER USER PROFILE & LIVE GEOGRAPHIC LOCATION:');
       buffer.writeln('- Name: $userName');
       buffer.writeln('- Email: ${authUser?.email ?? "Not specified"}');
       buffer.writeln('- Home City / Region: $userCity');
-      buffer.writeln('- Exact GPS Coordinates: $lat° N, $lng° E');
+      if (lat != null && lng != null) {
+        buffer.writeln('- Exact GPS Coordinates: $lat° N, $lng° E');
+      }
       buffer.writeln(
         '- Current Date & Local Time: ${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
       );

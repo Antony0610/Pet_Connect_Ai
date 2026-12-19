@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:petconnect_ai/app.dart';
 import 'package:petconnect_ai/core/config/app_config.dart';
@@ -14,9 +14,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Initializes all app dependencies and runs the widget tree.
 ///
-/// Called once from `main()`. Loads `.env`, validates config, initializes
-/// Supabase, and mounts the root [ProviderScope] with overrides for the
-/// concrete [AppConfig] and [SupabaseClient] so the DI graph can resolve them.
+/// Called once from `main()`. Reads compile-time config from `--dart-define` /
+/// `--dart-define-from-file`, validates config, initializes Supabase, and
+/// mounts the root [ProviderScope] with overrides for [AppConfig],
+/// [SupabaseClient], and [SharedPreferences].
 ///
 /// If anything fails during bootstrap (missing keys, Supabase init error),
 /// the app displays a full-screen error rather than proceeding.
@@ -30,30 +31,31 @@ Future<void> bootstrap() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  // ── Error handling (pre-runApp) ────────────────────────────────
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    debugPrint(details.toString());
-  };
-
-  // ── Load .env ──────────────────────────────────────────────────
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (e) {
-    _showFatalError('Failed to load .env file. Did you copy .env.example?');
-    return;
-  }
-
   // ── Assemble config ────────────────────────────────────────────
   final config = AppConfig.fromEnv();
   final logger = AppLogger(isDebuggable: config.isDebuggable);
 
-  // Validate required keys
+  // ── Global error handling ──────────────────────────────────────
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    logger.error(
+      'Unhandled FlutterError: ${details.exceptionAsString()}',
+      details.exception,
+      details.stack,
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    logger.fatal('Unhandled PlatformDispatcher error', error, stack);
+    return true;
+  };
+
+  // Validate required public keys
   if (!config.hasValidSupabaseConfig) {
     _showFatalError(
-      'Missing required environment variables:\n'
+      'Missing required compile-time configuration:\n'
       '${config.missingRequiredKeys.join(', ')}\n\n'
-      'Check your .env file.',
+      'Run with --dart-define-from-file=config.dev.json '
+      '(see config.example.json).',
     );
     return;
   }

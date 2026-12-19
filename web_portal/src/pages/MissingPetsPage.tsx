@@ -1,17 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Radio, 
-  MapPin, 
-  Clock, 
-  AlertCircle, 
-  Phone, 
-  Share2, 
-  Check, 
-  PlusCircle, 
-  Filter, 
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Radio,
+  MapPin,
+  Clock,
+  Phone,
   Eye,
   CheckCircle2,
-  X
+  X,
+  RefreshCw,
+  AlertCircle,
+  Info,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { MissingPetReport } from '../types';
@@ -20,133 +18,87 @@ interface MissingPetsPageProps {
   navigate: (route: string) => void;
 }
 
-const INITIAL_REPORTS: MissingPetReport[] = [
-  {
-    id: 'mis-01',
-    pet_name: 'Milo',
-    species: 'Dog',
-    breed: 'Beagle',
-    last_seen_location: 'Marine Drive, Kochi',
-    last_seen_time: '2 hours ago',
-    reward_amount: '₹5,000',
-    contact_phone: '+91 98951 88200',
-    distinctive_marks: 'Red collar with brass bell, white tip on tail',
-    image_url: 'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?auto=format&fit=crop&w=600&q=80',
-    status: 'ACTIVE',
-  },
-  {
-    id: 'mis-02',
-    pet_name: 'Cleo',
-    species: 'Cat',
-    breed: 'Calico Domestic Shorthair',
-    last_seen_location: 'Panampilly Nagar, Kochi',
-    last_seen_time: '5 hours ago',
-    reward_amount: '₹3,000',
-    contact_phone: '+91 94471 22910',
-    distinctive_marks: 'Tri-color patches, notched left ear',
-    image_url: 'https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=600&q=80',
-    status: 'SIGHTING_REPORTED',
-  },
-  {
-    id: 'mis-03',
-    pet_name: 'Rocky',
-    species: 'Dog',
-    breed: 'Labrador Retriever (Chocolate)',
-    last_seen_location: 'Kakkanad Infopark Area',
-    last_seen_time: 'Yesterday evening',
-    reward_amount: '₹10,000',
-    contact_phone: '+91 97455 33011',
-    distinctive_marks: 'Microchipped, slight limp on left hind paw',
-    image_url: 'https://images.unsplash.com/photo-1591769225440-811ad7d6eab2?auto=format&fit=crop&w=600&q=80',
-    status: 'ACTIVE',
-  },
-];
+function formatAlertDate(raw?: string | null): string {
+  if (!raw) return 'Date not recorded';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return 'Date not recorded';
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
-export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) => {
-  const [reports, setReports] = useState<MissingPetReport[]>(INITIAL_REPORTS);
+function normalizeSpecies(raw?: string | null): 'Dog' | 'Cat' | 'Other' {
+  if (!raw) return 'Other';
+  const lower = raw.toLowerCase();
+  if (lower.includes('cat')) return 'Cat';
+  if (lower.includes('dog')) return 'Dog';
+  return 'Other';
+}
+
+export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
+  const [reports, setReports] = useState<MissingPetReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [filterSpecies, setFilterSpecies] = useState<'All' | 'Dog' | 'Cat'>('All');
   const [sightingModalPet, setSightingModalPet] = useState<MissingPetReport | null>(null);
   const [sightingLocation, setSightingLocation] = useState('');
   const [sightingNotes, setSightingNotes] = useState('');
   const [sightingSuccess, setSightingSuccess] = useState(false);
+  const [sightingError, setSightingError] = useState<string | null>(null);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAlerts = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
     const params = new URLSearchParams(window.location.search);
     let alertId = params.get('id') || params.get('alert_id');
 
     if (!alertId) {
       const pathSegments = window.location.pathname.split('/').filter(Boolean);
-      const mIdx = pathSegments.findIndex(s => s === 'missing');
+      const mIdx = pathSegments.findIndex((s) => s === 'missing');
       if (mIdx !== -1 && pathSegments[mIdx + 1]) {
         alertId = pathSegments[mIdx + 1];
       }
     }
 
-    const pName = params.get('name');
-    const pPhone = params.get('phone');
-    const pLocation = params.get('location');
-    const pDate = params.get('date');
-    const pReward = params.get('reward');
-    const pSpecies = params.get('species');
-    const pBreed = params.get('breed');
-    const pImg = params.get('img');
-    const pNotes = params.get('notes');
+    const collected: MissingPetReport[] = [];
 
-    // 1. If scanned from QR poster with parameters, create instant priority card at top
-    if (alertId || pName) {
-      const scannedId = alertId || `mis-${Date.now()}`;
-      const scannedPet: MissingPetReport = {
-        id: scannedId,
-        pet_name: pName || 'Buddy',
-        species: (pSpecies && pSpecies.toLowerCase().includes('cat')) ? 'Cat' : 'Dog',
-        breed: pBreed || 'Companion',
-        last_seen_location: pLocation || 'Nearby Area',
-        last_seen_time: pDate || 'Recently',
-        reward_amount: pReward ? (pReward.startsWith('₹') ? pReward : `₹${pReward}`) : undefined,
-        contact_phone: pPhone || '+91 98470 12345',
-        distinctive_marks: pNotes || 'Active missing alert registered on PetConnect AI Community Radar',
-        image_url: pImg || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-        status: 'ACTIVE',
-      };
-
-      setReports(prev => [scannedPet, ...prev.filter(p => p.id !== scannedId)]);
-
-      // Fetch live database alert record
-      const fetchAlertDetails = async () => {
-        if (!alertId || alertId.startsWith('demo')) return;
-
+    try {
+      // 1. If opened via a specific QR alert ID, look up that live alert record
+      if (alertId && !alertId.startsWith('demo')) {
+        let fetchedSingle = false;
         try {
-          // A. Try public RPC first
           const { data: rpcData, error: rpcErr } = await supabase.rpc('get_public_lost_pet_alert', {
             p_id: alertId,
           });
 
           if (rpcData && !rpcErr && rpcData.pet_name) {
-            setReports(prev => prev.map(p => {
-              if (p.id === scannedId) {
-                return {
-                  ...p,
-                  id: rpcData.alert_id || p.id,
-                  pet_name: rpcData.pet_name || p.pet_name,
-                  species: rpcData.pet_species ? (rpcData.pet_species.charAt(0).toUpperCase() + rpcData.pet_species.slice(1)) : p.species,
-                  breed: rpcData.pet_breed || p.breed,
-                  last_seen_location: rpcData.last_seen_location || p.last_seen_location,
-                  last_seen_time: rpcData.last_seen_time ? new Date(rpcData.last_seen_time).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : p.last_seen_time,
-                  reward_amount: rpcData.reward_amount ? (rpcData.reward_amount.startsWith('₹') ? rpcData.reward_amount : `₹${rpcData.reward_amount}`) : p.reward_amount,
-                  contact_phone: rpcData.contact_phone || p.contact_phone,
-                  distinctive_marks: rpcData.description || p.distinctive_marks,
-                  image_url: rpcData.pet_image_url || p.image_url,
-                };
-              }
-              return p;
-            }));
-            return;
+            collected.push({
+              id: rpcData.alert_id || alertId,
+              pet_name: rpcData.pet_name,
+              species: normalizeSpecies(rpcData.pet_species),
+              breed: rpcData.pet_breed || 'Not specified',
+              last_seen_location: rpcData.last_seen_location || 'Location not recorded',
+              last_seen_time: formatAlertDate(rpcData.last_seen_time || rpcData.created_at),
+              reward_amount: rpcData.reward_amount
+                ? String(rpcData.reward_amount).startsWith('₹')
+                  ? String(rpcData.reward_amount)
+                  : `₹${rpcData.reward_amount}`
+                : undefined,
+              contact_phone: rpcData.contact_phone || '',
+              distinctive_marks: rpcData.description || 'No additional description provided.',
+              image_url: rpcData.pet_image_url || '',
+              status: 'ACTIVE',
+            });
+            fetchedSingle = true;
           }
-        } catch (_) {}
+        } catch {
+          // Fall through to table lookup
+        }
 
-        // B. Fallback to direct alert table lookup
-        try {
+        if (!fetchedSingle) {
           const { data: aRow } = await supabase
             .from('lost_pet_alerts')
             .select('*, pets(*, profiles:owner_id(full_name, phone, city))')
@@ -157,193 +109,201 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
             const pet = aRow.pets || {};
             const ownerProf = pet.profiles || {};
             setOwnerUserId(aRow.owner_id || pet.owner_id || null);
-            setReports(prev => prev.map(p => {
-              if (p.id === scannedId) {
-                return {
-                  ...p,
-                  pet_name: pet.name || p.pet_name,
-                  species: pet.species ? (pet.species.charAt(0).toUpperCase() + pet.species.slice(1)) : p.species,
-                  breed: pet.breed || p.breed,
-                  last_seen_location: aRow.last_seen_location || ownerProf.city || p.last_seen_location,
-                  last_seen_time: aRow.last_seen_time ? new Date(aRow.last_seen_time).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : p.last_seen_time,
-                  reward_amount: aRow.reward_amount ? `₹${aRow.reward_amount}` : p.reward_amount,
-                  contact_phone: aRow.contact_phone || ownerProf.phone || p.contact_phone,
-                  distinctive_marks: aRow.description || p.distinctive_marks,
-                  image_url: pet.image_url || p.image_url,
-                };
-              }
-              return p;
-            }));
-            return;
-          }
-        } catch (_) {}
-
-        // C. Fallback directly to pets table
-        try {
-          const { data: pRow } = await supabase
-            .from('pets')
-            .select('*, profiles:owner_id(full_name, phone, city)')
-            .eq('id', alertId)
-            .maybeSingle();
-
-          if (pRow) {
-            const ownerProf = pRow.profiles || {};
-            setOwnerUserId(pRow.owner_id || null);
-            setReports(prev => prev.map(p => {
-              if (p.id === scannedId) {
-                return {
-                  ...p,
-                  pet_name: pRow.name || p.pet_name,
-                  species: pRow.species ? (pRow.species.charAt(0).toUpperCase() + pRow.species.slice(1)) : p.species,
-                  breed: pRow.breed || p.breed,
-                  last_seen_location: ownerProf.city || p.last_seen_location,
-                  contact_phone: ownerProf.phone || p.contact_phone,
-                  distinctive_marks: pRow.notes || p.distinctive_marks,
-                  image_url: pRow.image_url || p.image_url,
-                };
-              }
-              return p;
-            }));
-          }
-        } catch (_) {}
-      };
-
-      fetchAlertDetails();
-    }
-
-    // 2. Load other real active alerts from database
-    const loadCommunityAlerts = async () => {
-      try {
-        const { data: dbAlerts } = await supabase
-          .from('lost_pet_alerts')
-          .select('*, pets(name, species, breed, image_url), profiles:owner_id(phone, full_name, city)')
-          .eq('status', 'active')
-          .order('created_at', { ascending: false })
-          .limit(6);
-
-        if (Array.isArray(dbAlerts) && dbAlerts.length > 0) {
-          const mapped: MissingPetReport[] = dbAlerts.map(a => {
-            const pet = a.pets || {};
-            const prof = a.profiles || {};
-            return {
-              id: a.id,
-              pet_name: pet.name || 'Lost Companion',
-              species: (pet.species && pet.species.toLowerCase() === 'cat') ? 'Cat' : 'Dog',
-              breed: pet.breed || 'Companion',
-              last_seen_location: a.last_seen_location || prof.city || 'Kerala',
-              last_seen_time: a.last_seen_time ? new Date(a.last_seen_time).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Recently',
-              reward_amount: a.reward_amount ? `₹${a.reward_amount}` : undefined,
-              contact_phone: a.contact_phone || prof.phone || '+91 98470 12345',
-              distinctive_marks: a.description || 'Community lost pet alert',
-              image_url: pet.image_url || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
+            collected.push({
+              id: aRow.id,
+              pet_name: pet.name || 'Unnamed Pet',
+              species: normalizeSpecies(pet.species),
+              breed: pet.breed || 'Not specified',
+              last_seen_location: aRow.last_seen_location || ownerProf.city || 'Location not recorded',
+              last_seen_time: formatAlertDate(aRow.last_seen_time || aRow.created_at),
+              reward_amount: aRow.reward_amount ? `₹${aRow.reward_amount}` : undefined,
+              contact_phone: aRow.contact_phone || ownerProf.phone || '',
+              distinctive_marks: aRow.description || 'No additional description provided.',
+              image_url: pet.image_url || '',
               status: 'ACTIVE',
-            };
-          });
+            });
+          }
+        }
+      }
 
-          setReports(prev => {
-            const existingIds = new Set(prev.map(p => p.id));
-            const newOnes = mapped.filter(m => !existingIds.has(m.id));
-            return [...prev, ...newOnes];
+      // 2. Load real active alerts from Supabase (`alert_status` column, supporting both cases)
+      const { data: dbAlerts, error: listErr } = await supabase
+        .from('lost_pet_alerts')
+        .select('*, pets(name, species, breed, image_url)')
+        .in('alert_status', ['ACTIVE', 'active'])
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (listErr) {
+        throw new Error(listErr.message);
+      }
+
+      if (Array.isArray(dbAlerts)) {
+        const existingIds = new Set(collected.map((p) => p.id));
+        for (const a of dbAlerts) {
+          if (existingIds.has(a.id)) continue;
+          const pet = a.pets || {};
+          collected.push({
+            id: a.id,
+            pet_name: pet.name || a.pet_name || 'Unnamed Pet',
+            species: normalizeSpecies(pet.species || a.species),
+            breed: pet.breed || 'Not specified',
+            last_seen_location: a.last_seen_location || 'Location not recorded',
+            last_seen_time: formatAlertDate(a.last_seen_time || a.created_at),
+            reward_amount: a.reward_amount ? `₹${a.reward_amount}` : undefined,
+            contact_phone: a.contact_phone || '',
+            distinctive_marks: a.description || 'No additional description provided.',
+            image_url: pet.image_url || '',
+            status: 'ACTIVE',
           });
         }
-      } catch (_) {}
-    };
+      }
 
-    loadCommunityAlerts();
+      setReports(collected);
+    } catch (err: any) {
+      console.error('Error loading lost pet alerts:', err);
+      setReports(collected);
+      setFetchError(err?.message || 'Unable to load active alerts from Supabase.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadAlerts();
+  }, [loadAlerts]);
 
   const handleSubmitSighting = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sightingLocation.trim() || !sightingModalPet) return;
+    setSightingError(null);
 
     try {
-      // 1. Try public RPC submission first
       let sent = false;
       try {
         const { data: rpcRes, error: rpcErr } = await supabase.rpc('submit_public_lost_sighting', {
           p_id: sightingModalPet.id,
           p_location: sightingLocation.trim(),
-          p_reporter_name: 'Passerby Helper',
+          p_reporter_name: 'Community Helper',
           p_reporter_phone: null,
-          p_notes: sightingNotes.trim() || 'Sighting reported via public web portal QR',
+          p_notes: sightingNotes.trim() || 'Sighting reported via public web portal',
         });
         if (rpcRes && !rpcErr && rpcRes.success) {
           sent = true;
         }
-      } catch (_) {}
-
-      // 2. Direct table insert fallback
-      if (!sent && sightingModalPet.id.length === 36) {
-        await supabase.from('lost_pet_sightings').insert([{
-          alert_id: sightingModalPet.id,
-          sighting_location: sightingLocation.trim(),
-          reporter_name: 'Passerby Helper',
-          notes: sightingNotes.trim() || 'Sighting reported via public web portal QR',
-          status: 'pending',
-        }]);
+      } catch {
+        // Fall back to direct insert
       }
 
-      // 3. In-app native notification to pet guardian if owner ID is known
+      if (!sent && sightingModalPet.id.length === 36) {
+        const { error: insertErr } = await supabase.from('lost_pet_sightings').insert([
+          {
+            alert_id: sightingModalPet.id,
+            sighting_location: sightingLocation.trim(),
+            reporter_name: 'Community Helper',
+            notes: sightingNotes.trim() || 'Sighting reported via public web portal',
+            status: 'pending',
+          },
+        ]);
+        if (insertErr) {
+          throw new Error(insertErr.message);
+        }
+      }
+
       if (ownerUserId) {
         try {
-          await supabase.from('user_notifications').insert([{
-            user_id: ownerUserId,
-            title: `🚨 Sighting Reported: ${sightingModalPet.pet_name}`,
-            body: `Spotted at: ${sightingLocation.trim()}. Tap to view details.`,
-            notification_type: 'LOST_PET',
-            is_read: false,
-            payload: {
-              alert_id: sightingModalPet.id,
-              location: sightingLocation.trim(),
-              notes: sightingNotes.trim(),
+          await supabase.from('user_notifications').insert([
+            {
+              user_id: ownerUserId,
+              title: `Sighting Reported: ${sightingModalPet.pet_name}`,
+              body: `Spotted at: ${sightingLocation.trim()}. Tap to view details.`,
+              notification_type: 'LOST_PET',
+              is_read: false,
+              payload: {
+                alert_id: sightingModalPet.id,
+                location: sightingLocation.trim(),
+                notes: sightingNotes.trim(),
+              },
             },
-          }]);
-        } catch (_) {}
+          ]);
+        } catch {
+          // Non-fatal notification failure
+        }
       }
-    } catch (err) {
-      console.warn('Sighting submission note:', err);
+
+      setReports((prev) =>
+        prev.map((p) =>
+          p.id === sightingModalPet?.id ? { ...p, status: 'SIGHTING_REPORTED' } : p,
+        ),
+      );
+
+      setSightingSuccess(true);
+      setTimeout(() => {
+        setSightingSuccess(false);
+        setSightingModalPet(null);
+        setSightingLocation('');
+        setSightingNotes('');
+      }, 2000);
+    } catch (err: any) {
+      setSightingError(err?.message || 'Unable to submit sighting. Please try again.');
     }
-
-    setReports(prev => prev.map(p => {
-      if (p.id === sightingModalPet?.id) {
-        return { ...p, status: 'SIGHTING_REPORTED' };
-      }
-      return p;
-    }));
-
-    setSightingSuccess(true);
-    setTimeout(() => {
-      setSightingSuccess(false);
-      setSightingModalPet(null);
-      setSightingLocation('');
-      setSightingNotes('');
-    }, 2000);
   };
 
-  const filteredReports = reports.filter(r => 
-    filterSpecies === 'All' ? true : r.species === filterSpecies
+  const filteredReports = reports.filter((r) =>
+    filterSpecies === 'All' ? true : r.species === filterSpecies,
   );
+
+  // Place blips deterministically from real active alerts (no fake Milo/Cleo blips)
+  const radarBlips = filteredReports.slice(0, 6).map((pet, idx) => {
+    const angle = (idx * 137.5 * Math.PI) / 180;
+    const radius = 24 + (idx % 3) * 10;
+    return {
+      pet,
+      top: `${50 + Math.sin(angle) * radius}%`,
+      left: `${50 + Math.cos(angle) * radius}%`,
+    };
+  });
 
   return (
     <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '40px 24px 80px' }}>
       {/* Header */}
-      <div style={{ marginBottom: '40px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px' }}>
+      <div
+        style={{
+          marginBottom: '40px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: '20px',
+        }}
+      >
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#38BDF8', fontSize: '0.85rem', fontFamily: 'var(--font-mono)', fontWeight: 700, marginBottom: '10px' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              color: 'var(--secondary)',
+              fontSize: '0.82rem',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
+              marginBottom: '10px',
+            }}
+          >
             <Radio size={16} />
-            <span>COMMUNITY LOST PET RADAR // 5-MILE GEOFENCE</span>
+            <span>COMMUNITY LOST PET RADAR</span>
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, letterSpacing: '-0.03em' }}>
             Active Search & Rescue Grid
           </h1>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', fontSize: '1rem', marginTop: '8px' }}>
-            Community-driven real-time missing pet alerts. When an alert triggers, nearby registered PetConnect guardians receive instant geofence notifications.
+            Live missing pet alerts published from the PetConnect AI app. Only real active alerts appear on this grid.
           </p>
         </div>
 
-        {/* Filters */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {(['All', 'Dog', 'Cat'] as const).map(sp => (
+        {/* Filters & Refresh */}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {(['All', 'Dog', 'Cat'] as const).map((sp) => (
             <button
               key={sp}
               onClick={() => setFilterSpecies(sp)}
@@ -352,206 +312,301 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
                 borderRadius: '8px',
                 fontSize: '0.86rem',
                 fontWeight: 600,
-                backgroundColor: filterSpecies === sp ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                backgroundColor: filterSpecies === sp ? 'var(--primary-subtle)' : 'var(--bg-inset)',
                 color: filterSpecies === sp ? 'var(--primary)' : 'var(--text-secondary)',
-                border: filterSpecies === sp ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
+                border:
+                  filterSpecies === sp
+                    ? '1px solid var(--primary)'
+                    : '1px solid var(--border-subtle)',
               }}
             >
               {sp === 'All' ? 'All Pets' : `${sp}s`}
             </button>
           ))}
+
+          <button
+            onClick={loadAlerts}
+            disabled={loading}
+            className="btn-secondary"
+            style={{ padding: '8px 14px', fontSize: '0.86rem' }}
+          >
+            <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+            <span>{loading ? 'Syncing...' : 'Refresh'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Interactive Radar Visualizer */}
-      <div 
-        className="glass-panel"
+      {/* Live Radar Visualizer */}
+      <div
+        className="dossier-card"
         style={{
           padding: '24px',
           marginBottom: '40px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          position: 'relative',
-          overflow: 'hidden',
         }}
       >
-        <div style={{
-          width: '100%',
-          maxWidth: '800px',
-          height: '240px',
-          borderRadius: '16px',
-          backgroundColor: '#070A12',
-          border: '1px solid rgba(6, 182, 212, 0.2)',
-          position: 'relative',
-          overflow: 'hidden',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '820px',
+            height: '240px',
+            borderRadius: '16px',
+            backgroundColor: 'var(--bg-inset)',
+            border: '1px solid var(--border-medium)',
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           {/* Radar Circles */}
-          <div style={{ position: 'absolute', width: '80px', height: '80px', borderRadius: '50%', border: '1px dashed rgba(6, 182, 212, 0.4)' }} />
-          <div style={{ position: 'absolute', width: '160px', height: '160px', borderRadius: '50%', border: '1px dashed rgba(6, 182, 212, 0.3)' }} />
-          <div style={{ position: 'absolute', width: '240px', height: '240px', borderRadius: '50%', border: '1px dashed rgba(6, 182, 212, 0.2)' }} />
+          <div style={{ position: 'absolute', width: '80px', height: '80px', borderRadius: '50%', border: '1px dashed var(--border-medium)' }} />
+          <div style={{ position: 'absolute', width: '160px', height: '160px', borderRadius: '50%', border: '1px dashed var(--border-medium)' }} />
+          <div style={{ position: 'absolute', width: '240px', height: '240px', borderRadius: '50%', border: '1px dashed var(--border-subtle)' }} />
 
           {/* Animated Sweeper Wave */}
-          <div style={{
-            position: 'absolute',
-            width: '180px',
-            height: '180px',
-            borderRadius: '50%',
-            background: 'radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, transparent 70%)',
-            animation: 'radarWave 3.5s cubic-bezier(0, 0.2, 0.8, 1) infinite',
-          }} />
+          <div
+            style={{
+              position: 'absolute',
+              width: '140px',
+              height: '140px',
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, var(--primary-glow) 0%, transparent 70%)',
+              animation: 'radarWave 3.5s cubic-bezier(0, 0.2, 0.8, 1) infinite',
+            }}
+          />
 
-          {/* Simulated Pet Blips on Radar */}
-          <div style={{ position: 'absolute', top: '35%', left: '38%', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#EF4444', boxShadow: '0 0 10px #EF4444' }} />
-            <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: '#FCA5A5', fontWeight: 700 }}>Milo (Beagle)</span>
+          {/* Live Alert Blips */}
+          {radarBlips.map(({ pet, top, left }) => (
+            <div
+              key={pet.id}
+              style={{
+                position: 'absolute',
+                top,
+                left,
+                transform: 'translate(-50%, -50%)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <div
+                style={{
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '50%',
+                  backgroundColor: pet.status === 'ACTIVE' ? 'var(--danger)' : 'var(--accent-amber)',
+                }}
+              />
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontFamily: 'var(--font-mono)',
+                  color: pet.status === 'ACTIVE' ? 'var(--danger)' : 'var(--accent-amber)',
+                  fontWeight: 700,
+                }}
+              >
+                {pet.pet_name}
+              </span>
+            </div>
+          ))}
+
+          {/* Center Beacon */}
+          <div
+            style={{
+              width: '26px',
+              height: '26px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--btn-primary-text)',
+            }}
+          >
+            <Radio size={13} />
           </div>
 
-          <div style={{ position: 'absolute', top: '65%', left: '60%', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#F59E0B', boxShadow: '0 0 10px #F59E0B' }} />
-            <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: '#FDE68A', fontWeight: 700 }}>Cleo (Cat)</span>
-          </div>
-
-          {/* Center User Pin */}
-          <div style={{ width: '20px', height: '20px', borderRadius: '50%', backgroundColor: 'var(--primary)', boxShadow: '0 0 15px var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Radio size={12} color="#FFFFFF" />
-          </div>
-
-          <div style={{ position: 'absolute', bottom: '12px', left: '16px', fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-            SCANNING FREQUENCY: 868 MHz / NB-IoT // ACTIVE NODES: 42
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '12px',
+              left: '16px',
+              fontSize: '0.74rem',
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            LIVE DATABASE FEED · ACTIVE ALERTS: {reports.length}
           </div>
         </div>
       </div>
 
-      {/* Missing Pets Cards Grid */}
-      <div 
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-          gap: '24px',
-        }}
-      >
-        {filteredReports.map((pet) => (
-          <div 
-            key={pet.id} 
-            className="glass-panel"
-            style={{
-              padding: '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              position: 'relative',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Status Pill */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <span style={{
-                fontSize: '0.72rem',
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 800,
-                padding: '3px 8px',
-                borderRadius: '6px',
-                backgroundColor: pet.status === 'ACTIVE' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)',
-                color: pet.status === 'ACTIVE' ? '#F87171' : '#FBBF24',
-                border: pet.status === 'ACTIVE' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(245, 158, 11, 0.4)',
-              }}>
-                {pet.status === 'ACTIVE' ? '🚨 SEARCHING ACTIVE' : '👁️ SIGHTING REPORTED'}
-              </span>
-
-              {pet.reward_amount && (
-                <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>
-                  REWARD: {pet.reward_amount}
-                </span>
-              )}
+      {/* Loading / Error / Empty / Cards Grid */}
+      {loading ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="dossier-card" style={{ padding: '24px' }}>
+              <div className="skeleton-shimmer" style={{ height: '20px', width: '45%', marginBottom: '16px' }} />
+              <div className="skeleton-shimmer" style={{ height: '84px', marginBottom: '16px' }} />
+              <div className="skeleton-shimmer" style={{ height: '40px', borderRadius: '8px' }} />
             </div>
-
-            {/* Photo & Bio */}
-            <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
-              <img
-                src={pet.image_url}
-                alt={pet.pet_name}
+          ))}
+        </div>
+      ) : fetchError ? (
+        <div className="dossier-card" style={{ textAlign: 'center', padding: '56px 24px', borderColor: 'rgba(194, 81, 45, 0.35)' }}>
+          <AlertCircle size={34} color="var(--danger)" style={{ margin: '0 auto 12px' }} />
+          <h3 style={{ fontSize: '1.2rem', marginBottom: '6px' }}>Unable to Load Lost Pet Alerts</h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '18px' }}>{fetchError}</p>
+          <button onClick={loadAlerts} className="btn-primary">
+            <RefreshCw size={15} />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : filteredReports.length === 0 ? (
+        <div className="dossier-card" style={{ textAlign: 'center', padding: '68px 24px' }}>
+          <Info size={36} color="var(--text-muted)" style={{ margin: '0 auto 14px' }} />
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>
+            {reports.length === 0
+              ? 'No Active Lost Pet Alerts'
+              : `No Active ${filterSpecies} Alerts`}
+          </h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+            {reports.length === 0
+              ? 'Everyone appears safe right now. Real alerts triggered in the PetConnect AI app will appear here automatically.'
+              : 'Try switching back to "All Pets" to view other alerts.'}
+          </p>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+            gap: '24px',
+          }}
+        >
+          {filteredReports.map((pet) => {
+            const cleanPhone = (pet.contact_phone || '').replace(/[^0-9+]/g, '');
+            return (
+              <div
+                key={pet.id}
+                className="dossier-card"
                 style={{
-                  width: '90px',
-                  height: '90px',
-                  borderRadius: '12px',
-                  objectFit: 'cover',
-                  border: '2px solid var(--border-medium)',
+                  padding: '24px',
+                  display: 'flex',
+                  flexDirection: 'column',
                 }}
-              />
-              <div>
-                <h3 style={{ fontSize: '1.3rem', fontWeight: 800 }}>{pet.pet_name}</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{pet.breed}</p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '6px' }}>
-                  <MapPin size={13} color="var(--primary)" />
-                  <span>{pet.last_seen_location}</span>
+              >
+                {/* Status Pill */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
+                  <span
+                    className={`pill-badge ${pet.status === 'ACTIVE' ? 'danger' : 'amber'}`}
+                    style={{ fontSize: '0.7rem' }}
+                  >
+                    {pet.status === 'ACTIVE' ? 'SEARCHING ACTIVE' : 'SIGHTING REPORTED'}
+                  </span>
+
+                  {pet.reward_amount && (
+                    <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>
+                      REWARD: {pet.reward_amount}
+                    </span>
+                  )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '3px' }}>
-                  <Clock size={13} />
-                  <span>{pet.last_seen_time}</span>
+
+                {/* Photo & Bio */}
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
+                  {pet.image_url ? (
+                    <img
+                      src={pet.image_url}
+                      alt={pet.pet_name}
+                      style={{
+                        width: '90px',
+                        height: '90px',
+                        borderRadius: '12px',
+                        objectFit: 'cover',
+                        border: '1px solid var(--border-medium)',
+                        flexShrink: 0,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '90px',
+                        height: '90px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--bg-inset)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Radio size={26} color="var(--text-muted)" />
+                    </div>
+                  )}
+                  <div>
+                    <h3 style={{ fontSize: '1.3rem', fontWeight: 700 }}>{pet.pet_name}</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{pet.breed}</p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '6px' }}>
+                      <MapPin size={13} color="var(--primary)" />
+                      <span>{pet.last_seen_location}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '3px' }}>
+                      <Clock size={13} />
+                      <span>{pet.last_seen_time}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Marks */}
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--bg-inset)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '0.82rem',
+                    color: 'var(--text-secondary)',
+                    marginBottom: '20px',
+                  }}
+                >
+                  <strong>Details:</strong> {pet.distinctive_marks}
+                </div>
+
+                {/* Action Buttons */}
+                <div style={{ marginTop: 'auto', display: 'flex', gap: '10px' }}>
+                  <button
+                    onClick={() => {
+                      setSightingError(null);
+                      setSightingModalPet(pet);
+                    }}
+                    className="btn-secondary"
+                    style={{ flex: 1, padding: '10px', fontSize: '0.86rem' }}
+                  >
+                    <Eye size={16} />
+                    <span>Report Sighting</span>
+                  </button>
+
+                  {cleanPhone.length >= 10 && (
+                    <a
+                      href={`tel:${cleanPhone}`}
+                      className="btn-primary"
+                      style={{ padding: '10px 14px', fontSize: '0.86rem' }}
+                    >
+                      <Phone size={15} />
+                      <span>Call</span>
+                    </a>
+                  )}
                 </div>
               </div>
-            </div>
-
-            {/* Marks */}
-            <div style={{
-              padding: '10px 14px',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(255, 255, 255, 0.03)',
-              border: '1px solid var(--border-subtle)',
-              fontSize: '0.82rem',
-              color: 'var(--text-secondary)',
-              marginBottom: '20px',
-            }}>
-              <strong>Features:</strong> {pet.distinctive_marks}
-            </div>
-
-            {/* Action Buttons */}
-            <div style={{ marginTop: 'auto', display: 'flex', gap: '10px' }}>
-              <button
-                onClick={() => setSightingModalPet(pet)}
-                style={{
-                  flex: 1,
-                  padding: '10px',
-                  borderRadius: '8px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  color: 'var(--primary)',
-                  fontWeight: 700,
-                  fontSize: '0.86rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Eye size={16} />
-                <span>Report Sighting</span>
-              </button>
-
-              <a
-                href={`tel:${pet.contact_phone}`}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  backgroundColor: '#10B981',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '0.86rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Phone size={15} />
-                <span>Call</span>
-              </a>
-            </div>
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Sighting Modal */}
       {sightingModalPet && (
@@ -560,7 +615,7 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
             position: 'fixed',
             inset: 0,
             zIndex: 300,
-            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
@@ -586,7 +641,7 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
                 <CheckCircle2 size={48} color="var(--primary)" style={{ margin: '0 auto 16px' }} />
                 <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '8px' }}>Sighting Recorded!</h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                  The pet guardian has been notified with your dispatch details. Thank you for caring!
+                  The pet guardian has been notified with your sighting details.
                 </p>
               </div>
             ) : (
@@ -607,14 +662,14 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Near Metro Pillar 420, MG Road"
+                    placeholder="Street, landmark, or neighborhood"
                     value={sightingLocation}
                     onChange={(e) => setSightingLocation(e.target.value)}
                     style={{
                       width: '100%',
                       padding: '12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.92rem',
@@ -622,20 +677,20 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
                   />
                 </div>
 
-                <div style={{ marginBottom: '24px' }}>
+                <div style={{ marginBottom: '20px' }}>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                     Observations / Condition (Optional)
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="e.g. Running towards park, collar still on, drinking water"
+                    placeholder="Direction of travel, collar visible, behavior..."
                     value={sightingNotes}
                     onChange={(e) => setSightingNotes(e.target.value)}
                     style={{
                       width: '100%',
                       padding: '12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      backgroundColor: 'var(--bg-inset)',
                       border: '1px solid var(--border-medium)',
                       color: 'var(--text-primary)',
                       fontSize: '0.92rem',
@@ -644,19 +699,14 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = ({ navigate }) =>
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  style={{
-                    width: '100%',
-                    padding: '14px',
-                    borderRadius: '10px',
-                    backgroundColor: 'var(--primary)',
-                    color: '#FFFFFF',
-                    fontWeight: 800,
-                    fontSize: '0.96rem',
-                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
-                  }}
-                >
+                {sightingError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--danger-subtle)', color: 'var(--danger)', fontSize: '0.84rem', marginBottom: '16px' }}>
+                    <AlertCircle size={15} />
+                    <span>{sightingError}</span>
+                  </div>
+                )}
+
+                <button type="submit" className="btn-primary" style={{ width: '100%', padding: '13px' }}>
                   Send Sighting Alert to Guardian
                 </button>
               </form>

@@ -189,7 +189,9 @@ class _InventoryPharmacyScreenState
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final expiryFormatted = DateFormat('MMM yyyy').format(item.expirationDate);
+    final expiryFormatted = item.expirationDate != null
+        ? DateFormat('MMM yyyy').format(item.expirationDate!)
+        : 'Not recorded';
 
     return AppCard(
       child: Column(
@@ -483,7 +485,7 @@ class _InventoryPharmacyScreenState
                           minThreshold: int.tryParse(minCtrl.text) ?? 5,
                           isCritical: false,
                           batchNumber: batchCtrl.text.trim(),
-                          expirationDate: DateTime.now().add(const Duration(days: 365)),
+                          expirationDate: null,
                         );
                     Navigator.of(ctx).pop();
                     context.showSnackbar('✓ Added ${nameCtrl.text.trim()} to catalog');

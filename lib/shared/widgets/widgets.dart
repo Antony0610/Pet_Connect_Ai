@@ -13,6 +13,7 @@ export 'chips/app_chip.dart';
 export 'inputs/app_text_field.dart';
 export 'layout/section_header.dart';
 export 'loading/loading_overlay.dart';
+export 'motion/motion_primitives.dart';
 export 'placeholder_screen.dart';
 export 'states/empty_state.dart';
 export 'states/error_view.dart';

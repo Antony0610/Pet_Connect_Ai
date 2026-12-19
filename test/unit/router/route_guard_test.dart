@@ -19,6 +19,45 @@ void main() {
       );
     });
 
+    test('isPortalAuthorized enforces cross-portal RBAC isolation', () {
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.adminHome, AppPortal.petOwner),
+        isFalse,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.vetHome, AppPortal.petOwner),
+        isFalse,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.rescueHome, AppPortal.petOwner),
+        isFalse,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.ownerHome, AppPortal.petOwner),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.vetHome, AppPortal.veterinarian),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.adminUsers, AppPortal.veterinarian),
+        isFalse,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.rescueHome, AppPortal.volunteerRescue),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.adminHome, AppPortal.administrator),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized(RoutePaths.vetHome, AppPortal.administrator),
+        isTrue,
+      );
+    });
+
     test(
       'AppPortalExtension converts to and from database role strings correctly',
       () {

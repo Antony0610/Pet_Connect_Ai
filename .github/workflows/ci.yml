@@ -7,7 +7,7 @@ on:
     branches: [master]
 
 jobs:
-  analyze-test-format:
+  flutter-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -21,23 +21,75 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create .env for build
-        # `.env` is a required asset (see pubspec.yaml) but is gitignored, so it
-        # never exists on the runner. Seed it from the committed template with
-        # placeholder values — analysis and tests don't hit a real backend.
-        run: cp .env.example .env
-
       - name: Install dependencies
         run: flutter pub get
 
       - name: Verify formatting
-        run: dart format --set-exit-if-changed .
+        run: dart format --set-exit-if-changed lib test
 
       - name: Analyze code
-        # Errors and warnings fail the build; info-level lints do not. The
-        # codebase deliberately uses relative imports within lib/, which trips
-        # `always_use_package_imports` (info only) — intentional, so not fatal.
         run: flutter analyze --no-fatal-infos
 
-      - name: Run tests
-        run: flutter test
+      - name: Run unit tests
+        run: flutter test --coverage
+
+  web-portal-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web_portal
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web_portal/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript
+        run: npx tsc --noEmit
+
+      - name: Build production bundle
+        run: npm run build
+
+  edge-functions-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        run: |
+          deno check supabase/functions/ai-assistant/index.ts
+          deno check supabase/functions/ai-symptom-scan/index.ts
+          deno check supabase/functions/ai-report-generator/index.ts
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

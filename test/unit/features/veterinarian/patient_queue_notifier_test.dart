@@ -9,49 +9,75 @@ void main() {
       notifier = PatientQueueNotifier();
     });
 
-    test('Initializes with active triage patients', () {
-      expect(notifier.state.isNotEmpty, isTrue);
-      expect(notifier.state.first.id, equals('p1'));
+    test('Initializes empty with zero hardcoded dummy patients', () {
+      expect(notifier.state, isEmpty);
     });
 
-    test('Advances patient through clinical triage workflow correctly', () {
-      final initialPatient = notifier.state.firstWhere((p) => p.id == 'p1');
-      expect(initialPatient.status, equals(TriageStatus.waiting));
+    test('Advances patient through clinical triage workflow correctly', () async {
+      await notifier.addPatient(
+        name: 'Buddy',
+        breedAge: 'Labrador • 3y',
+        species: 'Canine',
+        priority: TriagePriority.routine,
+        reason: 'Annual checkup',
+        ownerName: 'Test Owner',
+        ownerPhone: '',
+      );
 
-      // Advance: waiting -> inTriage
-      notifier.advanceStatus('p1');
-      var updated = notifier.state.firstWhere((p) => p.id == 'p1');
-      expect(updated.status, equals(TriageStatus.inTriage));
+      final addedId = notifier.state.single.id;
+      expect(notifier.state.single.status, equals(TriageStatus.waiting));
+      // Never fabricates vitals when not provided
+      expect(notifier.state.single.temperatureC, isNull);
+      expect(notifier.state.single.heartRateBpm, isNull);
 
-      // Advance: inTriage -> inConsultation
-      notifier.advanceStatus('p1');
-      updated = notifier.state.firstWhere((p) => p.id == 'p1');
-      expect(updated.status, equals(TriageStatus.inConsultation));
+      await notifier.advanceStatus(addedId);
+      expect(notifier.state.single.status, equals(TriageStatus.inTriage));
 
-      // Advance: inConsultation -> discharged
-      notifier.advanceStatus('p1');
-      updated = notifier.state.firstWhere((p) => p.id == 'p1');
-      expect(updated.status, equals(TriageStatus.discharged));
+      await notifier.advanceStatus(addedId);
+      expect(notifier.state.single.status, equals(TriageStatus.inConsultation));
+
+      await notifier.advanceStatus(addedId);
+      expect(notifier.state.single.status, equals(TriageStatus.discharged));
     });
 
-    test('Inserts critical emergency patient at head of queue', () {
-      notifier.addPatient(
+    test('Inserts critical emergency patient at head of queue', () async {
+      await notifier.addPatient(
+        name: 'Luna',
+        breedAge: 'Domestic Shorthair • 2y',
+        species: 'Feline',
+        priority: TriagePriority.routine,
+        reason: 'Vaccination',
+        ownerName: 'Test Owner A',
+        ownerPhone: '',
+      );
+      await notifier.addPatient(
         name: 'Thor',
         breedAge: 'German Shepherd • 4y',
         species: 'Canine',
         priority: TriagePriority.critical,
         reason: 'Gastric Dilatation-Volvulus (GDV) Emergency',
-        ownerName: 'Alex Miller',
-        ownerPhone: '+1 (555) 999-1111',
+        ownerName: 'Test Owner B',
+        ownerPhone: '',
       );
 
       expect(notifier.state.first.name, equals('Thor'));
       expect(notifier.state.first.priority, equals(TriagePriority.critical));
     });
 
-    test('Removes patient from queue cleanly', () {
-      notifier.removePatient('p2');
-      expect(notifier.state.any((p) => p.id == 'p2'), isFalse);
+    test('Removes patient from queue cleanly', () async {
+      await notifier.addPatient(
+        name: 'Charlie',
+        breedAge: 'Beagle • 5y',
+        species: 'Canine',
+        priority: TriagePriority.urgent,
+        reason: 'Limping',
+        ownerName: 'Test Owner',
+        ownerPhone: '',
+      );
+      final id = notifier.state.single.id;
+
+      await notifier.removePatient(id);
+      expect(notifier.state.any((p) => p.id == id), isFalse);
     });
   });
 }

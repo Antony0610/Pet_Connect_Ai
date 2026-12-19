@@ -61,9 +61,16 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: AppColors.success.withValues(alpha: 0.15),
-                      border: Border.all(color: AppColors.success.withValues(alpha: 0.3), width: 2),
+                      border: Border.all(
+                        color: AppColors.success.withValues(alpha: 0.3),
+                        width: 2,
+                      ),
                     ),
-                    child: const Icon(Icons.radar_rounded, size: 44, color: AppColors.success),
+                    child: const Icon(
+                      Icons.radar_rounded,
+                      size: 44,
+                      color: AppColors.success,
+                    ),
                   ),
                   AppSpacing.vGapLg,
                   Text(
@@ -89,7 +96,11 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.cell_tower, color: AppColors.success, size: 20),
+                            const Icon(
+                              Icons.cell_tower,
+                              color: AppColors.success,
+                              size: 20,
+                            ),
                             AppSpacing.hGapSm,
                             Text(
                               'Radio & Telemetry Channel',
@@ -122,7 +133,9 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.refresh),
                           label: const Text('Refresh Alerts'),
-                          onPressed: () => ref.read(activeRescueMissionProvider.notifier).loadLiveMission(),
+                          onPressed: () => ref
+                              .read(activeRescueMissionProvider.notifier)
+                              .loadLiveMission(),
                         ),
                       ),
                       AppSpacing.hGapSm,
@@ -130,7 +143,8 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                         child: FilledButton.icon(
                           icon: const Icon(Icons.report_problem_outlined),
                           label: const Text('Community Reports'),
-                          onPressed: () => context.push('/rescue/community-reports'),
+                          onPressed: () =>
+                              context.push('/rescue/community-reports'),
                         ),
                       ),
                     ],
@@ -140,7 +154,9 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
             ),
           ),
         ),
-        bottomNavigationBar: const VolunteerBottomNavBar(currentTab: VolunteerTab.operations),
+        bottomNavigationBar: const VolunteerBottomNavBar(
+          currentTab: VolunteerTab.operations,
+        ),
       );
     }
 
@@ -159,9 +175,17 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
             icon: const Icon(Icons.navigation_outlined),
             tooltip: 'Turn-by-Turn GPS Navigation',
             onPressed: () {
+              final lat = mission.latitude;
+              final lng = mission.longitude;
+              if (lat == null || lng == null) {
+                context.showSnackbar(
+                  'No GPS coordinates recorded for this mission yet.',
+                );
+                return;
+              }
               ExternalActions.openMapDirections(
-                latitude: mission.latitude,
-                longitude: mission.longitude,
+                latitude: lat,
+                longitude: lng,
                 label: 'Rescue Target: ${mission.petName}',
                 context: context,
               );
@@ -176,8 +200,8 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 'Target: ${mission.petName} (${mission.breed})\n'
                 'Location: ${mission.lastSeenLocation}\n'
                 'Status: ${mission.stage.label}\n'
-                'Beacon Distance: ~${mission.beaconDistanceMeters}m\n'
-                'Lead: ${mission.responders.first.name}',
+                'Beacon Distance: ${mission.beaconDistanceMeters != null ? "~${mission.beaconDistanceMeters}m" : "Unavailable"}\n'
+                'Lead: ${mission.responders.isNotEmpty ? mission.responders.first.name : "Unassigned"}',
                 subject: '🚨 Active Rescue Mission: ${mission.petName}',
               );
             },
@@ -197,7 +221,13 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 AppSpacing.vGapMd,
 
                 // ── Live Sighting Alert Banner ───────────────────────
-                _buildLiveSightingBanner(context, ref, theme, colorScheme, mission),
+                _buildLiveSightingBanner(
+                  context,
+                  ref,
+                  theme,
+                  colorScheme,
+                  mission,
+                ),
                 AppSpacing.vGapMd,
 
                 // ── Map Visual Container & Telemetry HUD Overlay ────
@@ -205,18 +235,31 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 AppSpacing.vGapLg,
 
                 // ── Responder Controls & Quick Action Grid ──────────
-                _buildResponderActionGrid(context, ref, theme, colorScheme, mission),
+                _buildResponderActionGrid(
+                  context,
+                  ref,
+                  theme,
+                  colorScheme,
+                  mission,
+                ),
                 AppSpacing.vGapLg,
 
                 // ── Active Responders Team Roster ───────────────────
-                _buildActiveRespondersRoster(context, theme, colorScheme, mission),
+                _buildActiveRespondersRoster(
+                  context,
+                  theme,
+                  colorScheme,
+                  mission,
+                ),
                 AppSpacing.vGapXl,
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: const VolunteerBottomNavBar(currentTab: VolunteerTab.operations),
+      bottomNavigationBar: const VolunteerBottomNavBar(
+        currentTab: VolunteerTab.operations,
+      ),
     );
   }
 
@@ -240,7 +283,10 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                   AppSpacing.hGapSm,
                   Text(
                     'Mission Lifecycle: ${mission.stage.label}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
                   ),
                 ],
               ),
@@ -250,7 +296,9 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                   icon: Icons.check,
                   onPressed: () {
                     HapticFeedback.mediumImpact();
-                    ref.read(activeRescueMissionProvider.notifier).advanceStage();
+                    ref
+                        .read(activeRescueMissionProvider.notifier)
+                        .advanceStage();
                     context.showSnackbar('✓ Mission updated to next stage!');
                   },
                 ),
@@ -281,7 +329,9 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 return InkWell(
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    ref.read(activeRescueMissionProvider.notifier).setStage(stage);
+                    ref
+                        .read(activeRescueMissionProvider.notifier)
+                        .setStage(stage);
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -293,7 +343,9 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                           stage.label,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isCurrent
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                             color: textColor,
                           ),
                         ),
@@ -382,19 +434,49 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
           SizedBox(
             height: 280,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.lg),
+              ),
               child: Stack(
                 children: [
-                  SmartCollarRealMap(
-                    latitude: mission.latitude,
-                    longitude: mission.longitude,
-                    petName: mission.petName,
-                  ),
+                  if (mission.latitude != null && mission.longitude != null)
+                    SmartCollarRealMap(
+                      latitude: mission.latitude!,
+                      longitude: mission.longitude!,
+                      petName: mission.petName,
+                    )
+                  else
+                    Container(
+                      color: colorScheme.surfaceContainerHighest,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_off_outlined,
+                              size: 36,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            AppSpacing.vGapXs,
+                            Text(
+                              'No GPS coordinates recorded',
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 12,
                     right: 12,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.75),
                         borderRadius: AppRadius.brPill,
@@ -405,13 +487,18 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                           Icon(
                             Icons.radar_rounded,
                             size: 14,
-                            color: mission.isBeaconActive ? Colors.greenAccent : Colors.grey,
+                            color: mission.isBeaconActive
+                                ? Colors.greenAccent
+                                : Colors.grey,
                           ),
                           AppSpacing.hGapXs,
                           Text(
-                            mission.isBeaconActive
+                            mission.isBeaconActive &&
+                                    mission.beaconDistanceMeters != null
                                 ? 'BEACON ACTIVE • ~${mission.beaconDistanceMeters}m'
-                                : 'BEACON STANDBY',
+                                : (mission.isBeaconActive
+                                      ? 'BEACON ACTIVE'
+                                      : 'BEACON STANDBY'),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -434,20 +521,34 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Target Coordinates', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text(
+                      'Target Coordinates',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                     Text(
-                      '${mission.latitude.toStringAsFixed(4)}°N, ${mission.longitude.toStringAsFixed(4)}°E',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      mission.latitude != null && mission.longitude != null
+                          ? '${mission.latitude!.toStringAsFixed(4)}°N, ${mission.longitude!.toStringAsFixed(4)}°E'
+                          : 'Not recorded',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('Last Location', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text(
+                      'Last Location',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                     Text(
                       mission.lastSeenLocation,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -470,11 +571,15 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
       children: [
         Expanded(
           child: AppButton.outlined(
-            label: mission.isBeaconActive ? 'Mute Beacon Ping' : 'Trigger Collar Ping',
+            label: mission.isBeaconActive
+                ? 'Mute Beacon Ping'
+                : 'Trigger Collar Ping',
             icon: Icons.volume_up_rounded,
             onPressed: () {
               HapticFeedback.heavyImpact();
-              ref.read(activeRescueMissionProvider.notifier).toggleCollarBeacon();
+              ref
+                  .read(activeRescueMissionProvider.notifier)
+                  .toggleCollarBeacon();
               context.showSnackbar(
                 mission.isBeaconActive
                     ? '🔇 Collar acoustic ping muted'
@@ -489,9 +594,17 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
             label: 'GPS Turn-by-Turn',
             icon: Icons.directions_car_rounded,
             onPressed: () {
+              final lat = mission.latitude;
+              final lng = mission.longitude;
+              if (lat == null || lng == null) {
+                context.showSnackbar(
+                  'No GPS coordinates recorded for this mission yet.',
+                );
+                return;
+              }
               ExternalActions.openMapDirections(
-                latitude: mission.latitude,
-                longitude: mission.longitude,
+                latitude: lat,
+                longitude: lng,
                 label: 'Rescue Target: ${mission.petName}',
                 context: context,
               );
@@ -545,7 +658,10 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
           backgroundColor: colorScheme.primaryContainer,
           child: Text(
             responder.name.substring(0, 1),
-            style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.onPrimaryContainer),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onPrimaryContainer,
+            ),
           ),
         ),
         AppSpacing.hGapMd,
@@ -557,39 +673,62 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                 children: [
                   Text(
                     responder.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                   if (responder.isLead) ...[
                     AppSpacing.hGapXs,
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.amber.shade100,
                         borderRadius: AppRadius.brPill,
                       ),
-                      child: const Text('LEAD', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        'LEAD',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
               Text(
-                '${responder.role} • ${responder.distanceMeters}m away • ${responder.status}',
-                style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                [
+                  responder.role,
+                  if (responder.distanceMeters != null)
+                    '${responder.distanceMeters}m away',
+                  responder.status,
+                ].join(' • '),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
         ),
-        IconButton.outlined(
-          icon: const Icon(Icons.phone, size: 16),
-          onPressed: () => ExternalActions.callPhoneNumber(responder.phone),
-          tooltip: 'Call Responder',
-        ),
+        if (responder.phone != null && responder.phone!.trim().isNotEmpty)
+          IconButton.outlined(
+            icon: const Icon(Icons.phone, size: 16),
+            onPressed: () => ExternalActions.callPhoneNumber(responder.phone!),
+            tooltip: 'Call Responder',
+          ),
       ],
     );
   }
 
   void _showAddSightingDialog(BuildContext context, WidgetRef ref) {
-    final headlineCtrl = TextEditingController(text: 'Confirmed Civilian Visual Sighting');
+    final headlineCtrl = TextEditingController(
+      text: 'Confirmed Civilian Visual Sighting',
+    );
     final detailCtrl = TextEditingController();
 
     showDialog<void>(
@@ -601,7 +740,11 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
           children: [
             AppTextField(controller: headlineCtrl, labelText: 'Headline'),
             AppSpacing.vGapSm,
-            AppTextField(controller: detailCtrl, labelText: 'Observation Details & Proximity', maxLines: 2),
+            AppTextField(
+              controller: detailCtrl,
+              labelText: 'Observation Details & Proximity',
+              maxLines: 2,
+            ),
           ],
         ),
         actions: [
@@ -614,12 +757,16 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
             icon: Icons.check,
             onPressed: () {
               if (detailCtrl.text.trim().isEmpty) return;
-              ref.read(activeRescueMissionProvider.notifier).addSighting(
+              ref
+                  .read(activeRescueMissionProvider.notifier)
+                  .addSighting(
                     headlineCtrl.text.trim(),
                     detailCtrl.text.trim(),
                   );
               Navigator.of(ctx).pop();
-              context.showSnackbar('✓ Sighting broadcasted to all sector responders!');
+              context.showSnackbar(
+                '✓ Sighting broadcasted to all sector responders!',
+              );
             },
           ),
         ],

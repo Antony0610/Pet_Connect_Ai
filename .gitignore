@@ -46,6 +46,8 @@ app.*.symbols
 .env
 .env.*
 !.env.example
+config.*.json
+!config.example.json
 *.keystore
 *.jks
 key.properties

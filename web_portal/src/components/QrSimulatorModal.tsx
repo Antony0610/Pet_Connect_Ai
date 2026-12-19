@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { X, QrCode, ExternalLink, Copy, Check, Cpu } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import React, { useState } from 'react';
+import { X, ExternalLink, Copy, Check, Cpu } from 'lucide-react';
 import { EmergencyPetDossier } from '../types';
 
 interface QrSimulatorModalProps {
@@ -9,88 +8,34 @@ interface QrSimulatorModalProps {
   onNavigateEmergency: (petId: string) => void;
 }
 
-const FALLBACK_PETS: EmergencyPetDossier[] = [
-  {
-    id: 'c590ba41-c8ab-4bc5-985b-e15f817e0b3c',
-    name: 'Harly',
-    species: 'dog',
-    breed: 'German Shepard',
-    gender: 'male',
-    weight_kg: 35.0,
-    microchip_id: 'Registered on PetConnect',
-    health_status: 'optimal',
-    allergies: [],
-    chronic_conditions: [],
-    emergency_contact_name: 'Antony',
-    emergency_contact_phone: '8921998733',
-    owner_city: 'Meladoor, Kerala'
-  },
-  {
-    id: 'ca970bed-278a-45c3-99cd-1133bf0c23cc',
-    name: 'chikku',
-    species: 'cat',
-    breed: 'Persian',
-    gender: 'male',
-    weight_kg: 4.0,
-    microchip_id: 'Registered on PetConnect',
-    health_status: 'optimal',
-    allergies: [],
-    chronic_conditions: [],
-    emergency_contact_name: 'Antony Thomson',
-    emergency_contact_phone: '8921998733',
-    owner_city: 'Annamanada, Kerala'
-  },
-  {
-    id: 'f652e1dc-d87c-469b-814b-f19a97aebfa2',
-    name: 'Sabu',
-    species: 'dog',
-    breed: 'Labrador',
-    gender: 'female',
-    weight_kg: 18.0,
-    microchip_id: 'Registered on PetConnect',
-    health_status: 'optimal',
-    allergies: [],
-    chronic_conditions: [],
-    emergency_contact_name: 'Joe John',
-    emergency_contact_phone: '8089807003',
-    owner_city: 'Thrissur'
-  }
-];
+// Strictly synthetic sample tag — contains zero real user PII or UUIDs.
+const DEMO_TAG_PET: EmergencyPetDossier = {
+  id: 'DEMO-TAG-001',
+  name: 'Buddy (Demo Sample)',
+  species: 'dog',
+  breed: 'Golden Retriever',
+  gender: 'male',
+  weight_kg: 28.5,
+  microchip_id: 'DEMO-CHIP-0001',
+  health_status: 'optimal',
+  allergies: ['Sample Allergy — Demo Mode Only'],
+  chronic_conditions: [],
+  emergency_contact_name: 'Demo Guardian',
+  emergency_contact_phone: 'Demo Only — No Real Contact',
+  owner_city: 'Demo Mode',
+};
 
 export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
   isOpen,
   onClose,
   onNavigateEmergency,
 }) => {
-  const [pets, setPets] = useState<EmergencyPetDossier[]>(FALLBACK_PETS);
-  const [selectedPet, setSelectedPet] = useState<EmergencyPetDossier>(FALLBACK_PETS[0]);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    async function loadPets() {
-      try {
-        const { data } = await supabase
-          .from('vw_public_emergency_pet')
-          .select('*')
-          .limit(5);
-
-        if (data && data.length > 0) {
-          setPets(data);
-          setSelectedPet(data[0]);
-        }
-      } catch (_e) {
-        // Fallback already set
-      }
-    }
-
-    if (isOpen) {
-      loadPets();
-    }
-  }, [isOpen]);
+  const selectedPet = DEMO_TAG_PET;
 
   if (!isOpen) return null;
 
-  const emergencyUrl = `${window.location.origin}/emergency?id=${selectedPet.id}`;
+  const emergencyUrl = `${window.location.origin}/emergency?id=${encodeURIComponent(selectedPet.id)}&demo=true`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(emergencyUrl);
@@ -163,13 +108,13 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
         </div>
 
         {/* Prototype Tag Status Header (Single Prototype Tag Only) */}
-        <div 
-          style={{ 
-            padding: '12px 20px', 
-            backgroundColor: 'var(--bg-inset)', 
-            borderBottom: '1px solid var(--border-subtle)', 
-            display: 'flex', 
-            alignItems: 'center', 
+        <div
+          style={{
+            padding: '12px 20px',
+            backgroundColor: 'var(--bg-inset)',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '8px',
@@ -297,7 +242,7 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Guardian Contact:</span>
               <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                {selectedPet.emergency_contact_phone || '8921998733'}
+                {selectedPet.emergency_contact_phone || 'Not listed in demo'}
               </span>
             </div>
           </div>

@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:petconnect_ai/core/config/env.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
@@ -111,24 +109,22 @@ class _AiDiagnosticCenterScreenState
         '}';
 
     String? replyText;
-    final apiKey = Env.geminiApiKey;
-    if (apiKey.isNotEmpty) {
-      replyText = await _queryGeminiTriage(apiKey: apiKey, prompt: prompt);
-    }
-
-    if (replyText == null || replyText.isEmpty) {
-      try {
-        final res = await ref.read(supabaseClientProvider).functions.invoke(
-          'ai-assistant',
-          body: {
-            'prompt': prompt,
-            'pet_id': pet.id,
-            'rag_context': 'Species: ${pet.species}, Breed: ${pet.breed}, Weight: ${pet.weightKg ?? 15}kg',
-          },
-        ).timeout(const Duration(seconds: 8));
-        final data = res.data as Map<String, dynamic>?;
+    try {
+      final res = await ref.read(supabaseClientProvider).functions.invoke(
+        'ai-assistant',
+        body: {
+          'prompt': prompt,
+          'pet_id': pet.id,
+          'rag_context':
+              'Species: ${pet.species}, Breed: ${pet.breed}, Weight: ${pet.weightKg ?? 15}kg',
+        },
+      ).timeout(const Duration(seconds: 20));
+      final data = res.data as Map<String, dynamic>?;
+      if (res.status < 400 && data?['degraded'] != true) {
         replyText = data?['reply'] as String?;
-      } catch (_) {}
+      }
+    } catch (e) {
+      ref.read(loggerProvider).warning('AI diagnostic center invoke failed: $e');
     }
 
     if (!mounted) return;
@@ -140,8 +136,7 @@ class _AiDiagnosticCenterScreenState
         _liveResult = parsed;
       });
     } else {
-      // Fallback
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      // Honest degraded state — never fabricate diagnostic certainty when AI fails
       setState(() {
         _isAnalyzing = false;
         _liveResult = _generateFallbackResult(pet.name, symptomsList, _selectedDuration);
@@ -154,73 +149,6 @@ class _AiDiagnosticCenterScreenState
     final now = DateTime.now();
     final yrs = now.year - dob.year;
     return yrs > 0 ? '$yrs yrs' : '${now.month - dob.month} mos';
-  }
-
-  Future<String?> _queryGeminiTriage({
-    required String apiKey,
-    required String prompt,
-  }) async {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 15);
-    final models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash'];
-
-    for (final model in models) {
-      try {
-        final request = await client.postUrl(
-          Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
-          ),
-        );
-        request.headers.set('content-type', 'application/json; charset=utf-8');
-
-        final body = jsonEncode({
-          'system_instruction': {
-            'parts': [
-              {
-                'text':
-                    'You are PetConnect AI Clinical Diagnostic Engine, an elite veterinary internal medicine specialist. '
-                    'Provide clear, rigorous, evidence-based triage in valid JSON format.',
-              },
-            ],
-          },
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {'text': prompt},
-              ],
-            },
-          ],
-          'generationConfig': {
-            'temperature': 0.2,
-            'maxOutputTokens': 2048,
-          },
-        });
-
-        request.add(utf8.encode(body));
-        final response = await request.close();
-        if (response.statusCode == 200) {
-          final resText = await response.transform(utf8.decoder).join();
-          final json = jsonDecode(resText) as Map<String, dynamic>;
-          final candidates = json['candidates'] as List<dynamic>?;
-          if (candidates != null && candidates.isNotEmpty) {
-            final first = candidates.first as Map<String, dynamic>?;
-            final content = first?['content'] as Map<String, dynamic>?;
-            final parts = content?['parts'] as List<dynamic>?;
-            if (parts != null && parts.isNotEmpty) {
-              final firstPart = parts.first as Map<String, dynamic>?;
-              final text = firstPart?['text'] as String?;
-              if (text != null && text.trim().isNotEmpty) {
-                client.close();
-                return text.trim();
-              }
-            }
-          }
-        }
-      } catch (_) {}
-    }
-    client.close();
-    return null;
   }
 
   _ClinicalAssessmentResult _parseClinicalJsonOrText(String rawText, String petName, String symptoms) {

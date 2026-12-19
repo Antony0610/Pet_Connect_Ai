@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'package:petconnect_ai/core/config/env.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
@@ -151,104 +149,74 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
     }
 
     String? visualResult;
-    final apiKey = Env.geminiApiKey;
-    if (apiKey.isNotEmpty) {
-      visualResult = await _queryGeminiVision(
-        apiKey: apiKey,
-        prompt: promptText,
-        systemPrompt: systemPrompt,
-        imageBase64: base64Image,
-      );
-    } else {
-      try {
-        final res = await ref.read(supabaseClientProvider).functions.invoke(
-          'ai-symptom-scan',
-          body: {
-            'symptom_description': promptText,
-            'image_base64': base64Image,
-            'pet_id': targetPet?.id,
-          },
-        ).timeout(const Duration(seconds: 10));
-        final data = res.data as Map<String, dynamic>?;
+    String? scanError;
+    try {
+      final res = await ref.read(supabaseClientProvider).functions.invoke(
+        'ai-symptom-scan',
+        body: {
+          'symptom_description': '$systemPrompt\n\n$promptText',
+          'image_base64': base64Image,
+          if (targetPet?.id != null) 'pet_id': targetPet!.id,
+        },
+      ).timeout(const Duration(seconds: 25));
+      final data = res.data as Map<String, dynamic>?;
+      if (res.status < 400 && data?['degraded'] != true) {
         visualResult = data?['analysis_summary'] as String?;
-      } catch (_) {
-        await Future<void>.delayed(const Duration(milliseconds: 1000));
+      } else {
+        scanError = data?['error']?.toString();
       }
+    } catch (e) {
+      ref.read(loggerProvider).warning('AI scan identify invoke failed: $e');
+      scanError = 'Unable to reach AI vision service.';
     }
 
     if (!mounted) return;
 
     setState(() {
       _isScanning = false;
-      _hasMatch = true;
 
       if (visualResult != null && visualResult.isNotEmpty) {
+        _hasMatch = true;
         _matchedDescription = visualResult;
         if (_selectedMode == 'Breed Detection') {
           _matchedTitle = 'Breed & Phenotype Identified';
-          _confidenceScore = '98.4%';
+          _confidenceScore = 'AI';
           _primaryBreed = _extractFirstLine(visualResult, defaultVal: 'Identified Breed');
-          _coatPattern = 'Multi-tone Pattern';
-          _facialStructure = 'Standard Symmetry';
-          _biometricStatus = 'Phenotype Validated';
+          _coatPattern = 'See Visual Notes';
+          _facialStructure = 'See Visual Notes';
+          _biometricStatus = 'Analyzed';
         } else if (_selectedMode == 'Nose Print') {
           _matchedTitle = targetPet != null
-              ? 'Biometric Nose Print: ${targetPet.name} Verified'
-              : 'Biometric Rhinarium Profile Enrolled';
-          _confidenceScore = '99.2%';
-          _primaryBreed = targetPet?.breed ?? 'Rhinarium Pattern Mapped';
-          _coatPattern = 'Dermal Ridges Mapped';
-          _facialStructure = 'Bilateral Symmetry';
-          _biometricStatus = 'Identity Verified';
+              ? 'Nose Print Analysis: ${targetPet.name}'
+              : 'Nose Print Visual Analysis';
+          _confidenceScore = 'AI';
+          _primaryBreed = targetPet?.breed ?? 'Visual Assessment';
+          _coatPattern = 'See Visual Notes';
+          _facialStructure = 'See Visual Notes';
+          _biometricStatus = 'Analyzed';
         } else {
           _matchedTitle = targetPet != null
-              ? 'Visual Landmark Match: ${targetPet.name} Confirmed'
-              : 'Optical Facial Landmarks Extracted';
-          _confidenceScore = '98.9%';
-          _primaryBreed = targetPet?.breed ?? 'Facial Geometry Mapped';
-          _coatPattern = 'Facial Blaze Verified';
-          _facialStructure = 'Ocular Landmarks Synced';
-          _biometricStatus = 'Landmarks Confirmed';
+              ? 'Visual Landmark Analysis: ${targetPet.name}'
+              : 'Optical Facial Landmark Analysis';
+          _confidenceScore = 'AI';
+          _primaryBreed = targetPet?.breed ?? 'Visual Assessment';
+          _coatPattern = 'See Visual Notes';
+          _facialStructure = 'See Visual Notes';
+          _biometricStatus = 'Analyzed';
         }
       } else {
-        // High-fidelity fallback
-        if (_selectedMode == 'Breed Detection') {
-          _matchedTitle = 'Visual Breed Identification';
-          _confidenceScore = '96.8%';
-          _primaryBreed = 'Domestic Companion';
-          _coatPattern = 'Distinct Coloration';
-          _facialStructure = 'Alert Facial Posture';
-          _biometricStatus = 'Phenotype Mapped';
-          _matchedDescription =
-              '### Identified Phenotype\n'
-              '• **Primary Classification**: Domestic Companion with balanced facial geometry and characteristic coat distribution.\n'
-              '• **Physical Markers**: Symmetrical facial blaze, high-set ears, healthy ocular clarity.\n'
-              '• **Temperament Tendency**: Alert, intelligent, highly responsive to domestic bonding.';
-        } else if (_selectedMode == 'Nose Print') {
-          _matchedTitle = 'Biometric Nose Leather Certified';
-          _confidenceScore = '98.6%';
-          _primaryBreed = 'Rhinarium Topography';
-          _coatPattern = 'Micro-Pores Clear';
-          _facialStructure = 'Nasal Symmetry Confirmed';
-          _biometricStatus = 'Biometric Enrolled';
-          _matchedDescription =
-              '### Rhinarium Biometric Assessment\n'
-              '• **Dermal Groove Pattern**: High-density unique nasal topography mapped.\n'
-              '• **Nostril Integrity**: Unobstructed bilateral airflow pathways, healthy moisture index.\n'
-              '• **Tamper-Proof Identity**: Certified digital biometric signature generated.';
-        } else {
-          _matchedTitle = 'Optical Facial Landmarks Verified';
-          _confidenceScore = '99.1%';
-          _primaryBreed = 'Facial Topography';
-          _coatPattern = 'Zone Mapping Complete';
-          _facialStructure = 'Inter-Pupillary Synced';
-          _biometricStatus = 'Landmark Positive';
-          _matchedDescription =
-              '### Optical Biometric Landmark Analysis\n'
-              '• **Facial Geometry**: Ocular spacing and cranial contours mapped successfully.\n'
-              '• **Whisker Follicles**: High-density bilateral fan symmetry confirmed.\n'
-              '• **Verification Status**: Optical biometric landmark matrix verified.';
-        }
+        // Honest unavailable state — never claim fake 99% biometric verification
+        _hasMatch = true;
+        _matchedTitle = 'AI Vision Service Unavailable';
+        _confidenceScore = 'N/A';
+        _primaryBreed = 'Unavailable';
+        _coatPattern = 'Not analyzed';
+        _facialStructure = 'Not analyzed';
+        _biometricStatus = 'Retry Required';
+        _matchedDescription =
+            '### Analysis Could Not Complete\n'
+            '${scanError ?? "The AI vision service is temporarily unavailable."}\n\n'
+            'Please check your internet connection and retry with a clear, well-lit photo.';
       }
     });
   }
@@ -262,78 +230,6 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       }
     }
     return defaultVal;
-  }
-
-  Future<String?> _queryGeminiVision({
-    required String apiKey,
-    required String prompt,
-    required String systemPrompt,
-    required String imageBase64,
-  }) async {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 25);
-    final models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash'];
-
-    for (final model in models) {
-      try {
-        final request = await client.postUrl(
-          Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
-          ),
-        );
-        request.headers.set('content-type', 'application/json; charset=utf-8');
-
-        final body = jsonEncode({
-          'system_instruction': {
-            'parts': [
-              {'text': systemPrompt},
-            ],
-          },
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {
-                  'inlineData': {
-                    'mimeType': 'image/jpeg',
-                    'data': imageBase64,
-                  },
-                },
-                {'text': prompt},
-              ],
-            },
-          ],
-          'generationConfig': {
-            'temperature': 0.3,
-            'maxOutputTokens': 1024,
-            if (model.contains('3.7') || model.contains('3.8')) 'thinkingConfig': {'thinkingBudget': 0},
-          },
-        });
-
-        request.add(utf8.encode(body));
-        final response = await request.close();
-        if (response.statusCode == 200) {
-          final resText = await response.transform(utf8.decoder).join();
-          final json = jsonDecode(resText) as Map<String, dynamic>;
-          final candidates = json['candidates'] as List<dynamic>?;
-          if (candidates != null && candidates.isNotEmpty) {
-            final firstCandidate = candidates.first as Map<String, dynamic>?;
-            final content = firstCandidate?['content'] as Map<String, dynamic>?;
-            final parts = content?['parts'] as List<dynamic>?;
-            if (parts != null && parts.isNotEmpty) {
-              final firstPart = parts.first as Map<String, dynamic>?;
-              final text = firstPart?['text'] as String?;
-              if (text != null && text.trim().isNotEmpty) {
-                client.close();
-                return text.trim();
-              }
-            }
-          }
-        }
-      } catch (_) {}
-    }
-    client.close();
-    return null;
   }
 
   @override

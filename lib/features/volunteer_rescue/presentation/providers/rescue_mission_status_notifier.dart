@@ -71,18 +71,18 @@ class RescueResponder {
   const RescueResponder({
     required this.name,
     required this.role,
-    required this.distanceMeters,
+    this.distanceMeters,
     required this.status,
     required this.isLead,
-    required this.phone,
+    this.phone,
   });
 
   final String name;
   final String role;
-  final int distanceMeters;
+  final int? distanceMeters;
   final String status;
   final bool isLead;
-  final String phone;
+  final String? phone;
 
   RescueResponder copyWith({
     String? name,
@@ -111,15 +111,15 @@ class ActiveRescueMission {
     required this.species,
     required this.breed,
     required this.lastSeenLocation,
-    required this.latitude,
-    required this.longitude,
+    this.latitude,
+    this.longitude,
     required this.stage,
     required this.sightingHeadline,
     required this.sightingDetail,
-    required this.beaconDistanceMeters,
+    this.beaconDistanceMeters,
     required this.isBeaconActive,
     required this.responders,
-    required this.createdAt,
+    this.createdAt,
     this.isStandby = false,
   });
 
@@ -128,33 +128,29 @@ class ActiveRescueMission {
   final String species;
   final String breed;
   final String lastSeenLocation;
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
   final RescueStage stage;
   final String sightingHeadline;
   final String sightingDetail;
-  final int beaconDistanceMeters;
+  final int? beaconDistanceMeters;
   final bool isBeaconActive;
   final List<RescueResponder> responders;
-  final DateTime createdAt;
+  final DateTime? createdAt;
   final bool isStandby;
 
   static ActiveRescueMission standby() {
-    return ActiveRescueMission(
+    return const ActiveRescueMission(
       id: 'standby',
       petName: 'Sector Standby',
       species: 'Perimeter Monitored',
       breed: 'Automated Sighting Radar',
-      lastSeenLocation: 'Local Response Zone',
-      latitude: 12.9716,
-      longitude: 77.5946,
+      lastSeenLocation: 'No active location',
       stage: RescueStage.dispatched,
-      sightingHeadline: 'Operational Standby • Frequency Clear',
+      sightingHeadline: 'Operational Standby',
       sightingDetail: 'No active animal rescue dispatches currently assigned in your sector.',
-      beaconDistanceMeters: 0,
       isBeaconActive: false,
-      responders: const [],
-      createdAt: DateTime.now(),
+      responders: [],
       isStandby: true,
     );
   }
@@ -227,25 +223,23 @@ class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
           petName: alert?['description']?.toString().split('.').first ?? 'Missing Companion',
           species: 'Companion Pet',
           breed: 'Rescue Alert #${(response['id'] as String).substring(0, 4)}',
-          lastSeenLocation: alert?['last_seen_location'] as String? ?? 'Sector Dispatch Zone',
-          latitude: (alert?['latitude'] as num?)?.toDouble() ?? 12.9716,
-          longitude: (alert?['longitude'] as num?)?.toDouble() ?? 77.5946,
+          lastSeenLocation: alert?['last_seen_location'] as String? ?? 'Location not recorded',
+          latitude: (alert?['latitude'] as num?)?.toDouble(),
+          longitude: (alert?['longitude'] as num?)?.toDouble(),
           stage: RescueStage.fromDb(rawStage),
           sightingHeadline: 'Active Incident Deployment',
-          sightingDetail: alert?['description'] as String? ?? 'Responders active on frequency.',
-          beaconDistanceMeters: (response['search_radius_meters'] as num?)?.toInt() ?? 350,
-          isBeaconActive: true,
+          sightingDetail: alert?['description'] as String? ?? 'No additional incident details recorded.',
+          beaconDistanceMeters: (response['search_radius_meters'] as num?)?.toInt(),
+          isBeaconActive: (response['search_radius_meters'] as num?) != null,
           responders: const [
             RescueResponder(
               name: 'Responder (You)',
               role: 'Lead Field Responder',
-              distanceMeters: 250,
               status: 'Active Duty',
               isLead: true,
-              phone: '+91 98765 43210',
             ),
           ],
-          createdAt: DateTime.tryParse(response['started_at'] as String? ?? '') ?? DateTime.now(),
+          createdAt: DateTime.tryParse(response['started_at'] as String? ?? ''),
           isStandby: false,
         );
       } else {

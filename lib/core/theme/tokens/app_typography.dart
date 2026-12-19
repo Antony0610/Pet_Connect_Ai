@@ -1,100 +1,146 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Typography scale for the **PetConnect AI Core** design system.
+/// Typography scale for the **PetConnect AI — Clinical Herbarium** design system.
 ///
-/// Family: **Inter** (per frozen `DESIGN.md`). Sizes follow the Material 3
-/// type scale; weights are tuned for the "Expressive" variant — display &
-/// headline are bold, titles semibold, body/label regular/medium.
-///
-/// This exposes a **geometry-only** [TextTheme] (no colors). Coloring is
-/// applied by [ThemeData] from the active [ColorScheme] (`onSurface` etc.),
-/// so the same scale serves both Light and Dark without duplication.
-///
-/// Consume via `Theme.of(context).textTheme.*` — never construct ad-hoc
-/// [TextStyle]s with hardcoded sizes in widgets.
+/// Pairing (shared 1:1 with the web portal):
+/// - Display / Headline: **Fraunces** (warm optical serif — high editorial recall)
+/// - Title / Body / Label: **Plus Jakarta Sans** (clean humanist legibility)
+/// - Clinical Telemetry / IDs / Counters: **JetBrains Mono** (`tabular-nums`)
 abstract final class AppTypography {
   const AppTypography._();
 
-  /// Font family name, for callers that need the raw string.
-  static const String fontFamily = 'Inter';
+  static const String displayFontFamily = 'Fraunces';
+  static const String fontFamily = 'Plus Jakarta Sans';
+  static const String monoFontFamily = 'JetBrains Mono';
 
   static const FontWeight regular = FontWeight.w400;
   static const FontWeight medium = FontWeight.w500;
   static const FontWeight semiBold = FontWeight.w600;
   static const FontWeight bold = FontWeight.w700;
 
-  /// The complete geometry [TextTheme], built on Inter.
-  static TextTheme get textTheme => GoogleFonts.interTextTheme(_base);
+  /// Complete geometry-only [TextTheme] pairing Fraunces display with Plus Jakarta Sans UI.
+  static TextTheme get textTheme {
+    final sans = GoogleFonts.plusJakartaSansTextTheme(_base);
+    return sans.copyWith(
+      displayLarge: GoogleFonts.fraunces(textStyle: _base.displayLarge),
+      displayMedium: GoogleFonts.fraunces(textStyle: _base.displayMedium),
+      displaySmall: GoogleFonts.fraunces(textStyle: _base.displaySmall),
+      headlineLarge: GoogleFonts.fraunces(textStyle: _base.headlineLarge),
+      headlineMedium: GoogleFonts.fraunces(textStyle: _base.headlineMedium),
+      headlineSmall: GoogleFonts.fraunces(textStyle: _base.headlineSmall),
+    );
+  }
 
-  /// Geometry base (sizes / heights / spacing / weights) with no color.
+  /// Monospace clinical data style with tabular numerals for microchips,
+  /// battery %, step counters, timestamps, and verification hashes.
+  static TextStyle mono({
+    double fontSize = 12,
+    FontWeight fontWeight = semiBold,
+    double letterSpacing = 0.4,
+    Color? color,
+    double? height,
+  }) {
+    return GoogleFonts.jetBrainsMono(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      color: color,
+      height: height,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
+  /// Geometry base with tight editorial display tracking.
   static const TextTheme _base = TextTheme(
     displayLarge: TextStyle(
-      fontSize: 57,
-      height: 64 / 57,
-      letterSpacing: -0.25,
-      fontWeight: bold,
+      fontSize: 52,
+      height: 58 / 52,
+      letterSpacing: -1.4,
+      fontWeight: semiBold,
     ),
-    displayMedium: TextStyle(fontSize: 45, height: 52 / 45, fontWeight: bold),
-    displaySmall: TextStyle(fontSize: 36, height: 44 / 36, fontWeight: bold),
-    headlineLarge: TextStyle(fontSize: 32, height: 40 / 32, fontWeight: bold),
+    displayMedium: TextStyle(
+      fontSize: 42,
+      height: 48 / 42,
+      letterSpacing: -1.0,
+      fontWeight: semiBold,
+    ),
+    displaySmall: TextStyle(
+      fontSize: 34,
+      height: 40 / 34,
+      letterSpacing: -0.75,
+      fontWeight: semiBold,
+    ),
+    headlineLarge: TextStyle(
+      fontSize: 30,
+      height: 36 / 30,
+      letterSpacing: -0.6,
+      fontWeight: semiBold,
+    ),
     headlineMedium: TextStyle(
-      fontSize: 28,
-      height: 36 / 28,
+      fontSize: 26,
+      height: 32 / 26,
+      letterSpacing: -0.45,
       fontWeight: semiBold,
     ),
     headlineSmall: TextStyle(
-      fontSize: 24,
-      height: 32 / 24,
+      fontSize: 22,
+      height: 28 / 22,
+      letterSpacing: -0.3,
       fontWeight: semiBold,
     ),
-    titleLarge: TextStyle(fontSize: 22, height: 28 / 22, fontWeight: semiBold),
+    titleLarge: TextStyle(
+      fontSize: 20,
+      height: 26 / 20,
+      letterSpacing: -0.2,
+      fontWeight: semiBold,
+    ),
     titleMedium: TextStyle(
       fontSize: 16,
-      height: 24 / 16,
-      letterSpacing: 0.15,
+      height: 22 / 16,
+      letterSpacing: -0.1,
       fontWeight: semiBold,
     ),
     titleSmall: TextStyle(
       fontSize: 14,
       height: 20 / 14,
-      letterSpacing: 0.1,
-      fontWeight: medium,
+      letterSpacing: 0.0,
+      fontWeight: semiBold,
     ),
     bodyLarge: TextStyle(
       fontSize: 16,
       height: 24 / 16,
-      letterSpacing: 0.5,
+      letterSpacing: 0.0,
       fontWeight: regular,
     ),
     bodyMedium: TextStyle(
       fontSize: 14,
       height: 20 / 14,
-      letterSpacing: 0.25,
+      letterSpacing: 0.1,
       fontWeight: regular,
     ),
     bodySmall: TextStyle(
       fontSize: 12,
-      height: 16 / 12,
-      letterSpacing: 0.4,
+      height: 17 / 12,
+      letterSpacing: 0.15,
       fontWeight: regular,
     ),
     labelLarge: TextStyle(
       fontSize: 14,
       height: 20 / 14,
       letterSpacing: 0.1,
-      fontWeight: medium,
+      fontWeight: semiBold,
     ),
     labelMedium: TextStyle(
       fontSize: 12,
       height: 16 / 12,
-      letterSpacing: 0.5,
+      letterSpacing: 0.25,
       fontWeight: medium,
     ),
     labelSmall: TextStyle(
       fontSize: 11,
-      height: 16 / 11,
-      letterSpacing: 0.5,
+      height: 15 / 11,
+      letterSpacing: 0.35,
       fontWeight: medium,
     ),
   );

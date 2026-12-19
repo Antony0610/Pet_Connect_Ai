@@ -1,67 +1,64 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
-/// Typed, read-only accessor over the loaded `.env` file.
+/// Typed, read-only accessor over compile-time `--dart-define` configuration.
 ///
-/// `.env` is loaded once at startup by the bootstrapper via
-/// `dotenv.load(...)`. NEVER read `dotenv.env` directly elsewhere — always go
-/// through [Env] so keys are centralized and typo-safe.
-///
-/// This class holds NO secrets in source. Real values live only in the
-/// developer's / CI's local `.env` (git-ignored). See `.env.example`.
+/// Supply values at build/run time using `--dart-define-from-file=config.dev.json`
+/// (see `config.example.json`). NEVER bundle `.env` files as Flutter assets and
+/// NEVER place server-side secrets (such as `GEMINI_API_KEY` or the Supabase
+/// service-role key) in client builds.
 abstract final class Env {
   const Env._();
 
-  static String _get(String key, {String fallback = ''}) {
-    try {
-      if (!dotenv.isInitialized) return fallback;
-      return dotenv.maybeGet(key) ?? fallback;
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  static bool _getBool(String key, {bool fallback = false}) {
-    try {
-      if (!dotenv.isInitialized) return fallback;
-      final raw = dotenv.maybeGet(key)?.toLowerCase().trim();
-      if (raw == null || raw.isEmpty) return fallback;
-      return raw == 'true' || raw == '1' || raw == 'yes';
-    } catch (_) {
-      return fallback;
-    }
-  }
-
   // ── App / Flavor ───────────────────────────────────────────────
-  static String get appEnv => _get('APP_ENV', fallback: 'dev');
-  static String get appName => _get('APP_NAME', fallback: 'PetConnect AI');
+  static const String appEnv = String.fromEnvironment(
+    'APP_ENV',
+    defaultValue: 'dev',
+  );
+  static const String appName = String.fromEnvironment(
+    'APP_NAME',
+    defaultValue: 'PetConnect AI',
+  );
 
-  // ── Supabase ───────────────────────────────────────────────────
-  static String get supabaseUrl => _get('SUPABASE_URL');
-  static String get supabaseAnonKey => _get('SUPABASE_ANON_KEY');
+  // ── Supabase (public client config only) ───────────────────────
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
-  // ── Google Maps ────────────────────────────────────────────────
-  static String get googleMapsApiKey => _get('GOOGLE_MAPS_API_KEY');
+  // ── Google Maps (platform-restricted key only) ─────────────────
+  static const String googleMapsApiKey = String.fromEnvironment(
+    'GOOGLE_MAPS_API_KEY',
+  );
 
-  // ── AI (Gemini via Supabase Edge Function or Direct) ──────────
-  static String get aiEdgeFunctionUrl => _get('AI_EDGE_FUNCTION_URL');
-  static String get geminiApiKey => _get('GEMINI_API_KEY');
+  // ── AI Edge Function endpoint (Gemini key lives server-side) ───
+  static const String aiEdgeFunctionUrl = String.fromEnvironment(
+    'AI_EDGE_FUNCTION_URL',
+  );
 
   // ── Firebase Cloud Messaging ───────────────────────────────────
-  static String get fcmSenderId => _get('FCM_SENDER_ID');
+  static const String fcmSenderId = String.fromEnvironment('FCM_SENDER_ID');
 
   // ── Smart Collar ───────────────────────────────────────────────
-  static String get collarIngestUrl => _get('COLLAR_INGEST_URL');
+  static const String collarIngestUrl = String.fromEnvironment(
+    'COLLAR_INGEST_URL',
+  );
 
   // ── n8n Automation ─────────────────────────────────────────────
-  static String get n8nWebhookBaseUrl => _get('N8N_WEBHOOK_BASE_URL');
+  static const String n8nWebhookBaseUrl = String.fromEnvironment(
+    'N8N_WEBHOOK_BASE_URL',
+  );
 
-  // ── Web Portal & Dynamic QR URLs (Free Vercel Deployment) ───────
-  static String get webBaseUrl =>
-      _get('WEB_BASE_URL', fallback: 'https://petconnectai.vercel.app');
+  // ── Web Portal & Dynamic QR URLs ───────────────────────────────
+  static const String webBaseUrl = String.fromEnvironment(
+    'WEB_BASE_URL',
+    defaultValue: 'https://petconnectai.vercel.app',
+  );
 
   // ── Feature Flags ──────────────────────────────────────────────
-  static bool get featureSmartCollar =>
-      _getBool('FEATURE_SMART_COLLAR', fallback: true);
-  static bool get featureAiAssistant =>
-      _getBool('FEATURE_AI_ASSISTANT', fallback: true);
+  static const bool featureSmartCollar = bool.fromEnvironment(
+    'FEATURE_SMART_COLLAR',
+    defaultValue: true,
+  );
+  static const bool featureAiAssistant = bool.fromEnvironment(
+    'FEATURE_AI_ASSISTANT',
+    defaultValue: true,
+  );
 }

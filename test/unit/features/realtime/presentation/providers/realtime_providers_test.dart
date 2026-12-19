@@ -2,18 +2,33 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/features/realtime/domain/entities/direct_message.dart';
 import 'package:petconnect_ai/features/realtime/domain/entities/user_notification.dart';
 import 'package:petconnect_ai/features/realtime/domain/repositories/realtime_repository.dart';
 import 'package:petconnect_ai/features/realtime/presentation/providers/realtime_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MockRealtimeRepository extends Mock implements RealtimeRepository {}
 
+class MockSupabaseClient extends Mock implements SupabaseClient {}
+
+class MockGoTrueClient extends Mock implements GoTrueClient {}
+
 void main() {
   late MockRealtimeRepository mockRepo;
+  late MockSupabaseClient mockClient;
+  late MockGoTrueClient mockAuth;
 
   final now = DateTime(2026, 8, 13);
+
+  const tUser = User(
+    id: 'user-1',
+    appMetadata: {},
+    userMetadata: {},
+    aud: 'authenticated',
+    createdAt: '2026-08-13T00:00:00Z',
+  );
 
   final tMessage = DirectMessage(
     id: 'msg-1',
@@ -40,13 +55,29 @@ void main() {
     createdAt: now,
   );
 
+  final tOtherUserNotification = UserNotification(
+    id: 'notif-other',
+    userId: 'user-2',
+    title: 'Private',
+    body: 'Should not appear for user-1',
+    isRead: false,
+    createdAt: now,
+  );
+
   setUp(() {
     mockRepo = MockRealtimeRepository();
+    mockClient = MockSupabaseClient();
+    mockAuth = MockGoTrueClient();
+    when(() => mockClient.auth).thenReturn(mockAuth);
+    when(() => mockAuth.currentUser).thenReturn(tUser);
   });
 
   ProviderContainer makeContainer() {
     return ProviderContainer(
-      overrides: [realtimeRepositoryProvider.overrideWithValue(mockRepo)],
+      overrides: [
+        realtimeRepositoryProvider.overrideWithValue(mockRepo),
+        supabaseClientProvider.overrideWithValue(mockClient),
+      ],
     );
   }
 
@@ -100,7 +131,7 @@ void main() {
       expect(unreadCount, 0);
     });
 
-    test('UserNotificationsNotifier addLiveNotification prepends without duplicating', () async {
+    test('UserNotificationsNotifier addLiveNotification prepends without duplicating and filters other users', () async {
       when(
         () => mockRepo.getUserNotifications(),
       ).thenAnswer((_) async => Right([tNotification]));
@@ -108,9 +139,10 @@ void main() {
       final container = makeContainer();
       await container.read(userNotificationsProvider.future);
 
-      container
-          .read(userNotificationsProvider.notifier)
-          .addLiveNotification(tNotification2);
+      final notifier = container.read(userNotificationsProvider.notifier);
+      notifier.addLiveNotification(tNotification2);
+      notifier.addLiveNotification(tNotification2); // duplicate ignored
+      notifier.addLiveNotification(tOtherUserNotification); // wrong user ignored
 
       final notifs = container.read(userNotificationsProvider).value;
       expect(notifs?.length, 2);

@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/data/repositories/community_repository_impl.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/repositories/community_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 final communityRepositoryProvider = Provider<CommunityRepository>((ref) {
-  final supabase = Supabase.instance.client;
+  final supabase = ref.watch(supabaseClientProvider);
   return CommunityRepositoryImpl(supabase);
 });
 

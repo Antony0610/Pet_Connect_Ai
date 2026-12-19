@@ -59,8 +59,6 @@ abstract final class AppTheme {
     required ColorScheme colorScheme,
     required Brightness brightness,
   }) {
-    final bool isDark = brightness == Brightness.dark;
-
     return ThemeData(
       // ── Core scheme ────────────────────────────────────────────
       colorScheme: colorScheme,
@@ -72,17 +70,19 @@ abstract final class AppTheme {
       primaryTextTheme: AppTypography.textTheme,
 
       // ── Elevation & surfaces ───────────────────────────────────
-      applyElevationOverlayColor: isDark,
+      scaffoldBackgroundColor: colorScheme.surface,
+      applyElevationOverlayColor: false,
 
       // ── Component themes ───────────────────────────────────────
-      // Card
+      // Card — flat architectural dossier card with hairline border
       cardTheme: CardThemeData(
-        elevation: AppElevation.level1,
-        shadowColor: Colors.black.withValues(alpha: 0.08),
-        surfaceTintColor: isDark
-            ? AppElevation.surfaceTintDark
-            : AppElevation.surfaceTintLight,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.brCard),
+        elevation: 0,
+        color: colorScheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.brCard,
+          side: BorderSide(color: colorScheme.outlineVariant, width: 1),
+        ),
         margin: EdgeInsets.zero,
       ),
 
@@ -90,8 +90,8 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        scrolledUnderElevation: AppElevation.level2,
-        surfaceTintColor: colorScheme.surfaceTint,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
       ),
@@ -190,21 +190,25 @@ abstract final class AppTheme {
 
       // Dialog
       dialogTheme: DialogThemeData(
-        elevation: AppElevation.level5,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSection),
-        backgroundColor: colorScheme.surface,
-        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.brSection,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
       ),
 
       // Bottom Sheet
       bottomSheetTheme: BottomSheetThemeData(
-        elevation: AppElevation.level4,
-        modalElevation: AppElevation.level4,
-        shape: const RoundedRectangleBorder(
+        elevation: 0,
+        modalElevation: 0,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.brBottomSheet,
+          side: BorderSide(color: colorScheme.outlineVariant),
         ),
-        backgroundColor: colorScheme.surface,
-        surfaceTintColor: colorScheme.surfaceTint,
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
       ),
 
       // Divider

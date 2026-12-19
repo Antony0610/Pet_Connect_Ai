@@ -477,12 +477,11 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
         final list = (data as List<dynamic>)
             .map((e) => CommunityEventModel.fromJson(e as Map<String, dynamic>, currentUserId: currentUserId))
             .toList();
-        if (list.isNotEmpty) return list;
+        return list;
       } on PostgrestException catch (_) {}
     } catch (_) {}
 
-    // Fallback populated community events if table is initially empty
-    return _defaultCommunityEvents;
+    return const [];
   }
 
   @override
@@ -501,49 +500,4 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
       return false;
     }
   }
-
-  static final List<CommunityEventModel> _defaultCommunityEvents = [
-    CommunityEventModel(
-      id: 'event-1',
-      title: 'Paws in the Park — Weekend Social Meetup',
-      description: 'Join local companion pet parents for a friendly park walk, agility games, and social playtime.',
-      category: 'Nearby',
-      location: 'Cubbon Park Dog Pavilion, Bengaluru',
-      eventDate: DateTime.now().add(const Duration(days: 2, hours: 3)),
-      latitude: 12.9763,
-      longitude: 77.5929,
-      organizerId: 'org-1',
-      organizerName: 'Paws Bengaluru Community',
-      imageUrl: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=800',
-      attendeesCount: 24,
-    ),
-    CommunityEventModel(
-      id: 'event-2',
-      title: 'Free Rabies & Wellness Health Screening Clinic',
-      description: 'Licensed veterinarians offering complimentary health checkups, microchipping, and rabies inoculations.',
-      category: 'Health',
-      location: 'Indiranagar Community Health Centre',
-      eventDate: DateTime.now().add(const Duration(days: 5, hours: 2)),
-      latitude: 12.9719,
-      longitude: 77.6412,
-      organizerId: 'org-2',
-      organizerName: 'Bangalore Veterinary Welfare',
-      imageUrl: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=800',
-      attendeesCount: 42,
-    ),
-    CommunityEventModel(
-      id: 'event-3',
-      title: 'Canine Agility & Positive Training Workshop',
-      description: 'Hands-on positive reinforcement training workshop led by certified animal behavior specialists.',
-      category: 'Workshops',
-      location: 'Koramangala Pet Training Grounds',
-      eventDate: DateTime.now().add(const Duration(days: 8, hours: 5)),
-      latitude: 12.9352,
-      longitude: 77.6245,
-      organizerId: 'org-3',
-      organizerName: 'Positive Paws Academy',
-      imageUrl: 'https://images.unsplash.com/photo-1534361960057-19889db9621e?w=800',
-      attendeesCount: 19,
-    ),
-  ];
 }

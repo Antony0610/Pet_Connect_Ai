@@ -19,10 +19,10 @@ class RouteGuard {
   String? redirect(BuildContext context, GoRouterState state) {
     final location = state.uri.path;
 
-    // Check current session from initialized Supabase client
+    // Check current non-expired session from initialized Supabase client
     final client = _ref.read(supabaseClientProvider);
     final session = client.auth.currentSession;
-    final isAuthenticated = session != null;
+    final isAuthenticated = session != null && !session.isExpired;
 
     final isSplash = location == RoutePaths.splash;
     final isOnboarding = location == RoutePaths.onboarding;
@@ -33,7 +33,8 @@ class RouteGuard {
         location == RoutePaths.roleSelection ||
         location == RoutePaths.otpVerification ||
         location == RoutePaths.welcomeSuccess ||
-        location == RoutePaths.initialPetSetup;
+        location == RoutePaths.initialPetSetup ||
+        location.startsWith('/reset-password');
 
     final isPublicQrRoute =
         location.startsWith('/missing') ||
@@ -44,21 +45,53 @@ class RouteGuard {
     // Splash screen handles its own deferred navigation; public QR landings bypass guards
     if (isSplash || isPublicQrRoute) return null;
 
-    // 1. Unauthenticated user accessing protected portal route → redirect to Login
+    // 1. Unauthenticated or expired session → redirect to Login
     if (!isAuthenticated) {
       if (isAuthRoute || isOnboarding) {
-        return null; // Proceed to public auth/onboarding screen
+        return null;
       }
       return RoutePaths.login;
     }
 
-    // 2. Authenticated user accessing auth or onboarding screens → redirect to portal home
+    // Resolve authorized role from verified server profile when loaded;
+    // fall back to selected portal during initial session hydration only.
+    final profile = _ref.read(currentUserProfileProvider).valueOrNull;
+    final activePortal =
+        profile?.role ??
+        _ref.read(selectedPortalProvider) ??
+        AppPortal.petOwner;
+
+    // 2. Authenticated user accessing auth/onboarding screens → redirect to portal home
     if (isAuthRoute || isOnboarding) {
-      final selectedPortal = _ref.read(selectedPortalProvider);
-      return portalHome(selectedPortal);
+      // Allow recovery screen while completing password reset
+      if (location.startsWith('/reset-password')) {
+        return null;
+      }
+      return portalHome(activePortal);
+    }
+
+    // 3. Enforce role-based cross-portal isolation (administrators may inspect portals)
+    if (profile != null && !isPortalAuthorized(location, profile.role)) {
+      return portalHome(profile.role);
     }
 
     return null;
+  }
+
+  /// Returns `true` if [role] is authorized to access [location].
+  static bool isPortalAuthorized(String location, AppPortal role) {
+    if (role == AppPortal.administrator) return true;
+
+    if (location.startsWith('/admin')) {
+      return false;
+    }
+    if (location.startsWith('/vet')) {
+      return role == AppPortal.veterinarian;
+    }
+    if (location.startsWith('/rescue')) {
+      return role == AppPortal.volunteerRescue;
+    }
+    return true;
   }
 
   /// Maps an [AppPortal] role to its canonical home route.

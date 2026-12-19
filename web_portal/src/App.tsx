@@ -1,13 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { QrSimulatorModal } from './components/QrSimulatorModal';
-import { HomePage } from './pages/HomePage';
-import { EmergencyPage } from './pages/EmergencyPage';
-import { MissingPetsPage } from './pages/MissingPetsPage';
-import { AdoptionPage } from './pages/AdoptionPage';
-import { VerifyPage } from './pages/VerifyPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
+
+const HomePage = lazy(() =>
+  import('./pages/HomePage').then((m) => ({ default: m.HomePage })),
+);
+const EmergencyPage = lazy(() =>
+  import('./pages/EmergencyPage').then((m) => ({ default: m.EmergencyPage })),
+);
+const MissingPetsPage = lazy(() =>
+  import('./pages/MissingPetsPage').then((m) => ({ default: m.MissingPetsPage })),
+);
+const AdoptionPage = lazy(() =>
+  import('./pages/AdoptionPage').then((m) => ({ default: m.AdoptionPage })),
+);
+const VerifyPage = lazy(() =>
+  import('./pages/VerifyPage').then((m) => ({ default: m.VerifyPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '96px 24px',
+        color: 'var(--text-secondary)',
+        fontSize: '0.95rem',
+      }}
+    >
+      Loading PetConnect AI...
+    </div>
+  );
+}
 
 export function App() {
   const [currentRoute, setCurrentRoute] = useState<string>('home');
@@ -29,9 +59,9 @@ export function App() {
       } else if (path.includes('/verify') || hash.includes('verify')) {
         setCurrentRoute('verify');
       } else if (
-        path.includes('/reset-password') || 
-        hash.includes('recovery') || 
-        hash.includes('type=recovery') || 
+        path.includes('/reset-password') ||
+        hash.includes('recovery') ||
+        hash.includes('type=recovery') ||
         search.includes('type=recovery') ||
         hash.includes('access_token')
       ) {
@@ -61,40 +91,46 @@ export function App() {
 
   const handleNavigateEmergency = (petId: string) => {
     setCurrentRoute('emergency');
-    window.history.pushState({}, '', `/emergency?id=${petId}&demo=true`);
+    const isDemo = /^demo/i.test(petId);
+    const query = isDemo
+      ? `?id=${encodeURIComponent(petId)}&demo=true`
+      : `?id=${encodeURIComponent(petId)}`;
+    window.history.pushState({}, '', `/emergency${query}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar 
-        currentRoute={currentRoute} 
-        navigate={navigate} 
-        onOpenQrSimulator={() => setIsQrModalOpen(true)} 
+      <Navbar
+        currentRoute={currentRoute}
+        navigate={navigate}
+        onOpenQrSimulator={() => setIsQrModalOpen(true)}
       />
 
       <main style={{ flex: 1 }}>
-        {currentRoute === 'home' && (
-          <HomePage 
-            navigate={navigate} 
-            onOpenQrSimulator={() => setIsQrModalOpen(true)} 
-          />
-        )}
-        {currentRoute === 'emergency' && (
-          <EmergencyPage navigate={navigate} />
-        )}
-        {currentRoute === 'missing' && (
-          <MissingPetsPage navigate={navigate} />
-        )}
-        {currentRoute === 'adopt' && (
-          <AdoptionPage navigate={navigate} />
-        )}
-        {currentRoute === 'verify' && (
-          <VerifyPage navigate={navigate} />
-        )}
-        {currentRoute === 'reset-password' && (
-          <ResetPasswordPage navigate={navigate} />
-        )}
+        <Suspense fallback={<RouteLoadingFallback />}>
+          {currentRoute === 'home' && (
+            <HomePage
+              navigate={navigate}
+              onOpenQrSimulator={() => setIsQrModalOpen(true)}
+            />
+          )}
+          {currentRoute === 'emergency' && (
+            <EmergencyPage navigate={navigate} />
+          )}
+          {currentRoute === 'missing' && (
+            <MissingPetsPage navigate={navigate} />
+          )}
+          {currentRoute === 'adopt' && (
+            <AdoptionPage navigate={navigate} />
+          )}
+          {currentRoute === 'verify' && (
+            <VerifyPage navigate={navigate} />
+          )}
+          {currentRoute === 'reset-password' && (
+            <ResetPasswordPage navigate={navigate} />
+          )}
+        </Suspense>
       </main>
 
       <Footer navigate={navigate} />

@@ -110,23 +110,21 @@ class PortalPalette {
 abstract final class PortalPalettes {
   const PortalPalettes._();
 
-  // TODO(design): replace with exact per-portal seeds once confirmed from
-  // Stitch during each portal's screen phase. Until then, shared seed.
   static final PortalPalette petOwner = PortalPalette.fromSeed(
     AppPortal.petOwner,
-    AppColors.seed,
+    AppColors.petOwnerAccent,
   );
   static final PortalPalette veterinarian = PortalPalette.fromSeed(
     AppPortal.veterinarian,
-    AppColors.seed,
+    AppColors.veterinarianAccent,
   );
   static final PortalPalette volunteerRescue = PortalPalette.fromSeed(
     AppPortal.volunteerRescue,
-    AppColors.seed,
+    AppColors.volunteerRescueAccent,
   );
   static final PortalPalette administrator = PortalPalette.fromSeed(
     AppPortal.administrator,
-    AppColors.seed,
+    AppColors.administratorAccent,
   );
 
   static PortalPalette of(AppPortal portal) => switch (portal) {

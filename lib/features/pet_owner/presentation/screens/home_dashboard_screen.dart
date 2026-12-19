@@ -99,8 +99,7 @@ class _HomeDashboardScreenState
       currentTab: OwnerTab.home,
       appBar: appBar,
       body: petsAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const DashboardSkeleton(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
@@ -145,9 +144,11 @@ class _HomeDashboardScreenState
                 constraints: const BoxConstraints(
                   maxWidth: AppBreakpoints.maxContentWidth,
                 ),
-                child: isWide
-                    ? _buildWide(pets, safeIndex)
-                    : _buildStacked(pets, safeIndex),
+                child: MotionReveal(
+                  child: isWide
+                      ? _buildWide(pets, safeIndex)
+                      : _buildStacked(pets, safeIndex),
+                ),
               ),
             ),
           );

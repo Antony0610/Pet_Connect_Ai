@@ -131,9 +131,7 @@ final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {
   return profileResult.fold(
     (_) {
       final email = user.email ?? '';
-      final role = (email.toLowerCase().trim() == 'antonythomson06@gmail.com')
-          ? AppPortal.administrator
-          : AppPortal.petOwner;
+      const role = AppPortal.petOwner;
       final meta = user.userMetadata ?? {};
       return UserProfile(
         id: user.id,
@@ -152,19 +150,14 @@ final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {
     },
     (profile) {
       if (profile != null) {
-        var p = profile;
-        if (p.email.toLowerCase().trim() == 'antonythomson06@gmail.com' &&
-            p.role != AppPortal.administrator) {
-          p = p.copyWith(role: AppPortal.administrator);
-        }
-        return p.copyWith(
+        return profile.copyWith(
           fullName: (cachedName != null && cachedName.isNotEmpty)
               ? cachedName
-              : p.fullName,
-          phone: cachedPhone ?? p.phone,
-          city: cachedCity ?? p.city,
-          bio: cachedBio ?? p.bio,
-          avatarUrl: cachedAvatar ?? p.avatarUrl,
+              : profile.fullName,
+          phone: cachedPhone ?? profile.phone,
+          city: cachedCity ?? profile.city,
+          bio: cachedBio ?? profile.bio,
+          avatarUrl: cachedAvatar ?? profile.avatarUrl,
         );
       }
       return profile;

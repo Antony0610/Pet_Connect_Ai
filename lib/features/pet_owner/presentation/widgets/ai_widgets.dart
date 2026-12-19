@@ -70,16 +70,15 @@ class AiCircleIcon extends StatelessWidget {
   }
 }
 
-/// A card wrapped in the signature AI **gradient border** (`primary` →
-/// `secondary`, per the frozen `DESIGN.md` rule that AI-generated content is
-/// encased in a subtle gradient-bordered card). The border is painted as a
-/// gradient ring; the inner fill uses [fill] (defaults to a low surface).
+/// Editorial **Clinical Insight Card** replacing generic purple AI gradient
+/// borders. Uses a warm surface tint, crisp architectural hairline border,
+/// and a signature 3px left Botanical Pine rule.
 class AiGradientBorderCard extends StatelessWidget {
   const AiGradientBorderCard({
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.fill,
-    this.borderWidth = 1.5,
+    this.borderWidth = 1.0,
     this.onTap,
     super.key,
   });
@@ -96,19 +95,20 @@ class AiGradientBorderCard extends StatelessWidget {
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppRadius.brSection,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.secondary],
+        color: fill ?? scheme.surfaceContainerLowest,
+        borderRadius: AppRadius.brCard,
+        border: Border.all(
+          color: scheme.outlineVariant,
+          width: borderWidth,
         ),
       ),
-      child: Padding(
-        padding: EdgeInsets.all(borderWidth),
+      child: ClipRRect(
+        borderRadius: AppRadius.brCard,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: fill ?? scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppRadius.xxl - 2),
+            border: Border(
+              left: BorderSide(color: scheme.primary, width: 3.0),
+            ),
           ),
           child: Padding(padding: padding, child: child),
         ),

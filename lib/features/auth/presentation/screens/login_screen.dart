@@ -124,10 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _isSubmitting = true);
     final email = _emailController.text.trim();
     final result = await ref.read(signInWithPasswordProvider)(
-      SignInParams(
-        email: email,
-        password: _passwordController.text,
-      ),
+      SignInParams(email: email, password: _passwordController.text),
     );
     if (!mounted) return;
     setState(() => _isSubmitting = false);
@@ -153,20 +150,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           return;
         }
 
-        final normalizedEmail = email.toLowerCase().trim();
-        final isAuthorizedAdmin = normalizedEmail == 'antonythomson06@gmail.com' ||
-            normalizedEmail == 'admin@petconnect.ai';
+        final registeredRole = profile?.role ?? AppPortal.petOwner;
+        final isAuthorizedAdmin = profile?.role == AppPortal.administrator;
 
-        final registeredRole = isAuthorizedAdmin
-            ? AppPortal.administrator
-            : (profile?.role ?? _selectedPortal);
-
-        // 2. Administrator Access Control: Strictly whitelist antonythomson06@gmail.com and admin@petconnect.ai
+        // 2. Administrator Access Control: enforced strictly via database profiles.role
         if (_selectedPortal == AppPortal.administrator && !isAuthorizedAdmin) {
           await ref.read(signOutProvider)(const NoParams());
           if (mounted) {
             context.showErrorSnack(
-              'Access denied: Only authorized administrator accounts (antonythomson06@gmail.com / admin@petconnect.ai) can access the Administrator Portal.',
+              'Access denied: administrator account required.',
             );
           }
           return;
@@ -226,7 +218,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       enableDrag: false,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
       ),
       builder: (ctx) {
         return Padding(
@@ -250,7 +244,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       color: scheme.primaryContainer.withValues(alpha: 0.45),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.phone_in_talk_rounded, color: scheme.primary, size: 24),
+                    child: Icon(
+                      Icons.phone_in_talk_rounded,
+                      color: scheme.primary,
+                      size: 24,
+                    ),
                   ),
                   AppSpacing.hGapMd,
                   Expanded(
@@ -426,7 +424,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   border: Border.all(
                                     color: isSelected
                                         ? opt.color
-                                        : scheme.outlineVariant.withValues(alpha: 0.3),
+                                        : scheme.outlineVariant.withValues(
+                                            alpha: 0.3,
+                                          ),
                                     width: isSelected ? 2 : 1,
                                   ),
                                 ),
@@ -447,8 +447,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           FittedBox(
                                             fit: BoxFit.scaleDown,
@@ -575,7 +577,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       _SignUpPrompt(
                         portalTitle: activeOption.title,
                         onTap: () {
-                          ref.read(selectedPortalProvider.notifier).state = _selectedPortal;
+                          ref.read(selectedPortalProvider.notifier).state =
+                              _selectedPortal;
                           context.go(RoutePaths.register);
                         },
                       )
@@ -603,10 +606,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
 /// Dynamic accent wrapper that matches the selected role portal.
 class _CustomAccentCta extends StatelessWidget {
-  const _CustomAccentCta({
-    required this.accentColor,
-    required this.child,
-  });
+  const _CustomAccentCta({required this.accentColor, required this.child});
 
   final Color accentColor;
   final Widget child;
@@ -687,10 +687,7 @@ class _OrDivider extends StatelessWidget {
 
 /// "Don't have an account? Create Account" footer.
 class _SignUpPrompt extends StatelessWidget {
-  const _SignUpPrompt({
-    required this.portalTitle,
-    required this.onTap,
-  });
+  const _SignUpPrompt({required this.portalTitle, required this.onTap});
 
   final String portalTitle;
   final VoidCallback onTap;

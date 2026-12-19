@@ -97,9 +97,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
   void _openHostEventDialog() {
     HapticFeedback.lightImpact();
     final titleCtrl = TextEditingController();
-    final locationCtrl = TextEditingController(text: 'Cubbon Park Dog Park, Bengaluru');
+    final locationCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    DateTime eventDate = DateTime.now().add(const Duration(days: 3));
+    DateTime? eventDate;
     TimeOfDay eventTime = const TimeOfDay(hour: 10, minute: 0);
     String category = 'Meetup';
     String price = 'Free';
@@ -108,7 +108,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Row(
             children: [
               Icon(Icons.event_available_rounded, color: Color(0xFF8B5CF6)),
@@ -140,12 +142,25 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                           border: OutlineInputBorder(),
                         ),
                         items: const [
-                          DropdownMenuItem(value: 'Meetup', child: Text('Meetup')),
-                          DropdownMenuItem(value: 'Clinic', child: Text('Health Clinic')),
-                          DropdownMenuItem(value: 'Workshop', child: Text('Workshop')),
-                          DropdownMenuItem(value: 'Seminar', child: Text('Seminar')),
+                          DropdownMenuItem(
+                            value: 'Meetup',
+                            child: Text('Meetup'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Clinic',
+                            child: Text('Health Clinic'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Workshop',
+                            child: Text('Workshop'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Seminar',
+                            child: Text('Seminar'),
+                          ),
                         ],
-                        onChanged: (v) => setDlgState(() => category = v ?? 'Meetup'),
+                        onChanged: (v) =>
+                            setDlgState(() => category = v ?? 'Meetup'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -158,10 +173,17 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                         ),
                         items: const [
                           DropdownMenuItem(value: 'Free', child: Text('Free')),
-                          DropdownMenuItem(value: 'Subsidized', child: Text('Subsidized')),
-                          DropdownMenuItem(value: '₹200 Entry', child: Text('₹200 Entry')),
+                          DropdownMenuItem(
+                            value: 'Subsidized',
+                            child: Text('Subsidized'),
+                          ),
+                          DropdownMenuItem(
+                            value: '₹200 Entry',
+                            child: Text('₹200 Entry'),
+                          ),
                         ],
-                        onChanged: (v) => setDlgState(() => price = v ?? 'Free'),
+                        onChanged: (v) =>
+                            setDlgState(() => price = v ?? 'Free'),
                       ),
                     ),
                   ],
@@ -170,12 +192,16 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_month),
-                  title: Text('Date: ${DateFormat('EEE, MMM dd, yyyy').format(eventDate)}'),
+                  title: Text(
+                    eventDate != null
+                        ? 'Date: ${DateFormat('EEE, MMM dd, yyyy').format(eventDate!)}'
+                        : 'Date: Tap to select',
+                  ),
                   trailing: const Icon(Icons.edit_calendar),
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: ctx,
-                      initialDate: eventDate,
+                      initialDate: eventDate ?? DateTime.now(),
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 90)),
                     );
@@ -204,7 +230,7 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                   controller: locationCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Venue / Address *',
-                    hintText: 'e.g. Cubbon Park / Pet Sanctuary',
+                    hintText: 'Enter venue or park address',
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.location_on_outlined),
                   ),
@@ -219,6 +245,14 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  'Note: Events created here are stored locally on this device.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -229,13 +263,22 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
             ),
             FilledButton(
               onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
+                if (titleCtrl.text.trim().isEmpty || eventDate == null) {
+                  context.showSnackbar(
+                    'Please enter a title and select an event date.',
+                  );
+                  return;
+                }
+                final chosenDate = eventDate!;
                 final newEvent = _CommunityEventItem(
                   id: 'event-user-${DateTime.now().millisecondsSinceEpoch}',
-                  dateMonth: DateFormat('MMM').format(eventDate).toUpperCase(),
-                  dateDay: DateFormat('dd').format(eventDate),
-                  timeString: '${DateFormat('E').format(eventDate)}, ${eventTime.format(ctx)}',
-                  category: category == 'Clinic' ? 'Health' : (category == 'Workshop' ? 'Workshops' : 'This Week'),
+                  dateMonth: DateFormat('MMM').format(chosenDate).toUpperCase(),
+                  dateDay: DateFormat('dd').format(chosenDate),
+                  timeString:
+                      '${DateFormat('E').format(chosenDate)}, ${eventTime.format(ctx)}',
+                  category: category == 'Clinic'
+                      ? 'Health'
+                      : (category == 'Workshop' ? 'Workshops' : 'This Week'),
                   categoryType: category,
                   distance: 'Local Event',
                   title: titleCtrl.text.trim(),
@@ -249,7 +292,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
 
                 _addCustomEvent(newEvent);
                 Navigator.pop(ctx);
-                context.showSnackbar('🎉 Published "${newEvent.title}" event successfully!');
+                context.showSnackbar(
+                  '🎉 Published "${newEvent.title}" event successfully!',
+                );
               },
               child: const Text('Publish Event'),
             ),
@@ -261,8 +306,10 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
 
   void _openRegisteredEventsModal() {
     HapticFeedback.lightImpact();
-    final allEvents = [..._customEvents, ..._buildDefaultUpcomingEvents()];
-    final registered = allEvents.where((e) => _registeredEventIds.contains(e.id)).toList();
+    final allEvents = [..._customEvents];
+    final registered = allEvents
+        .where((e) => _registeredEventIds.contains(e.id))
+        .toList();
 
     showModalBottomSheet<void>(
       context: context,
@@ -304,16 +351,26 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.event_busy, size: 48, color: context.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                      Icon(
+                        Icons.event_busy,
+                        size: 48,
+                        color: context.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
                       AppSpacing.vGapSm,
                       Text(
                         'No Registered Events Yet',
-                        style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        style: context.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       AppSpacing.vGapXs,
                       Text(
                         'RSVP for upcoming workshops and clinics to see them here.',
-                        style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.onSurfaceVariant),
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -339,21 +396,43 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(ev.dateMonth, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: context.colorScheme.primary)),
-                            Text(ev.dateDay, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.colorScheme.primary)),
+                            Text(
+                              ev.dateMonth,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: context.colorScheme.primary,
+                              ),
+                            ),
+                            Text(
+                              ev.dateDay,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: context.colorScheme.primary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      title: Text(ev.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      title: Text(
+                        ev.title,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       subtitle: Text('${ev.timeString} • ${ev.location}'),
                       trailing: IconButton(
-                        icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent),
+                        icon: const Icon(
+                          Icons.cancel_outlined,
+                          color: Colors.redAccent,
+                        ),
                         tooltip: 'Cancel RSVP',
                         onPressed: () {
                           setState(() => _registeredEventIds.remove(ev.id));
                           _saveRegistrations();
                           Navigator.pop(ctx);
-                          context.showSnackbar('Cancelled registration for ${ev.title}');
+                          context.showSnackbar(
+                            'Cancelled registration for ${ev.title}',
+                          );
                         },
                       ),
                     );
@@ -366,84 +445,13 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
     );
   }
 
-  List<_CommunityEventItem> _buildDefaultUpcomingEvents() {
-    final now = DateTime.now();
-    final d1 = now.add(const Duration(days: 2));
-    final d2 = now.add(const Duration(days: 5));
-    final d3 = now.add(const Duration(days: 8));
-    final d4 = now.add(const Duration(days: 14));
-
-    return [
-      _CommunityEventItem(
-        id: 'event-1',
-        dateMonth: DateFormat('MMM').format(d1).toUpperCase(),
-        dateDay: DateFormat('dd').format(d1),
-        timeString: '${DateFormat('E').format(d1)}, 10:00 AM',
-        category: 'Health',
-        categoryType: 'Clinic',
-        distance: '2.5 km away (Indiranagar)',
-        title: 'Community Wellness & Vaccine Clinic',
-        description:
-            'Subsidized core vaccines, microchipping, and wellness checks for registered community pets. Walk-ins welcome.',
-        price: 'Free / Subsidized',
-        location: 'Central Veterinary Hospital',
-        attendeeCount: 18,
-      ),
-      _CommunityEventItem(
-        id: 'event-2',
-        dateMonth: DateFormat('MMM').format(d2).toUpperCase(),
-        dateDay: DateFormat('dd').format(d2),
-        timeString: '${DateFormat('E').format(d2)}, 5:30 PM',
-        category: 'Workshops',
-        categoryType: 'Workshop',
-        distance: '5.0 km away (Koramangala)',
-        title: 'Basic Leash & Agility Training',
-        description:
-            'A beginner-friendly session for leash manners, recall commands, and agility obstacle confidence.',
-        price: 'Free',
-        location: 'Koramangala Pet Park',
-        attendeeCount: 12,
-      ),
-      _CommunityEventItem(
-        id: 'event-3',
-        dateMonth: DateFormat('MMM').format(d3).toUpperCase(),
-        dateDay: DateFormat('dd').format(d3),
-        timeString: '${DateFormat('E').format(d3)}, 9:00 AM',
-        category: 'This Week',
-        categoryType: 'Meetup',
-        distance: '1.8 km away (Cubbon Park)',
-        title: 'Morning Socialization Pack Walk',
-        description:
-            'Structured group walk with certified trainers to foster calm leash interactions and exercise.',
-        price: 'Free',
-        location: 'Cubbon Park Dog Zone',
-        attendeeCount: 24,
-      ),
-      _CommunityEventItem(
-        id: 'event-4',
-        dateMonth: DateFormat('MMM').format(d4).toUpperCase(),
-        dateDay: DateFormat('dd').format(d4),
-        timeString: '${DateFormat('E').format(d4)}, 6:00 PM',
-        category: 'Health',
-        categoryType: 'Seminar',
-        distance: '3.2 km away (HSR Layout)',
-        title: 'Pet Nutrition & Diet Essentials',
-        description:
-            'Learn how to balance proteins, supplements, and manage common food sensitivities in companion pets.',
-        price: 'Free',
-        location: 'Pet Care & Nutrition Center',
-        attendeeCount: 15,
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final pet = ref.watch(selectedPetProvider);
     final petName = pet?.name ?? 'your companion';
 
-    final allEvents = [..._customEvents, ..._buildDefaultUpcomingEvents()];
+    final allEvents = [..._customEvents];
     final filteredEvents = allEvents.where((e) {
       if (_selectedCategory == 'All') return true;
       if (_selectedCategory == 'Nearby') return true;
@@ -563,11 +571,23 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.event_busy_outlined, size: 48, color: scheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                          Icon(
+                            Icons.event_busy_outlined,
+                            size: 48,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
                           AppSpacing.vGapSm,
-                          Text('No Events in this Category', style: context.textTheme.titleMedium),
+                          Text(
+                            'No Events in this Category',
+                            style: context.textTheme.titleMedium,
+                          ),
                           AppSpacing.vGapXs,
-                          Text('Be the first to host a meetup in your neighborhood!', style: context.textTheme.bodySmall),
+                          Text(
+                            'Be the first to host a meetup in your neighborhood!',
+                            style: context.textTheme.bodySmall,
+                          ),
                         ],
                       ),
                     ),
@@ -664,19 +684,30 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                   });
                   _saveRegistrations();
                   context.showSnackbar(
-                    isRegistered ? 'Cancelled RSVP.' : '🎉 Confirmed RSVP for Enrichment Clinic!',
+                    isRegistered
+                        ? 'Cancelled RSVP.'
+                        : '🎉 Confirmed RSVP for Enrichment Clinic!',
                   );
                 },
-                icon: Icon(isRegistered ? Icons.check_circle : Icons.event_available, size: 16),
-                label: Text(isRegistered ? 'Registered (RSVP)' : 'Register Now'),
+                icon: Icon(
+                  isRegistered ? Icons.check_circle : Icons.event_available,
+                  size: 16,
+                ),
+                label: Text(
+                  isRegistered ? 'Registered (RSVP)' : 'Register Now',
+                ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: isRegistered ? const Color(0xFF10B981) : scheme.primary,
+                  backgroundColor: isRegistered
+                      ? const Color(0xFF10B981)
+                      : scheme.primary,
                 ),
               ),
               AppSpacing.hGapSm,
               IconButton.outlined(
                 icon: Icon(
-                  hasReminder ? Icons.notifications_active : Icons.notifications_none,
+                  hasReminder
+                      ? Icons.notifications_active
+                      : Icons.notifications_none,
                   color: hasReminder ? scheme.primary : scheme.onSurfaceVariant,
                 ),
                 tooltip: hasReminder ? 'Reminder Set' : 'Set Reminder',
@@ -691,7 +722,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                   });
                   _saveReminders();
                   context.showSnackbar(
-                    hasReminder ? 'Reminder cleared.' : '🔔 Calendar alert set for this event!',
+                    hasReminder
+                        ? 'Reminder cleared.'
+                        : '🔔 Calendar alert set for this event!',
                   );
                 },
               ),
@@ -763,7 +796,10 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.secondaryContainer.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(6),
@@ -802,26 +838,44 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                     const SizedBox(width: 4),
                     Text(
                       event.timeString,
-                      style: TextStyle(fontSize: 11, color: scheme.primary, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(width: 12),
-                    Icon(Icons.group_outlined, size: 13, color: scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.group_outlined,
+                      size: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${event.attendeeCount + (isRegistered ? 1 : 0)} attending',
-                      style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
                 AppSpacing.vGapXs,
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 14, color: scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         event.location,
-                        style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -834,17 +888,26 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                       icon: const Icon(Icons.directions_outlined, size: 18),
                       tooltip: 'Get Directions',
                       onPressed: () {
-                        ExternalActions.openMapSearch(event.location, context: context);
+                        ExternalActions.openMapSearch(
+                          event.location,
+                          context: context,
+                        );
                       },
                     ),
                     AppSpacing.hGapXs,
                     IconButton.outlined(
                       icon: Icon(
-                        hasReminder ? Icons.notifications_active : Icons.notifications_none,
+                        hasReminder
+                            ? Icons.notifications_active
+                            : Icons.notifications_none,
                         size: 18,
-                        color: hasReminder ? scheme.primary : scheme.onSurfaceVariant,
+                        color: hasReminder
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
-                      tooltip: hasReminder ? 'Reminder Active' : 'Set Calendar Reminder',
+                      tooltip: hasReminder
+                          ? 'Reminder Active'
+                          : 'Set Calendar Reminder',
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         setState(() {
@@ -856,7 +919,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                         });
                         _saveReminders();
                         context.showSnackbar(
-                          hasReminder ? 'Reminder removed.' : '🔔 Reminder alert scheduled for ${event.title}',
+                          hasReminder
+                              ? 'Reminder removed.'
+                              : '🔔 Reminder alert scheduled for ${event.title}',
                         );
                       },
                     ),
@@ -879,13 +944,20 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                     const Spacer(),
                     FilledButton.icon(
                       icon: Icon(
-                        isRegistered ? Icons.check_circle_rounded : Icons.how_to_reg_rounded,
+                        isRegistered
+                            ? Icons.check_circle_rounded
+                            : Icons.how_to_reg_rounded,
                         size: 15,
                       ),
                       label: Text(isRegistered ? 'Going' : 'RSVP'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: isRegistered ? const Color(0xFF10B981) : scheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        backgroundColor: isRegistered
+                            ? const Color(0xFF10B981)
+                            : scheme.primary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                       ),
                       onPressed: () {
                         HapticFeedback.lightImpact();
@@ -898,7 +970,9 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                         });
                         _saveRegistrations();
                         context.showSnackbar(
-                          isRegistered ? 'Cancelled RSVP.' : '🎉 RSVP Confirmed for "${event.title}"!',
+                          isRegistered
+                              ? 'Cancelled RSVP.'
+                              : '🎉 RSVP Confirmed for "${event.title}"!',
                         );
                       },
                     ),
@@ -957,18 +1031,19 @@ class _CommunityEventItem {
     'attendeeCount': attendeeCount,
   };
 
-  factory _CommunityEventItem.fromJson(Map<String, dynamic> j) => _CommunityEventItem(
-    id: j['id'] as String,
-    dateMonth: j['dateMonth'] as String,
-    dateDay: j['dateDay'] as String,
-    timeString: j['timeString'] as String,
-    category: j['category'] as String,
-    categoryType: j['categoryType'] as String,
-    distance: j['distance'] as String,
-    title: j['title'] as String,
-    description: j['description'] as String,
-    price: j['price'] as String,
-    location: j['location'] as String,
-    attendeeCount: (j['attendeeCount'] as num?)?.toInt() ?? 10,
-  );
+  factory _CommunityEventItem.fromJson(Map<String, dynamic> j) =>
+      _CommunityEventItem(
+        id: j['id'] as String,
+        dateMonth: j['dateMonth'] as String,
+        dateDay: j['dateDay'] as String,
+        timeString: j['timeString'] as String,
+        category: j['category'] as String,
+        categoryType: j['categoryType'] as String,
+        distance: j['distance'] as String,
+        title: j['title'] as String,
+        description: j['description'] as String,
+        price: j['price'] as String,
+        location: j['location'] as String,
+        attendeeCount: (j['attendeeCount'] as num?)?.toInt() ?? 10,
+      );
 }

@@ -182,22 +182,29 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
     try {
       final response = await client
           .from('appointments')
-          .select('*, pets(*), profiles:veterinarian_id(*)')
+          .select('*, pets(*, owner:owner_id(full_name, phone)), profiles:veterinarian_id(*)')
           .not('status', 'in', '("completed", "cancelled", "discharged")')
           .order('created_at', ascending: false);
 
       final list = (response as List).cast<Map<String, dynamic>>().map((row) {
         final pet = row['pets'] as Map<String, dynamic>?;
+        final owner = pet?['owner'] as Map<String, dynamic>?;
         final aptId = row['id'] as String? ?? 'apt';
         final petName = pet?['name'] as String? ?? 'Patient #${aptId.length >= 4 ? aptId.substring(0, 4) : "01"}';
-        final breed = pet?['breed'] as String? ?? 'Mixed Breed';
+        final breed = pet?['breed'] as String? ?? 'Not specified';
         final species = pet?['species'] as String? ?? 'Companion Animal';
         final priorityStr = row['priority'] as String?;
         final statusStr = row['status'] as String?;
         final reason = row['reason'] as String? ?? 'General clinical consultation';
         final createdStr = row['created_at'] as String?;
-        final createdAt = createdStr != null ? DateTime.tryParse(createdStr) ?? DateTime.now() : DateTime.now();
-        final waitMinutes = DateTime.now().difference(createdAt).inMinutes.clamp(1, 999);
+        final createdAt = createdStr != null ? DateTime.tryParse(createdStr) : null;
+        final waitMinutes = createdAt != null
+            ? DateTime.now().difference(createdAt).inMinutes.clamp(0, 999)
+            : 0;
+        final ownerName = (owner?['full_name'] as String?)?.trim();
+        final ownerPhone = (owner?['phone'] as String?)?.trim();
+        final tempRaw = (row['temperature_c'] as num?)?.toDouble();
+        final hrRaw = (row['heart_rate_bpm'] as num?)?.toInt();
 
         return TriagePatientItem(
           id: aptId,
@@ -207,12 +214,12 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
           priority: TriagePriority.fromDb(priorityStr),
           reason: reason,
           waitTimeMinutes: waitMinutes,
-          ownerName: 'Registered Pet Owner',
-          ownerPhone: '+91 98450 12345',
+          ownerName: (ownerName != null && ownerName.isNotEmpty) ? ownerName : 'Not recorded',
+          ownerPhone: ownerPhone ?? '',
           status: TriageStatus.fromDb(statusStr),
           appointmentId: aptId,
-          temperatureC: 38.5,
-          heartRateBpm: 110,
+          temperatureC: tempRaw,
+          heartRateBpm: hrRaw,
         );
       }).toList();
 
@@ -223,7 +230,9 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
   }
 
   /// Advances a patient to the next clinical stage in state and persists to Supabase.
+  /// Rolls back local state if the database write fails.
   Future<void> advanceStatus(String patientId) async {
+    final previousState = state;
     TriageStatus? newStatus;
     state = [
       for (final p in state)
@@ -243,12 +252,17 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
           'status': newStatus!.toDb(),
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', patientId);
-      } catch (_) {}
+      } catch (e) {
+        state = previousState;
+        rethrow;
+      }
     }
   }
 
   /// Sets an explicit status for a patient and persists to Supabase.
+  /// Rolls back local state if the database write fails.
   Future<void> setStatus(String patientId, TriageStatus newStatus) async {
+    final previousState = state;
     state = [
       for (final p in state)
         if (p.id == patientId) p.copyWith(status: newStatus) else p,
@@ -261,7 +275,10 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
           'status': newStatus.toDb(),
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', patientId);
-      } catch (_) {}
+      } catch (e) {
+        state = previousState;
+        rethrow;
+      }
     }
   }
 
@@ -325,8 +342,8 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
       ownerPhone: ownerPhone,
       status: TriageStatus.waiting,
       appointmentId: id,
-      temperatureC: temperatureC ?? 38.5,
-      heartRateBpm: heartRateBpm ?? 110,
+      temperatureC: temperatureC,
+      heartRateBpm: heartRateBpm,
     );
 
     if (priority == TriagePriority.critical) {

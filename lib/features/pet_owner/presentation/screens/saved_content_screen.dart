@@ -8,7 +8,6 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
-import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
 class SavedItem {
@@ -114,49 +113,17 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
       try {
         final decoded = jsonDecode(raw) as List<dynamic>;
         setState(() {
-          _savedItems = decoded.map((e) => SavedItem.fromJson(e as Map<String, dynamic>)).toList();
+          _savedItems = decoded
+              .map((e) => SavedItem.fromJson(e as Map<String, dynamic>))
+              .toList();
         });
         return;
       } catch (_) {}
     }
 
-    // Default starter guides
-    final initial = [
-      SavedItem(
-        id: 'item_1',
-        title: 'Science-Backed Guide to Puppy & Kitten Socialization',
-        description:
-            'Discover the most effective methods for introducing your young companion to novel environments, sounds, and other pets during early growth.',
-        category: 'Knowledge Article',
-        icon: Icons.article_outlined,
-        timeAgo: 'Recently bookmarked',
-        route: RouteNames.ownerCommunityDiscover,
-      ),
-      SavedItem(
-        id: 'item_2',
-        title: 'Missing Companion Protocol & Neighborhood Action',
-        description:
-            'Critical steps to take within the first 60 minutes of a pet going missing, including smart collar tracking and broadcast alerts.',
-        category: 'Lost Pet Alert',
-        icon: Icons.campaign,
-        timeAgo: 'Recently bookmarked',
-        route: RouteNames.ownerCommunitySightings,
-      ),
-      SavedItem(
-        id: 'item_3',
-        title: 'Homemade Sweet Potato & Oat Sensitive Stomach Treats',
-        description:
-            'Veterinarian-reviewed recipe for companions with gastrointestinal sensitivity and food allergies.',
-        category: 'Community Discussion',
-        icon: Icons.forum_outlined,
-        timeAgo: '2 days ago',
-        author: 'Dr. Sarah Smith',
-        route: RouteNames.ownerCommunityDiscover,
-      ),
-    ];
-
+    // No hardcoded starter bookmarks — display only items the user actually saved.
     setState(() {
-      _savedItems = initial;
+      _savedItems = const [];
     });
   }
 
@@ -192,16 +159,19 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
     final scheme = context.colorScheme;
 
     final filteredItems = _savedItems.where((item) {
-      final matchesQuery = _searchQuery.isEmpty ||
+      final matchesQuery =
+          _searchQuery.isEmpty ||
           item.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           item.category.toLowerCase().contains(_searchQuery.toLowerCase());
 
-      final matchesCategory = _selectedTab != 'By Category' ||
+      final matchesCategory =
+          _selectedTab != 'By Category' ||
           _selectedCategory == 'All' ||
           item.category == _selectedCategory;
 
-      final matchesCollection = _selectedTab != 'Collections' ||
+      final matchesCollection =
+          _selectedTab != 'Collections' ||
           item.category == 'Knowledge Article' ||
           item.category == 'Community Discussion';
 

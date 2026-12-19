@@ -118,7 +118,7 @@ class VaccinationOverviewScreen extends ConsumerWidget {
     final batchCtrl = TextEditingController();
     final clinicCtrl = TextEditingController();
     DateTime adminDate = DateTime.now();
-    DateTime nextDueDate = DateTime.now().add(const Duration(days: 365));
+    DateTime? nextDueDate;
 
     final commonVaccines = pet.species.toLowerCase() == 'cat'
         ? ['Rabies', 'FVRCP (Core)', 'FeLV (Feline Leukemia)', 'FIV', 'Deworming Protocol']
@@ -262,7 +262,7 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             onTap: () async {
                               final picked = await showDatePicker(
                                 context: context,
-                                initialDate: nextDueDate,
+                                initialDate: nextDueDate ?? DateTime.now().add(const Duration(days: 365)),
                                 firstDate: DateTime.now().subtract(const Duration(days: 30)),
                                 lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
                               );
@@ -272,12 +272,14 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             },
                             child: InputDecorator(
                               decoration: const InputDecoration(
-                                labelText: 'Next Booster Due',
+                                labelText: 'Next Booster Due (Optional)',
                                 prefixIcon: Icon(Icons.event_repeat_rounded, size: 18),
                                 border: OutlineInputBorder(borderRadius: AppRadius.brCard),
                               ),
                               child: Text(
-                                '${nextDueDate.day}/${nextDueDate.month}/${nextDueDate.year}',
+                                nextDueDate != null
+                                    ? '${nextDueDate!.day}/${nextDueDate!.month}/${nextDueDate!.year}'
+                                    : 'Not scheduled',
                                 style: const TextStyle(fontSize: 13),
                               ),
                             ),
@@ -707,7 +709,7 @@ class _UpcomingCard extends StatelessWidget {
                 items: const [
                   DropdownMenuItem(value: 'City Pet Hospital (1.2 mi)', child: Text('City Pet Hospital (1.2 mi)')),
                   DropdownMenuItem(value: 'Green Valley Animal Clinic (2.4 mi)', child: Text('Green Valley Animal Clinic (2.4 mi)')),
-                  DropdownMenuItem(value: 'Dr. Sarah Jenkins Mobile Vet', child: Text('Dr. Sarah Jenkins Mobile Vet')),
+                  DropdownMenuItem(value: 'Mobile Veterinary Visit', child: Text('Mobile Veterinary Visit')),
                 ],
                 onChanged: (val) {
                   if (val != null) setSheetState(() => selectedClinic = val);
