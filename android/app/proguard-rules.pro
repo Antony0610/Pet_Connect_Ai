@@ -20,3 +20,8 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 -dontwarn org.slf4j.**
+
+# Suppress warnings for optional Play Core deferred-components classes referenced by Flutter engine
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
