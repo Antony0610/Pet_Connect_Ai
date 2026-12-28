@@ -1664,32 +1664,9 @@ class _AiCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: scheme.primary.withValues(alpha: 0.3),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        MascotChangeNotifier.instance.currentStyle.assetPath,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: scheme.primaryContainer,
-                          child: Icon(
-                            Icons.auto_awesome,
-                            size: 12,
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                    ),
+                  SculptedMascotAvatar(
+                    style: MascotChangeNotifier.instance.currentStyle,
+                    size: 24,
                   ),
                   AppSpacing.hGapXs,
                   Text(

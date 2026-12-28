@@ -46,13 +46,25 @@ android {
 
     buildTypes {
         release {
-            // Fail fast on release builds when production signing credentials are missing.
+            // Fail fast on release builds when production signing credentials are missing,
+            // unless explicitly opted in for local testing via -PallowDebugSigning=true
+            // or ALLOW_DEBUG_SIGNING=true.
+            val allowDebugSigning =
+                project.findProperty("allowDebugSigning")?.toString()?.toBoolean() == true ||
+                    System.getenv("ALLOW_DEBUG_SIGNING")?.toBoolean() == true
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning) {
+                logger.warn(
+                    "WARNING: Building release APK with debug signing because " +
+                        "allowDebugSigning/ALLOW_DEBUG_SIGNING is true. Do NOT upload to Google Play."
+                )
+                signingConfig = signingConfigs.getByName("debug")
             } else if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
                 throw GradleException(
                     "Release signing requires android/key.properties. " +
-                        "Refusing to fall back to debug signing for a release build."
+                        "Refusing to fall back to debug signing for a release build " +
+                        "(pass ALLOW_DEBUG_SIGNING=true for local sideload testing only)."
                 )
             }
             isMinifyEnabled = true
