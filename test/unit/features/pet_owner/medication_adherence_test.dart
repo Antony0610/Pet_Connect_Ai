@@ -13,31 +13,40 @@ void main() {
       prefs = await SharedPreferences.getInstance();
     });
 
-    test('initializes with default care routine items', () {
+    test('starts honestly empty with 0.0 completion rate when unconfigured', () {
       final notifier = MedicationAdherenceNotifier(prefs, 'pet-123');
 
-      expect(notifier.state.isNotEmpty, isTrue);
-      expect(notifier.state.length, equals(3));
+      expect(notifier.state, isEmpty);
       expect(notifier.completionRate, equals(0.0));
     });
 
-    test('toggleItem updates completion status and computes adherence rate', () async {
+    test('toggleItem updates completion status and computes adherence rate',
+        () async {
       final notifier = MedicationAdherenceNotifier(prefs, 'pet-123');
+      await notifier.addItem(
+        title: 'Ear Drops',
+        dosage: '2 drops',
+        scheduledTime: '08:00 AM',
+      );
+      await notifier.addItem(
+        title: 'Joint Chew',
+        dosage: '1 tablet',
+        scheduledTime: '06:00 PM',
+      );
       final firstItemId = notifier.state.first.id;
 
       await notifier.toggleItem(firstItemId);
-
       expect(notifier.state.first.isCompleted, isTrue);
-      expect(notifier.completionRate, closeTo(1 / 3, 0.01));
+      expect(notifier.completionRate, closeTo(0.5, 0.01));
 
-      // Toggling again unchecks it
       await notifier.toggleItem(firstItemId);
       expect(notifier.state.first.isCompleted, isFalse);
       expect(notifier.completionRate, equals(0.0));
     });
 
-    test('completing all items yields 1.0 completion rate', () async {
+    test('completing all added items yields 1.0 completion rate', () async {
       final notifier = MedicationAdherenceNotifier(prefs, 'pet-123');
+      await notifier.loadStandardWellnessProtocol();
 
       for (final item in notifier.state) {
         await notifier.toggleItem(item.id);

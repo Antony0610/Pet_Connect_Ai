@@ -126,11 +126,11 @@ class PublicQrLandingScreen extends StatelessWidget {
         break;
       case 'verify':
       default:
-        bannerBg = const Color(0xFF15803D);
+        bannerBg = const Color(0xFF9A6F22);
         bannerFg = Colors.white;
-        icon = Icons.verified_rounded;
-        badgeText = 'VERIFIED IMMUNIZATION RECORD';
-        subtitle = 'Officially logged in PetConnect AI Clinical Registry.';
+        icon = Icons.info_outline_rounded;
+        badgeText = 'UNVERIFIED QR LINK PREVIEW';
+        subtitle = 'Verify authenticity against PetConnect Registry before relying on these details.';
         break;
     }
 

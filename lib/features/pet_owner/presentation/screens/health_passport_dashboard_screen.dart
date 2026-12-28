@@ -17,6 +17,7 @@ import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/services/health_passport_exporter.dart';
+import 'package:petconnect_ai/features/pet_owner/domain/services/pet_health_summary_service.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/health_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/medication_adherence_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
@@ -506,66 +507,64 @@ class _WellnessCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
     final selectedPet = ref.watch(selectedPetProvider);
-    final petId = selectedPet?.id ?? '';
 
     int score = 0;
     String statusLabel = 'No Pet Selected';
-    String statusSubtitle = 'Select a pet to view health telemetry';
+    String statusSubtitle = 'Select a pet to view health status';
+    Color chipBg = container;
+    Color chipFg = onContainer;
+    IconData chipIcon = Icons.verified_rounded;
 
     if (selectedPet != null) {
-      // 1. Baseline profile creation (50 pts)
-      int computed = 50;
-
-      // 2. Vaccinations (up to +25 pts)
-      final vaxList = ref.watch(vaccinationsProvider(petId)).valueOrNull ?? [];
-      if (vaxList.length >= 3) {
-        computed += 25;
-      } else if (vaxList.isNotEmpty) {
-        computed += (vaxList.length * 8).clamp(8, 20);
-      }
-
-      // 3. Medical Records & Veterinary Checkups (up to +15 pts)
-      final records = ref.watch(healthRecordsProvider(petId)).valueOrNull ?? [];
-      if (records.isNotEmpty) {
-        computed += 15;
-      }
-
-      // 4. Weight Tracking History (up to +10 pts)
-      final weightLogs =
-          ref.watch(petWeightLogsProvider(petId)).valueOrNull ?? [];
-      if (weightLogs.isNotEmpty) {
-        computed += 10;
-      } else if (selectedPet.weightKg != null && selectedPet.weightKg! > 0) {
-        computed += 5;
-      }
-
-      // 5. Clinical status adjustments
-      final healthStatus = selectedPet.healthStatus.toLowerCase();
-      if (healthStatus == 'optimal') {
-        computed += 5;
-      } else if (healthStatus == 'critical' || healthStatus == 'chronic') {
-        computed -= 15;
-      }
-
-      score = computed.clamp(20, 100);
-
-      if (score >= 85) {
-        statusLabel = 'Optimal Health';
-      } else if (score >= 70) {
-        statusLabel = 'Good Condition';
-      } else if (score >= 55) {
-        statusLabel = 'Action Recommended';
-      } else {
-        statusLabel = 'Profile Onboarding';
-      }
-
-      final parts = <String>[];
-      if (vaxList.isNotEmpty) parts.add('${vaxList.length} Vaccines');
-      if (records.isNotEmpty) parts.add('${records.length} Records');
-      if (weightLogs.isNotEmpty) parts.add('${weightLogs.length} Weights');
-      statusSubtitle = parts.isNotEmpty
-          ? parts.join(' • ')
-          : 'Add vaccines & records to elevate score';
+      final summaryAsync = ref.watch(petHealthSummaryProvider(selectedPet));
+      summaryAsync.when(
+        loading: () {
+          statusLabel = 'Calculating…';
+          statusSubtitle = 'Checking vaccines, records & treatments';
+          chipBg = scheme.surfaceContainerHighest;
+          chipFg = scheme.onSurfaceVariant;
+          chipIcon = Icons.hourglass_top_rounded;
+        },
+        error: (_, __) {
+          statusLabel = 'Unavailable';
+          statusSubtitle = 'Pull or reopen to retry loading health records';
+          chipBg = scheme.surfaceContainerHighest;
+          chipFg = scheme.onSurfaceVariant;
+          chipIcon = Icons.error_outline_rounded;
+        },
+        data: (summary) {
+          score = summary.score;
+          statusLabel = summary.label;
+          statusSubtitle = summary.subtitle;
+          (chipBg, chipFg, chipIcon) = switch (summary.tier) {
+            PetHealthTier.healthy => (
+              container,
+              onContainer,
+              Icons.verified_rounded,
+            ),
+            PetHealthTier.boosterDueSoon => (
+              scheme.tertiaryContainer,
+              scheme.onTertiaryContainer,
+              Icons.event_available_rounded,
+            ),
+            PetHealthTier.underCare => (
+              scheme.tertiaryContainer,
+              scheme.onTertiaryContainer,
+              Icons.medical_information_rounded,
+            ),
+            PetHealthTier.attentionNeeded => (
+              scheme.errorContainer,
+              scheme.onErrorContainer,
+              Icons.warning_amber_rounded,
+            ),
+            PetHealthTier.setupNeeded => (
+              scheme.surfaceContainerHighest,
+              scheme.onSurfaceVariant,
+              Icons.assignment_outlined,
+            ),
+          };
+        },
+      );
     }
 
     return GlassCard(
@@ -617,9 +616,9 @@ class _WellnessCard extends ConsumerWidget {
           AppSpacing.vGapLg,
           HealthCategoryChip(
             label: statusLabel,
-            icon: Icons.verified_rounded,
-            background: container,
-            foreground: onContainer,
+            icon: chipIcon,
+            background: chipBg,
+            foreground: chipFg,
           ),
           AppSpacing.vGapSm,
           Text(
@@ -742,6 +741,7 @@ void _showBookConsultationModal(BuildContext context, WidgetRef ref) {
       ownerName: owner?.fullName ?? 'Pet Parent',
       onBooked: () {
         ref.invalidate(patientQueueStateProvider);
+        ref.invalidate(petAppointmentsProvider(activePet.id));
       },
     ),
   );
@@ -852,7 +852,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
             staffMap[vetId] ??
             (clinicsData.isNotEmpty
                 ? (clinicsData.first as Map<String, dynamic>)['id'] as String
-                : '0a83807a-a7ca-4f97-9792-c38ce0368bd5');
+                : '');
         final clinic = clinicsMap[clinicId];
         final rawName = (map['full_name'] as String?)?.trim() ?? 'Veterinarian';
         final displayName = rawName.toLowerCase().startsWith('dr.')
@@ -1170,6 +1170,15 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       return;
     }
 
+    if (_realVets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No veterinarians are currently available to book.'),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
     try {
@@ -1179,12 +1188,30 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
       );
 
       final vetId = selectedVet['id'] as String;
-      final clinicId =
-          _selectedClinicId ?? (selectedVet['clinic_id'] as String);
+      final clinicId = (_selectedClinicId?.isNotEmpty == true)
+          ? _selectedClinicId!
+          : (selectedVet['clinic_id'] as String? ?? '');
+      if (clinicId.isEmpty) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No clinic is linked to this veterinarian yet. Please choose another vet.',
+            ),
+          ),
+        );
+        return;
+      }
 
-      // Parse appointment combined timestamp
-      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final appointmentTime = DateTime.parse('$dateStr 10:00:00Z');
+      // Combine selected date with selected time slot in local time, then store UTC.
+      final parsedSlot = _parseTimeSlot(_selectedTime);
+      final appointmentTime = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        parsedSlot.hour,
+        parsedSlot.minute,
+      ).toUtc();
 
       await widget.client.from('appointments').insert({
         'pet_id': widget.pet.id,
@@ -1472,9 +1499,54 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
     );
   }
 
+  TimeOfDay _parseTimeSlot(String slot) {
+    try {
+      final dt = DateFormat('hh:mm a').parseStrict(slot.trim());
+      return TimeOfDay(hour: dt.hour, minute: dt.minute);
+    } catch (_) {
+      return const TimeOfDay(hour: 10, minute: 0);
+    }
+  }
+
   Widget _buildBookingTab(BuildContext context, ColorScheme scheme) {
     if (_isLoadingVets) {
       return const Center(child: CircularProgressIndicator.adaptive());
+    }
+
+    if (_realVets.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.medical_services_outlined,
+                size: 40,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No veterinarians available right now',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Please check back later or contact your clinic directly.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     final currentVet = _realVets.firstWhere(
@@ -2301,9 +2373,30 @@ class _StatGrid extends ConsumerWidget {
         ? '${selectedPet!.weightKg} kg'
         : '—';
 
+    final upcomingAppt = petId.isNotEmpty
+        ? ref.watch(upcomingAppointmentProvider(petId))
+        : null;
+    final nextVaccineDue = selectedPet != null
+        ? ref
+              .watch(petHealthSummaryProvider(selectedPet))
+              .valueOrNull
+              ?.nextVaccineDueDate
+        : null;
+    final nextApptStr = upcomingAppt != null
+        ? DateFormat('MMM d').format(upcomingAppt.appointmentDate)
+        : nextVaccineDue != null
+        ? DateFormat('MMM d').format(nextVaccineDue)
+        : '—';
+
     final stats = [
       _Stat(Icons.vaccines_rounded, 'Vaccinations', vaxStr),
-      const _Stat(Icons.event_rounded, 'Next Appt', '—'),
+      _Stat(
+        Icons.event_rounded,
+        upcomingAppt != null
+            ? 'Next Appt'
+            : (nextVaccineDue != null ? 'Vax Due' : 'Next Appt'),
+        nextApptStr,
+      ),
       _Stat(Icons.monitor_weight_rounded, 'Weight', weightStr),
       _Stat(Icons.medication_rounded, 'Medication', medStr),
     ];
@@ -2517,9 +2610,9 @@ class _ArticleCard extends ConsumerWidget {
           ),
           AppSpacing.hGapSm,
           TextButton(
-            onPressed: () => context.push(RoutePaths.ownerCommunitySaved),
+            onPressed: () => context.push(RoutePaths.ownerHealthTimeline),
             style: TextButton.styleFrom(foregroundColor: scheme.primary),
-            child: const Text('View Hub'),
+            child: const Text('Timeline'),
           ),
         ],
       ),

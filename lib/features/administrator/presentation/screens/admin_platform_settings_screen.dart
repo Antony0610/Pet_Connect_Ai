@@ -39,6 +39,14 @@ class _AdminPlatformSettingsScreenState
   bool? _isMaintenanceMode;
   String _maintenanceMessage =
       'System under scheduled maintenance. Only authorized staff may log in.';
+  late final TextEditingController _maintenanceMessageCtrl =
+      TextEditingController(text: _maintenanceMessage);
+
+  @override
+  void dispose() {
+    _maintenanceMessageCtrl.dispose();
+    super.dispose();
+  }
   bool? _isAutoBackups;
   int _backupRetentionDays = 30;
   bool? _isDebugTelemetry;
@@ -74,6 +82,7 @@ class _AdminPlatformSettingsScreenState
           _isMaintenanceMode = (val['enabled'] as bool?) ?? false;
           _maintenanceMessage =
               (val['message'] as String?) ?? _maintenanceMessage;
+          _maintenanceMessageCtrl.text = _maintenanceMessage;
           break;
         case 'auto_backups':
           _isAutoBackups = (val['enabled'] as bool?) ?? true;
@@ -166,26 +175,35 @@ class _AdminPlatformSettingsScreenState
       ),
     );
 
-    if (added == true && keyCtrl.text.trim().isNotEmpty) {
+    final key = keyCtrl.text.trim();
+    final rawVal = valCtrl.text.trim();
+    keyCtrl.dispose();
+    valCtrl.dispose();
+
+    if (added == true && key.isNotEmpty) {
       Map<String, dynamic> jsonValue;
       try {
-        jsonValue = jsonDecode(valCtrl.text.trim()) as Map<String, dynamic>;
+        jsonValue = jsonDecode(rawVal) as Map<String, dynamic>;
       } catch (_) {
-        jsonValue = {'raw_value': valCtrl.text.trim()};
+        jsonValue = {'raw_value': rawVal};
       }
 
       final repo = ref.read(adminRepositoryProvider);
-      await repo.updatePlatformSettingByKey(keyCtrl.text.trim(), jsonValue);
-      ref.invalidate(adminPlatformSettingsProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Setting "${keyCtrl.text.trim()}" created in Supabase!',
-            ),
-          ),
-        );
-      }
+      final result = await repo.updatePlatformSettingByKey(key, jsonValue);
+      if (!mounted) return;
+      result.fold(
+        (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to create "$key": ${failure.message}')),
+          );
+        },
+        (_) {
+          ref.invalidate(adminPlatformSettingsProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Setting "$key" created in Supabase!')),
+          );
+        },
+      );
     }
   }
 
@@ -532,7 +550,7 @@ class _AdminPlatformSettingsScreenState
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                         child: TextField(
-                          controller: TextEditingController(text: _maintenanceMessage),
+                          controller: _maintenanceMessageCtrl,
                           decoration: const InputDecoration(
                             labelText: 'Citizen Maintenance Banner Message',
                             border: OutlineInputBorder(),

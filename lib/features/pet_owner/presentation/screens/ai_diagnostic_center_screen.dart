@@ -54,11 +54,7 @@ class _AiDiagnosticCenterScreenState
     'Excessive Thirst / Urination',
   ];
 
-  final List<String> _durations = const [
-    '< 24 Hours',
-    '1–3 Days',
-    '1+ Week',
-  ];
+  final List<String> _durations = const ['< 24 Hours', '1–3 Days', '1+ Week'];
 
   @override
   void dispose() {
@@ -78,7 +74,8 @@ class _AiDiagnosticCenterScreenState
         : 'General wellness check';
     final notes = _notesController.text.trim();
 
-    final petInfo = '${pet.name} (${pet.species}, ${pet.breed ?? "Unknown breed"}, Age: ${_formatAge(pet.dateOfBirth)}, Weight: ${pet.weightKg ?? "unknown"} kg)';
+    final petInfo =
+        '${pet.name} (${pet.species}, ${pet.breed ?? "Unknown breed"}, Age: ${_formatAge(pet.dateOfBirth)}, Weight: ${pet.weightKg ?? "unknown"} kg)';
 
     final prompt =
         'Perform a certified veterinary clinical triage and differential diagnosis for:\n'
@@ -110,21 +107,27 @@ class _AiDiagnosticCenterScreenState
 
     String? replyText;
     try {
-      final res = await ref.read(supabaseClientProvider).functions.invoke(
-        'ai-assistant',
-        body: {
-          'prompt': prompt,
-          'pet_id': pet.id,
-          'rag_context':
-              'Species: ${pet.species}, Breed: ${pet.breed}, Weight: ${pet.weightKg ?? 15}kg',
-        },
-      ).timeout(const Duration(seconds: 20));
+      final res = await ref
+          .read(supabaseClientProvider)
+          .functions
+          .invoke(
+            'ai-assistant',
+            body: {
+              'prompt': prompt,
+              'pet_id': pet.id,
+              'rag_context':
+                  'Species: ${pet.species}, Breed: ${pet.breed}, Weight: ${pet.weightKg ?? 15}kg',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
       final data = res.data as Map<String, dynamic>?;
       if (res.status < 400 && data?['degraded'] != true) {
         replyText = data?['reply'] as String?;
       }
     } catch (e) {
-      ref.read(loggerProvider).warning('AI diagnostic center invoke failed: $e');
+      ref
+          .read(loggerProvider)
+          .warning('AI diagnostic center invoke failed: $e');
     }
 
     if (!mounted) return;
@@ -139,8 +142,13 @@ class _AiDiagnosticCenterScreenState
       // Honest degraded state — never fabricate diagnostic certainty when AI fails
       setState(() {
         _isAnalyzing = false;
-        _liveResult = _generateFallbackResult(pet.name, symptomsList, _selectedDuration);
+        _liveResult = null;
       });
+      if (mounted) {
+        context.showErrorSnack(
+          'AI triage is temporarily unavailable. For urgent or worsening symptoms, contact a veterinarian directly.',
+        );
+      }
     }
   }
 
@@ -151,7 +159,11 @@ class _AiDiagnosticCenterScreenState
     return yrs > 0 ? '$yrs yrs' : '${now.month - dob.month} mos';
   }
 
-  _ClinicalAssessmentResult _parseClinicalJsonOrText(String rawText, String petName, String symptoms) {
+  _ClinicalAssessmentResult _parseClinicalJsonOrText(
+    String rawText,
+    String petName,
+    String symptoms,
+  ) {
     try {
       String jsonStr = rawText;
       if (rawText.contains('```json')) {
@@ -165,28 +177,34 @@ class _AiDiagnosticCenterScreenState
       }
 
       final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-      final risk = (map['risk_level'] as String?)?.toUpperCase() ?? 'MODERATE RISK';
-      final primary = (map['primary_condition'] as String?) ?? 'Acute Allergic / Inflammatory Response';
-      final summary = (map['summary'] as String?) ?? 'Clinical triage evaluation completed for $petName.';
+      final risk =
+          (map['risk_level'] as String?)?.toUpperCase() ?? 'MODERATE RISK';
+      final primary =
+          (map['primary_condition'] as String?) ??
+          'Acute Allergic / Inflammatory Response';
+      final summary =
+          (map['summary'] as String?) ??
+          'Clinical triage evaluation completed for $petName.';
 
       final diffs = <_Differential>[];
       final rawDiffs = map['differentials'];
       if (rawDiffs is List) {
         for (final item in rawDiffs) {
           if (item is Map) {
-            diffs.add(_Differential(
-              item['name']?.toString() ?? 'Clinical Condition',
-              item['prob']?.toString() ?? item['percentage']?.toString() ?? '60%',
-            ));
+            final name = item['name']?.toString().trim();
+            final prob = (item['prob'] ?? item['percentage'])
+                ?.toString()
+                .trim();
+            if (name != null && name.isNotEmpty) {
+              diffs.add(
+                _Differential(
+                  name,
+                  (prob != null && prob.isNotEmpty) ? prob : 'N/A',
+                ),
+              );
+            }
           }
         }
-      }
-      if (diffs.isEmpty) {
-        diffs.addAll([
-          const _Differential('Primary Symptom Complex', '88%'),
-          const _Differential('Secondary Microbial Overgrowth', '64%'),
-          const _Differential('Dietary / Environmental Factor', '42%'),
-        ]);
       }
 
       final homeCareList = <String>[];
@@ -206,7 +224,8 @@ class _AiDiagnosticCenterScreenState
         ]);
       }
 
-      String contra = 'DO NOT administer human pain medications (Paracetamol, Ibuprofen, Aspirin) as they cause fatal organ toxicity in pets.';
+      String contra =
+          'DO NOT administer human pain medications (Paracetamol, Ibuprofen, Aspirin) as they cause fatal organ toxicity in pets.';
       final rawContra = map['contraindications'];
       if (rawContra is List && rawContra.isNotEmpty) {
         contra = rawContra.map((e) => e.toString()).join('\n• ');
@@ -247,7 +266,8 @@ class _AiDiagnosticCenterScreenState
           .trim();
 
       String risk = 'MODERATE RISK';
-      if (rawText.toLowerCase().contains('elevated') || rawText.toLowerCase().contains('emergency')) {
+      if (rawText.toLowerCase().contains('elevated') ||
+          rawText.toLowerCase().contains('emergency')) {
         risk = 'ELEVATED / EMERGENCY RISK';
       } else if (rawText.toLowerCase().contains('low risk')) {
         risk = 'LOW RISK';
@@ -256,16 +276,14 @@ class _AiDiagnosticCenterScreenState
       return _ClinicalAssessmentResult(
         riskLevel: risk,
         primaryCondition: 'Clinical Assessment: $symptoms',
-        summary: cleanText.isNotEmpty ? cleanText : 'Clinical triage completed for $petName based on reported symptoms.',
-        differentials: [
-          const _Differential('Primary Symptom Factor', '88%'),
-          const _Differential('Secondary Inflammatory Reaction', '64%'),
-          const _Differential('Environmental Factor', '42%'),
-        ],
+        summary: cleanText.isNotEmpty
+            ? cleanText
+            : 'Unable to parse structured triage output for $petName.',
+        differentials: const [],
         homeCare: [
           'Maintain fresh water access to prevent dehydration.',
-          'Keep affected areas clean, dry, and cool.',
-          'Prevent pet from scratching or aggravating sensitive areas.',
+          'Monitor breathing, alertness, appetite, and symptoms closely.',
+          'Seek an in-person veterinary exam if symptoms persist or worsen.',
         ],
         contraindications:
             'DO NOT administer human pain medications (Paracetamol, Ibuprofen, Aspirin) as they cause severe acute toxicity.',
@@ -277,40 +295,15 @@ class _AiDiagnosticCenterScreenState
     }
   }
 
-  _ClinicalAssessmentResult _generateFallbackResult(String petName, List<String> symptoms, String duration) {
-    final isProlonged = duration == '1+ Week';
-    return _ClinicalAssessmentResult(
-      riskLevel: isProlonged ? 'ELEVATED RISK' : 'MODERATE RISK',
-      primaryCondition: 'Clinical Triage Evaluation',
-      summary:
-          'Clinical assessment completed for $petName. Reported symptoms (${symptoms.join(", ")}) over $duration indicate active localized inflammation. Comprehensive physical exam recommended.',
-      differentials: const [
-        _Differential('Allergic / Inflammatory Dermatitis', '88%'),
-        _Differential('Secondary Microbial Overgrowth', '65%'),
-        _Differential('Environmental Contact Sensitivity', '40%'),
-      ],
-      homeCare: const [
-        'Keep the affected areas clean, dry, and cool.',
-        'Provide fresh clean water at all times to maintain hydration.',
-        'Prevent licking, biting, or scratch-induced skin trauma.',
-      ],
-      contraindications:
-          'DO NOT administer human pain medications (Ibuprofen, Paracetamol, Aspirin) as they cause severe acute organ toxicity.',
-      emergencyRedFlags: const [
-        'Pale or white gums, laboured breathing, or sudden collapse.',
-        'Severe continuous vomiting or dark blood in stool.',
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final allPets = ref.watch(petsProvider).asData?.value ?? [];
     final selectedPet = _selectedPetId != null
-        ? allPets.firstWhere((p) => p.id == _selectedPetId, orElse: () => allPets.first)
-        : (allPets.isNotEmpty ? allPets.first : null);
+        ? (allPets.where((p) => p.id == _selectedPetId).firstOrNull ??
+              allPets.firstOrNull)
+        : allPets.firstOrNull;
 
     final petName = selectedPet?.name ?? 'Companion';
 
@@ -361,18 +354,28 @@ class _AiDiagnosticCenterScreenState
                           label: Text('${p.name} (${p.species})'),
                           selected: isSelected,
                           selectedColor: scheme.primaryContainer,
-                          backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          backgroundColor: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9),
                           labelStyle: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w600,
                             color: isSelected
-                                ? (isDark ? Colors.white : scheme.onPrimaryContainer)
-                                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A)),
+                                ? (isDark
+                                      ? Colors.white
+                                      : scheme.onPrimaryContainer)
+                                : (isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF0F172A)),
                           ),
                           side: BorderSide(
                             color: isSelected
                                 ? scheme.primary
-                                : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                : (isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                           ),
                           onSelected: (val) {
                             if (val) {
@@ -407,20 +410,34 @@ class _AiDiagnosticCenterScreenState
                     return FilterChip(
                       label: Text(symp),
                       selected: isSelected,
-                      selectedColor: isDark ? scheme.primary.withValues(alpha: 0.25) : scheme.primaryContainer,
-                      checkmarkColor: isDark ? scheme.primary : scheme.onPrimaryContainer,
-                      backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      selectedColor: isDark
+                          ? scheme.primary.withValues(alpha: 0.25)
+                          : scheme.primaryContainer,
+                      checkmarkColor: isDark
+                          ? scheme.primary
+                          : scheme.onPrimaryContainer,
+                      backgroundColor: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
                       labelStyle: TextStyle(
                         fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
                         color: isSelected
-                            ? (isDark ? Colors.white : scheme.onPrimaryContainer)
-                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A)),
+                            ? (isDark
+                                  ? Colors.white
+                                  : scheme.onPrimaryContainer)
+                            : (isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF0F172A)),
                       ),
                       side: BorderSide(
                         color: isSelected
                             ? scheme.primary
-                            : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
                       ),
                       onSelected: (selected) {
                         setState(() {
@@ -458,24 +475,40 @@ class _AiDiagnosticCenterScreenState
                           Icons.timer_outlined,
                           size: 16,
                           color: isSelected
-                              ? (isDark ? scheme.primary : scheme.onPrimaryContainer)
-                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              ? (isDark
+                                    ? scheme.primary
+                                    : scheme.onPrimaryContainer)
+                              : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                         ),
                         label: Text(dur),
                         selected: isSelected,
-                        selectedColor: isDark ? scheme.primary.withValues(alpha: 0.25) : scheme.primaryContainer,
-                        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                        selectedColor: isDark
+                            ? scheme.primary.withValues(alpha: 0.25)
+                            : scheme.primaryContainer,
+                        backgroundColor: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF1F5F9),
                         labelStyle: TextStyle(
                           fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                           color: isSelected
-                              ? (isDark ? Colors.white : scheme.onPrimaryContainer)
-                              : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A)),
+                              ? (isDark
+                                    ? Colors.white
+                                    : scheme.onPrimaryContainer)
+                              : (isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF0F172A)),
                         ),
                         side: BorderSide(
                           color: isSelected
                               ? scheme.primary
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              : (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                         ),
                         onSelected: (selected) {
                           if (selected) {
@@ -498,11 +531,21 @@ class _AiDiagnosticCenterScreenState
                   ),
                   decoration: InputDecoration(
                     labelText: 'Additional Clinical Observations (Optional)',
-                    hintText: 'e.g., Scratching behind ears after walk, mild lethargy...',
-                    labelStyle: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF475569)),
-                    hintStyle: TextStyle(color: isDark ? Colors.white38 : const Color(0xFF94A3B8)),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    hintText:
+                        'e.g., Scratching behind ears after walk, mild lethargy...',
+                    labelStyle: TextStyle(
+                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    ),
+                    hintStyle: TextStyle(
+                      color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                 ),
                 AppSpacing.vGapLg,
@@ -514,18 +557,28 @@ class _AiDiagnosticCenterScreenState
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: scheme.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     icon: _isAnalyzing
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.psychology_outlined, size: 22),
                     label: Text(
-                      _isAnalyzing ? 'Running Clinical AI Triage...' : 'Run Full AI Clinical Diagnostic',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      _isAnalyzing
+                          ? 'Running Clinical AI Triage...'
+                          : 'Run Full AI Clinical Diagnostic',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     onPressed: (_isAnalyzing || selectedPet == null)
                         ? null
@@ -536,7 +589,11 @@ class _AiDiagnosticCenterScreenState
 
                 // ── Live Assessment Result Dashboard ──────────────────
                 if (_liveResult != null) ...[
-                  _buildDiagnosticResultCard(context, _liveResult!, selectedPet!),
+                  _buildDiagnosticResultCard(
+                    context,
+                    _liveResult!,
+                    selectedPet!,
+                  ),
                   AppSpacing.vGapXl,
                 ],
 
@@ -547,7 +604,11 @@ class _AiDiagnosticCenterScreenState
                       : const Color(0xFFF0FDF4),
                   child: Row(
                     children: [
-                      Icon(Icons.local_hospital_outlined, color: scheme.primary, size: 28),
+                      Icon(
+                        Icons.local_hospital_outlined,
+                        color: scheme.primary,
+                        size: 28,
+                      ),
                       AppSpacing.hGapMd,
                       Expanded(
                         child: Column(
@@ -557,14 +618,18 @@ class _AiDiagnosticCenterScreenState
                               'Need Professional Confirmation?',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             Text(
                               'Connect directly with verified veterinarians on PetConnect AI.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF475569),
                               ),
                             ),
                           ],
@@ -575,7 +640,8 @@ class _AiDiagnosticCenterScreenState
                         label: const Text('Share Record'),
                         onPressed: () {
                           if (_liveResult != null) {
-                            final shareText = '''
+                            final shareText =
+                                '''
 🩺 PetConnect AI Clinical Assessment
 Patient: $petName
 Symptoms: ${_selectedSymptoms.join(", ")}
@@ -586,7 +652,10 @@ Primary Condition: ${_liveResult!.primaryCondition}
 Clinical Findings:
 ${_liveResult!.summary}
 ''';
-                            ExternalActions.shareText(shareText, subject: 'Clinical Triage Record: $petName');
+                            ExternalActions.shareText(
+                              shareText,
+                              subject: 'Clinical Triage Record: $petName',
+                            );
                           }
                         },
                       ),
@@ -642,7 +711,11 @@ ${_liveResult!.summary}
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isEmergency ? Icons.warning_rounded : (isLowRisk ? Icons.check_circle : Icons.health_and_safety),
+                  isEmergency
+                      ? Icons.warning_rounded
+                      : (isLowRisk
+                            ? Icons.check_circle
+                            : Icons.health_and_safety),
                   color: riskColor,
                   size: 26,
                 ),
@@ -665,14 +738,19 @@ ${_liveResult!.summary}
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white70 : const Color(0xFF334155),
+                        color: isDark
+                            ? Colors.white70
+                            : const Color(0xFF334155),
                       ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: riskColor,
                   borderRadius: BorderRadius.circular(20),
@@ -703,7 +781,13 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapSm,
           for (final diff in data.differentials) ...[
-            _buildProbabilityBar(context, label: diff.label, percent: diff.percent, color: scheme.primary, isDark: isDark),
+            _buildProbabilityBar(
+              context,
+              label: diff.label,
+              percent: diff.percent,
+              color: scheme.primary,
+              isDark: isDark,
+            ),
             const SizedBox(height: 6),
           ],
           AppSpacing.vGapLg,
@@ -723,9 +807,15 @@ ${_liveResult!.summary}
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: isDark ? scheme.surfaceContainerHigh.withValues(alpha: 0.3) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? scheme.surfaceContainerHigh.withValues(alpha: 0.3)
+                  : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? scheme.outlineVariant.withValues(alpha: 0.3) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                color: isDark
+                    ? scheme.outlineVariant.withValues(alpha: 0.3)
+                    : const Color(0xFFE2E8F0),
+              ),
             ),
             child: Text(
               data.summary,
@@ -754,14 +844,22 @@ ${_liveResult!.summary}
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF0FDF4),
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF0FDF4),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF10B981)),
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: Color(0xFF10B981),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -790,13 +888,19 @@ ${_liveResult!.summary}
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.dangerous_outlined, color: Color(0xFFDC2626), size: 22),
+                const Icon(
+                  Icons.dangerous_outlined,
+                  color: Color(0xFFDC2626),
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     data.contraindications,
                     style: TextStyle(
-                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                      color: isDark
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFF991B1B),
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       height: 1.4,
@@ -816,7 +920,9 @@ ${_liveResult!.summary}
                   icon: const Icon(Icons.picture_as_pdf, size: 16),
                   label: const Text('Export PDF'),
                   onPressed: () {
-                    final profile = ref.read(currentUserProfileProvider).valueOrNull;
+                    final profile = ref
+                        .read(currentUserProfileProvider)
+                        .valueOrNull;
                     AiReportPdfExporter.exportAndShare(
                       context: context,
                       pet: pet,

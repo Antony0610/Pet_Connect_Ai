@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
 import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
@@ -11,9 +10,9 @@ import 'package:petconnect_ai/features/auth/presentation/providers/auth_provider
 
 /// Editorial launch screen for **PetConnect AI — Clinical Herbarium**.
 ///
-/// Replaces drifting paw clip-art and lavender gradients with a calm
-/// Warm Bone / Obsidian Pine canvas, a custom-drawn concentric collar-signal
-/// emblem, Fraunces display wordmark settle, and snappy 1.35s minimum display.
+/// Displays the real PetConnect launcher emblem framed inside a calm
+/// concentric collar-ring reveal with a burnished brass verification arc
+/// and 4-point AI sparkle glint.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -26,7 +25,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   static const _minDisplay = Duration(milliseconds: 1350);
 
   late final AnimationController _entrance;
-  late final AnimationController _pulse;
+  late final AnimationController _ambient;
   late final Future<void> _minDelay;
   bool _navigated = false;
 
@@ -37,17 +36,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1050),
     )..forward();
-    _pulse = AnimationController(
+    _ambient = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 2600),
     )..repeat();
     _minDelay = Future<void>.delayed(_minDisplay);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = ref.read(splashDestinationProvider);
+      current.whenData(_goWhenReady);
+    });
   }
 
   @override
   void dispose() {
     _entrance.dispose();
-    _pulse.dispose();
+    _ambient.dispose();
     super.dispose();
   }
 
@@ -76,7 +81,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Subtle radial ambient warmth behind emblem (no neon SaaS glow)
+          // Subtle radial ambient warmth behind brand mark
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
@@ -95,27 +100,78 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               child: Column(
                 children: [
                   const Spacer(flex: 3),
-                  // Custom geometric collar-signal ring draw
+                  // Real PetConnect app logo inside concentric collar-ring reveal
                   AnimatedBuilder(
-                    animation: Listenable.merge([_entrance, _pulse]),
-                    builder: (context, _) {
+                    animation: Listenable.merge([_entrance, _ambient]),
+                    builder: (context, child) {
                       final draw = AppDurations.standard.transform(
-                        _entrance.value.clamp(0.0, 0.75) / 0.75,
+                        _entrance.value.clamp(0.0, 0.78) / 0.78,
                       );
+                      final scale = reduced
+                          ? 1.0
+                          : 0.86 +
+                                0.14 *
+                                    AppDurations.emphasizedDecelerate.transform(
+                                      _entrance.value.clamp(0.0, 0.85) / 0.85,
+                                    );
                       return SizedBox(
-                        width: 112,
-                        height: 112,
-                        child: CustomPaint(
-                          painter: _CollarEmblemPainter(
-                            progress: draw,
-                            pulsePhase: reduced ? 0.0 : _pulse.value,
-                            primary: scheme.primary,
-                            brass: scheme.tertiary,
-                            hairline: scheme.outlineVariant,
-                          ),
+                        width: 148,
+                        height: 148,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CustomPaint(
+                              size: const Size.square(148),
+                              painter: _BrandRingPainter(
+                                progress: draw,
+                                ambientPhase: reduced ? 0.0 : _ambient.value,
+                                primary: scheme.primary,
+                                brass: scheme.tertiary,
+                                hairline: scheme.outlineVariant,
+                              ),
+                            ),
+                            Opacity(
+                              opacity: draw,
+                              child: Transform.scale(
+                                scale: scale,
+                                child: child,
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(26),
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.primary.withValues(alpha: 0.22),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(26),
+                        child: Image.asset(
+                          'assets/icons/app_icon.png',
+                          fit: BoxFit.cover,
+                          cacheWidth: 288,
+                          cacheHeight: 288,
+                          errorBuilder: (_, __, ___) => ColoredBox(
+                            color: scheme.primary,
+                            child: Icon(
+                              Icons.pets_rounded,
+                              size: 46,
+                              color: scheme.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   // Fraunces editorial wordmark with letter-space settle
@@ -151,7 +207,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       return Opacity(
                         opacity: t,
                         child: Text(
-                          'CLINICAL HEALTH & RECOVERY',
+                          'CARE • PASSPORT • RECOVERY',
                           style: AppTypography.mono(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
@@ -165,7 +221,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   const Spacer(flex: 3),
                   // Minimal hairline progress rule at bottom
                   AnimatedBuilder(
-                    animation: _pulse,
+                    animation: _ambient,
                     builder: (context, _) {
                       return Container(
                         width: 96,
@@ -176,7 +232,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                           borderRadius: BorderRadius.circular(2),
                         ),
                         alignment: Alignment(
-                          reduced ? 0 : (-1.0 + 2.0 * _pulse.value),
+                          reduced ? 0 : (-1.0 + 2.0 * _ambient.value),
                           0,
                         ),
                         child: FractionallySizedBox(
@@ -202,18 +258,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 }
 
-/// Custom line-art emblem representing a smart collar signal + vital pulse.
-class _CollarEmblemPainter extends CustomPainter {
-  _CollarEmblemPainter({
+/// Concentric botanical collar ring with orbiting AI sparkle glint.
+class _BrandRingPainter extends CustomPainter {
+  _BrandRingPainter({
     required this.progress,
-    required this.pulsePhase,
+    required this.ambientPhase,
     required this.primary,
     required this.brass,
     required this.hairline,
   });
 
   final double progress;
-  final double pulsePhase;
+  final double ambientPhase;
   final Color primary;
   final Color brass;
   final Color hairline;
@@ -221,81 +277,75 @@ class _CollarEmblemPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final outerRadius = size.width * 0.44;
-    final innerRadius = size.width * 0.30;
+    final outerRadius = size.width * 0.46;
 
-    // Outer subtle breathing pulse ring
-    final pulsePaint = Paint()
+    // Gentle expanding halo ring (radar/collar signal feel, no ECG)
+    final ringPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
-      ..color = primary.withValues(alpha: (1.0 - pulsePhase) * 0.35 * progress);
-    canvas.drawCircle(center, outerRadius + pulsePhase * 12, pulsePaint);
+      ..color = primary.withValues(
+        alpha: (1.0 - ambientPhase) * 0.28 * progress,
+      );
+    canvas.drawCircle(center, outerRadius + ambientPhase * 10, ringPaint);
 
     // Base hairline guide circle
     final guidePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
-      ..color = hairline;
+      ..color = hairline.withValues(alpha: 0.7);
     canvas.drawCircle(center, outerRadius, guidePaint);
 
-    // Animated botanical pine arc sweep
+    // Animated botanical pine collar arc sweep
     final arcPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..color = primary;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: outerRadius),
-      -math.pi / 2,
-      math.pi * 2 * progress,
+      -math.pi / 2 + ambientPhase * math.pi * 0.25,
+      math.pi * 1.65 * progress,
       false,
       arcPaint,
     );
 
-    // Inner precision ring
-    final innerPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..color = primary.withValues(alpha: 0.35 * progress);
-    canvas.drawCircle(center, innerRadius, innerPaint);
-
-    // Crisp pulse trace across center
-    if (progress > 0.25) {
-      final traceT = ((progress - 0.25) / 0.75).clamp(0.0, 1.0);
-      final fullPath = Path()
-        ..moveTo(center.dx - 24, center.dy)
-        ..lineTo(center.dx - 11, center.dy)
-        ..lineTo(center.dx - 5, center.dy - 14)
-        ..lineTo(center.dx + 3, center.dy + 13)
-        ..lineTo(center.dx + 9, center.dy - 5)
-        ..lineTo(center.dx + 14, center.dy)
-        ..lineTo(center.dx + 24, center.dy);
-      final metric = fullPath.computeMetrics().first;
-      final drawn = metric.extractPath(0, metric.length * traceT);
-      final tracePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = primary;
-      canvas.drawPath(drawn, tracePaint);
-    }
-
-    // Small burnished brass verification beacon at 12 o'clock
-    if (progress > 0.8) {
-      final dotT = ((progress - 0.8) / 0.2).clamp(0.0, 1.0);
-      final dotPaint = Paint()..color = brass.withValues(alpha: dotT);
-      canvas.drawCircle(
-        Offset(center.dx, center.dy - outerRadius),
-        4.0 * dotT,
-        dotPaint,
+    // Small 4-point AI sparkle star orbiting the collar ring
+    if (progress > 0.65) {
+      final starT = ((progress - 0.65) / 0.35).clamp(0.0, 1.0);
+      final angle = -math.pi / 4 + ambientPhase * math.pi * 2;
+      final starCenter = Offset(
+        center.dx + math.cos(angle) * outerRadius,
+        center.dy + math.sin(angle) * outerRadius,
+      );
+      final twinkle = 0.78 + 0.22 * math.sin(ambientPhase * math.pi * 4);
+      _drawFourPointStar(
+        canvas,
+        starCenter,
+        6.5 * starT * twinkle,
+        brass.withValues(alpha: starT),
       );
     }
   }
 
+  void _drawFourPointStar(Canvas canvas, Offset c, double r, Color color) {
+    final inner = r * 0.28;
+    final path = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..lineTo(c.dx + inner, c.dy - inner)
+      ..lineTo(c.dx + r, c.dy)
+      ..lineTo(c.dx + inner, c.dy + inner)
+      ..lineTo(c.dx, c.dy + r)
+      ..lineTo(c.dx - inner, c.dy + inner)
+      ..lineTo(c.dx - r, c.dy)
+      ..lineTo(c.dx - inner, c.dy - inner)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
   @override
-  bool shouldRepaint(covariant _CollarEmblemPainter old) =>
+  bool shouldRepaint(covariant _BrandRingPainter old) =>
       old.progress != progress ||
-      old.pulsePhase != pulsePhase ||
-      old.primary != primary;
+      old.ambientPhase != ambientPhase ||
+      old.primary != primary ||
+      old.brass != brass;
 }

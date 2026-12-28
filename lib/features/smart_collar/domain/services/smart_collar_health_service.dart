@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:petconnect_ai/features/smart_collar/domain/entities/collar_gps_location.dart';
 import 'package:petconnect_ai/features/smart_collar/domain/entities/geofence.dart';
 
@@ -38,17 +40,16 @@ class SmartCollarHealthServiceImpl implements SmartCollarHealthService {
   bool checkGeofenceBreach(CollarGpsLocation location, Geofence geofence) {
     if (!geofence.isActive) return false;
 
-    // Simple Euclidean approximation for short distance geofence radius check (1 deg lat ~= 111,000m)
+    // Local tangent-plane approximation using actual latitude cosine (1 deg lat ~= 111,000m)
+    final latRad = geofence.centerLatitude * math.pi / 180.0;
     final dLat = (location.latitude - geofence.centerLatitude) * 111000.0;
     final dLng =
         (location.longitude - geofence.centerLongitude) *
         111000.0 *
-        0.8; // Approx cos(latitude)
-    final distanceMeters = (dLat * dLat + dLng * dLng) > 0
-        ? (dLat * dLat + dLng * dLng)
-        : 0.0;
+        math.cos(latRad);
+    final distanceSq = dLat * dLat + dLng * dLng;
 
-    return (distanceMeters) > (geofence.radiusMeters * geofence.radiusMeters);
+    return distanceSq > (geofence.radiusMeters * geofence.radiusMeters);
   }
 
   @override

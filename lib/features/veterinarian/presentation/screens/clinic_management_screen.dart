@@ -21,14 +21,18 @@ class ClinicManagementScreen extends ConsumerWidget {
     final clinics = clinicsAsync.valueOrNull ?? [];
     final clinic = clinics.isNotEmpty ? clinics.first : null;
     final clinicId = clinic?.id ?? '';
-    final clinicName = clinic?.name ?? 'Oakridge Veterinary Clinic';
+    final clinicName = clinic?.name ?? 'No Clinic Linked';
 
     final analyticsAsync = clinicId.isNotEmpty
         ? ref.watch(vetClinicAnalyticsProvider(clinicId))
         : null;
     final rows = analyticsAsync?.valueOrNull ?? [];
 
-    final totalPatients = rows.fold<int>(0, (sum, r) => sum + r.uniquePatients);
+    // Max across months (not summed, since the same patient can visit across months).
+    final totalPatients = rows.fold<int>(
+      0,
+      (maxVal, r) => r.uniquePatients > maxVal ? r.uniquePatients : maxVal,
+    );
     final totalConsultations = rows.fold<int>(0, (sum, r) => sum + r.totalConsultations);
 
     final inventory = ref.watch(pharmacyInventoryStateProvider);

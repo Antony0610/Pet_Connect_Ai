@@ -1,32 +1,40 @@
 /**
  * Strict CORS allowlist helper shared across Supabase Edge Functions.
  *
- * Avoids substring matching (`origin.includes("petconnect")`) which can be
- * spoofed by domains such as `https://evil-petconnect.com`.
+ * Avoids wildcard preview regexes (which permit attacker-owned Vercel projects)
+ * and enforces HTTPS for non-local production hosts.
  */
-const ALLOWED_EXACT_HOSTS = new Set<string>([
-  "petconnectai.vercel.app",
-  "petconnect-ai.vercel.app",
-  "localhost",
-  "127.0.0.1",
+const DEFAULT_ALLOWED_ORIGINS = new Set<string>([
+  "https://petconnectai.vercel.app",
+  "https://petconnect-ai.vercel.app",
 ]);
 
+function getAllowedOrigins(): Set<string> {
+  const configured = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((o) => o.trim().toLowerCase().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const allowLocal = Deno.env.get("ALLOW_LOCALHOST_CORS") === "true";
+
+  const set = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+  for (const origin of configured) {
+    set.add(origin);
+  }
+  if (allowLocal) {
+    set.add("http://localhost:5173");
+    set.add("http://127.0.0.1:5173");
+    set.add("http://localhost:3000");
+    set.add("http://127.0.0.1:3000");
+  }
+  return set;
+}
+
 function isAllowedOrigin(origin: string): boolean {
-  if (!origin) return true; // Non-browser clients (mobile SDK / server-to-server)
+  if (!origin) return false;
   try {
     const parsed = new URL(origin);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return false;
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (ALLOWED_EXACT_HOSTS.has(host)) {
-      return true;
-    }
-    // Allow explicit PetConnect Vercel preview deployments only
-    return (
-      parsed.protocol === "https:" &&
-      /^petconnect(-ai)?(-[a-z0-9-]+)?\.vercel\.app$/.test(host)
-    );
+    const normalized = `${parsed.protocol}//${parsed.host}`.toLowerCase();
+    return getAllowedOrigins().has(normalized);
   } catch {
     return false;
   }
@@ -34,15 +42,17 @@ function isAllowedOrigin(origin: string): boolean {
 
 export function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  const allowed = isAllowedOrigin(origin);
-  return {
-    "Access-Control-Allow-Origin": allowed ? (origin || "*") : "null",
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
+  if (origin && isAllowedOrigin(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
 }
 
 export function jsonResponse(

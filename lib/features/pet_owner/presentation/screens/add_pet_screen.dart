@@ -380,45 +380,47 @@ class _PhotoUploaderState extends ConsumerState<_PhotoUploader> {
     setState(() => _uploading = true);
     try {
       final bytes = await picked.readAsBytes();
-      final base64Fallback = 'data:image/jpeg;base64,${base64Encode(bytes)}';
       final client = ref.read(supabaseClientProvider);
       final String? userId = client.auth.currentUser?.id ??
           ref.read(currentUserProfileProvider).valueOrNull?.id;
 
-      if (userId != null && userId.isNotEmpty && userId != 'anon') {
-        final storageRepo = ref.read(storageRepositoryProvider);
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final result = await storageRepo.uploadPetAvatar(
-          userId: userId,
-          petId: 'temp_$timestamp',
-          bytes: bytes,
-          fileName: 'avatar_$timestamp.jpg',
-          mimeType: 'image/jpeg',
-        );
-
-        result.fold(
-          (failure) {
-            // Fall back to Base64 data URI so user photo is 100% visible and retained
-            setState(() => _localImageUrl = base64Fallback);
-            widget.onUploaded(base64Fallback);
-          },
-          (url) {
-            setState(() => _localImageUrl = url);
-            widget.onUploaded(url);
-          },
-        );
-      } else {
-        setState(() => _localImageUrl = base64Fallback);
-        widget.onUploaded(base64Fallback);
+      if (userId == null || userId.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please sign in to upload a pet photo.')),
+          );
+        }
+        return;
       }
-    } catch (_) {
-      // Direct local fallback on any unexpected error
-      try {
-        final bytes = await picked.readAsBytes();
-        final base64Fallback = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-        setState(() => _localImageUrl = base64Fallback);
-        widget.onUploaded(base64Fallback);
-      } catch (_) {}
+
+      final storageRepo = ref.read(storageRepositoryProvider);
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final result = await storageRepo.uploadPetAvatar(
+        userId: userId,
+        petId: 'temp_$timestamp',
+        bytes: bytes,
+        fileName: 'avatar_$timestamp.jpg',
+        mimeType: 'image/jpeg',
+      );
+
+      if (!mounted) return;
+      result.fold(
+        (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Photo upload failed: ${failure.message}')),
+          );
+        },
+        (url) {
+          setState(() => _localImageUrl = url);
+          widget.onUploaded(url);
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }

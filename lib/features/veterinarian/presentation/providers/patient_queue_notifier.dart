@@ -300,32 +300,40 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
 
     final client = _client;
     if (client != null) {
-      try {
-        final user = client.auth.currentUser;
-        String targetPetId = petId ?? '';
-        if (targetPetId.isEmpty) {
-          final pList = await client.from('pets').select('id').limit(1);
-          if ((pList as List).isNotEmpty) {
-            targetPetId = pList.first['id'] as String;
-          }
-        }
-        final cList = await client.from('vet_clinics').select('id').limit(1);
-        final clinicId = (cList as List).isNotEmpty ? cList.first['id'] as String : null;
+      final user = client.auth.currentUser;
+      if (user == null) {
+        throw StateError('Sign in required to check in a patient.');
+      }
+      final targetPetId = petId?.trim() ?? '';
+      if (targetPetId.isEmpty) {
+        throw StateError('Select a registered pet before adding to the queue.');
+      }
+      final cList = await client
+          .from('vet_clinics')
+          .select('id')
+          .eq('owner_id', user.id)
+          .limit(1);
+      final clinicId =
+          (cList as List).isNotEmpty ? cList.first['id'] as String : null;
 
-        final insertRes = await client.from('appointments').insert({
-          'reason': '$name ($species - $breedAge): $reason',
-          'status': 'waiting',
-          'priority': priority.toDb(),
-          'appointment_date': now.toIso8601String(),
-          'duration_minutes': 30,
-          'notes': 'Admitted via Patient Triage Queue. Owner: $ownerName ($ownerPhone)',
-          if (targetPetId.isNotEmpty) 'pet_id': targetPetId,
-          if (clinicId != null) 'clinic_id': clinicId,
-          if (user != null) 'veterinarian_id': user.id,
-        }).select().single();
+      final insertRes = await client
+          .from('appointments')
+          .insert({
+            'reason': '$name ($species - $breedAge): $reason',
+            'status': 'waiting',
+            'priority': priority.toDb(),
+            'appointment_date': now.toIso8601String(),
+            'duration_minutes': 30,
+            'notes':
+                'Admitted via Patient Triage Queue. Owner: $ownerName ($ownerPhone)',
+            'pet_id': targetPetId,
+            if (clinicId != null) 'clinic_id': clinicId,
+            'veterinarian_id': user.id,
+          })
+          .select()
+          .single();
 
-        createdId = insertRes['id'] as String?;
-      } catch (_) {}
+      createdId = insertRes['id'] as String?;
     }
 
     final id = createdId ?? 'apt_${now.millisecondsSinceEpoch}';
@@ -383,6 +391,10 @@ class PatientQueueNotifier extends StateNotifier<List<TriagePatientItem>> {
 
 /// Provider for the live patient triage queue connected to live Supabase backend.
 final patientQueueStateProvider =
-    StateNotifierProvider<PatientQueueNotifier, List<TriagePatientItem>>(
-  (ref) => PatientQueueNotifier(ref.watch(supabaseClientProvider)),
-);
+    StateNotifierProvider<PatientQueueNotifier, List<TriagePatientItem>>((ref) {
+      // Recreate and reset queue on account switch / sign-out.
+      ref.watch(
+        authStateChangesProvider.select((s) => s.valueOrNull?.session?.user.id),
+      );
+      return PatientQueueNotifier(ref.watch(supabaseClientProvider));
+    });

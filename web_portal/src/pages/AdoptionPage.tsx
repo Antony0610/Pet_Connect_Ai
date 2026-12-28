@@ -2,21 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { 
   HeartHandshake, 
   MapPin, 
-  Check, 
-  Sparkles, 
   ShieldCheck, 
   Send, 
   X, 
   CheckCircle2,
-  Calendar,
   Heart,
   ArrowLeft,
   Phone,
   MessageSquare,
   Share2,
   Info,
-  CheckCircle,
-  ExternalLink,
   RefreshCw,
   Loader2,
   AlertCircle
@@ -29,7 +24,7 @@ interface AdoptionPageProps {
   navigate: (route: string) => void;
 }
 
-export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
+export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate: _navigate }) => {
   const [pets, setPets] = useState<AdoptionProfile[]>([]);
   const [loadingPets, setLoadingPets] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -257,6 +252,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
           particleCount: 100,
           spread: 80,
           origin: { y: 0.6 },
+          disableForReducedMotion: true,
           colors: ['#0F4C3A', '#9A6F22', '#5CC4A0', '#FCFBF7'],
         });
       } catch (_e) {}
@@ -297,7 +293,14 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
   // =========================================================================
   if (selectedPetForDetail) {
     const pet = selectedPetForDetail;
-    const cleanPhone = (pet.contact_phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const rawPhone = (pet.contact_phone || '').trim();
+    const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
+    const waNumber = rawPhone.startsWith('+')
+      ? digitsOnly
+      : (digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly);
+    const telHref = rawPhone.startsWith('+')
+      ? `+${digitsOnly}`
+      : (digitsOnly.length === 10 ? `+91${digitsOnly}` : digitsOnly);
 
     return (
       <div style={{ maxWidth: '960px', margin: '0 auto', padding: '32px 20px 80px' }}>
@@ -606,12 +609,12 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                   <span>Apply to Adopt {pet.name}</span>
                 </button>
 
-                {cleanPhone.length >= 10 ? (
+                {digitsOnly.length >= 10 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <a
-                      href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hi, I am interested in adopting ${pet.name} (${pet.breed}) from PetConnect AI!`)}`}
+                      href={`https://wa.me/${waNumber}?text=${encodeURIComponent(`Hi, I am interested in adopting ${pet.name} (${pet.breed}) from PetConnect AI!`)}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       style={{
                         padding: '12px',
                         borderRadius: '10px',
@@ -632,7 +635,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = ({ navigate }) => {
                     </a>
 
                     <a
-                      href={`tel:+91${cleanPhone}`}
+                      href={`tel:${telHref}`}
                       style={{
                         padding: '12px',
                         borderRadius: '10px',

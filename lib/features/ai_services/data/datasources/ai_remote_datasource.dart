@@ -56,6 +56,14 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
 
   static const Set<String> _validUrgencies = {'ROUTINE', 'URGENT', 'EMERGENCY'};
 
+  static int _httpStatusFromPostgrest(String? code) => switch (code) {
+    'PGRST116' => 404,
+    '42501' => 403,
+    '23505' => 409,
+    '22P02' || '23502' || '23503' || '23514' => 400,
+    _ => 500,
+  };
+
   @override
   Future<List<AiConversationModel>> getConversations(String userId) async {
     try {
@@ -74,7 +82,7 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to fetch AI conversations: $e');
@@ -98,7 +106,7 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to create AI conversation: $e');
@@ -122,7 +130,7 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to fetch AI messages: $e');
@@ -404,7 +412,7 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to fetch AI health scans: $e');

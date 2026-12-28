@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, ExternalLink, Copy, Check, Cpu } from 'lucide-react';
 import { EmergencyPetDossier } from '../types';
 
@@ -31,16 +31,37 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
   onNavigateEmergency,
 }) => {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedPet = DEMO_TAG_PET;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (!isOpen) return null;
 
   const emergencyUrl = `${window.location.origin}/emergency?id=${encodeURIComponent(selectedPet.id)}&demo=true`;
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(emergencyUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard?.writeText(emergencyUrl);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard denied or unavailable in non-HTTPS contexts
+    }
   };
 
   const handleSimulateScan = () => {
@@ -65,6 +86,9 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="qr-sim-title"
         className="animate-slide-up"
         style={{
           width: '100%',
@@ -91,11 +115,13 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Cpu size={16} color="var(--primary)" />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800 }}>
+            <h3 id="qr-sim-title" style={{ fontSize: '1.05rem', fontWeight: 800 }}>
               Physical Collar Tag Simulator
             </h3>
           </div>
           <button
+            type="button"
+            aria-label="Close simulator"
             onClick={onClose}
             style={{
               padding: '4px',
@@ -121,13 +147,13 @@ export const QrSimulatorModal: React.FC<QrSimulatorModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="pill-badge success" style={{ fontSize: '0.7rem' }}>PROTOTYPE TAG ACTIVE</span>
+            <span className="pill-badge success" style={{ fontSize: '0.7rem' }}>DEMO PREVIEW TAG</span>
             <span style={{ fontSize: '0.78rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
               #TAG-DEMO-01
             </span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-            ZERO-PII ENCRYPTED
+            SYNTHETIC SAMPLE
           </span>
         </div>
 

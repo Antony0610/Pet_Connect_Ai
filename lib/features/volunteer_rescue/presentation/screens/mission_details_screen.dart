@@ -32,28 +32,33 @@ class MissionDetailsScreen extends ConsumerWidget {
 
     final alertsAsync = ref.watch(activeLostPetAlertsProvider);
     final alerts = alertsAsync.valueOrNull ?? [];
-    final matchingAlert = alerts.where((a) => a.id == missionId).firstOrNull ?? alerts.firstOrNull;
+    final matchingAlert = alerts.where((a) => a.id == missionId).firstOrNull;
 
     final missionsAsync = ref.watch(rescueMissionsProvider(null));
     final missions = missionsAsync.valueOrNull ?? [];
-    final matchingMission = missions.where((m) => m.id == missionId).firstOrNull ?? missions.firstOrNull;
+    final matchingMission =
+        missions.where((m) => m.id == missionId).firstOrNull;
 
-    final targetLat = matchingAlert?.latitude ?? 12.9716;
-    final targetLng = matchingAlert?.longitude ?? 77.5946;
+    final double? targetLat = matchingAlert?.latitude;
+    final double? targetLng = matchingAlert?.longitude;
+    final hasCoords = targetLat != null && targetLng != null;
     final petName = matchingAlert != null
         ? (matchingAlert.description?.split('.').first ?? 'Companion Pet')
         : (matchingMission?.missionTitle ?? 'Missing Animal');
-    final location = matchingAlert?.lastSeenLocation ?? 'Sector Search Area';
-    final notes = matchingAlert?.description ?? matchingMission?.notes ?? 'Field search radius active. Visual identification required.';
+    final location = matchingAlert?.lastSeenLocation ?? 'Location not recorded';
+    final notes = matchingAlert?.description ??
+        matchingMission?.notes ??
+        'Field search radius active. Visual identification required.';
 
     final missionPet = Pet(
-      id: matchingAlert?.petId ?? 'rescue_target',
-      ownerId: matchingAlert?.ownerId ?? 'verified_owner',
+      id: matchingAlert?.petId ?? '',
+      ownerId: matchingAlert?.ownerId ?? '',
       name: petName,
       species: 'Companion Pet',
-      breed: matchingAlert != null ? 'Missing Alert #${matchingAlert.id.substring(0, 4)}' : 'Search Target',
+      breed: matchingAlert != null
+          ? 'Missing Alert #${matchingAlert.id.length >= 4 ? matchingAlert.id.substring(0, 4) : matchingAlert.id}'
+          : 'Search Target',
       gender: 'Unknown',
-      weightKg: 15.0,
       healthStatus: 'urgent',
     );
 
@@ -81,15 +86,17 @@ class MissionDetailsScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.navigation_outlined),
             tooltip: 'Launch Turn-by-Turn GPS',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ExternalActions.openMapDirections(
-                latitude: targetLat,
-                longitude: targetLng,
-                label: '$petName (Mission #$missionId)',
-                context: context,
-              );
-            },
+            onPressed: hasCoords
+                ? () {
+                    HapticFeedback.lightImpact();
+                    ExternalActions.openMapDirections(
+                      latitude: targetLat,
+                      longitude: targetLng,
+                      label: '$petName (Mission #$missionId)',
+                      context: context,
+                    );
+                  }
+                : null,
           ),
           IconButton(
             icon: const Icon(Icons.share_outlined),
@@ -351,11 +358,12 @@ class MissionDetailsScreen extends ConsumerWidget {
     BuildContext context,
     ThemeData theme,
     ColorScheme colorScheme,
-    double targetLat,
-    double targetLng,
+    double? targetLat,
+    double? targetLng,
     String location,
     String notes,
   ) {
+    final hasCoords = targetLat != null && targetLng != null;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -369,32 +377,52 @@ class MissionDetailsScreen extends ConsumerWidget {
           ),
           AppSpacing.vGapSm,
           Text(
-            '$location • Coordinates: ${targetLat.toStringAsFixed(4)}, ${targetLng.toStringAsFixed(4)}',
+            hasCoords
+                ? '$location • Coordinates: ${targetLat.toStringAsFixed(4)}, ${targetLng.toStringAsFixed(4)}'
+                : '$location • Coordinates not recorded for this mission',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
           AppSpacing.vGapMd,
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: SizedBox(
-              height: 220,
+          if (hasCoords)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: SizedBox(
+                height: 220,
+                width: double.infinity,
+                child: SmartCollarRealMap(
+                  latitude: targetLat,
+                  longitude: targetLng,
+                  petName: 'Rescue Target',
+                  safeZones: const [
+                    MapSafeZone(
+                      id: 'incident_sector',
+                      name: 'Incident Radius',
+                      radiusMeters: 400,
+                    ),
+                  ],
+                  isInteractive: false,
+                ),
+              ),
+            )
+          else
+            Container(
+              height: 120,
               width: double.infinity,
-              child: SmartCollarRealMap(
-                latitude: targetLat,
-                longitude: targetLng,
-                petName: 'Rescue Target',
-                safeZones: const [
-                  MapSafeZone(
-                    id: 'incident_sector',
-                    name: 'Incident Radius',
-                    radiusMeters: 400,
-                  ),
-                ],
-                isInteractive: false,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Text(
+                'Map unavailable — no GPS coordinates linked to mission #$missionId',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
           AppSpacing.vGapMd,
           Text(
             'Field Incident Report:',

@@ -169,7 +169,7 @@ class _DeviceStatusCard extends ConsumerWidget {
         final matchingCollars = collars.where((c) => c.petId == selectedPet?.id);
         final CollarDevice? collar = matchingCollars.isNotEmpty
             ? matchingCollars.first
-            : (collars.isNotEmpty ? collars.first : null);
+            : null;
         final petName = selectedPet?.name ??
             (collar != null ? 'Collar ${collar.deviceId}' : 'No Collar Paired');
         final isConnected = collar != null && collar.isActive;
@@ -340,7 +340,12 @@ class _TodaysActivity extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
     final collarsAsync = ref.watch(registeredCollarsProvider);
-    final collar = collarsAsync.valueOrNull?.firstOrNull;
+    final selectedPet = ref.watch(selectedPetProvider);
+    final collar = selectedPet != null
+        ? collarsAsync.valueOrNull
+            ?.where((c) => c.petId == selectedPet.id)
+            .firstOrNull
+        : null;
 
     int steps = 0;
     int activeMinutes = 0;
@@ -570,7 +575,12 @@ class _MiniMap extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final collarsAsync = ref.watch(registeredCollarsProvider);
-    final collar = collarsAsync.valueOrNull?.firstOrNull;
+    final selectedPet = ref.watch(selectedPetProvider);
+    final collar = selectedPet != null
+        ? collarsAsync.valueOrNull
+            ?.where((c) => c.petId == selectedPet.id)
+            .firstOrNull
+        : null;
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
 
     final defaultLat = profile?.latitude ?? 10.0;
@@ -595,7 +605,6 @@ class _MiniMap extends ConsumerWidget {
       );
     }
 
-    final selectedPet = ref.watch(selectedPetProvider);
     final petName = selectedPet?.name ?? 'Companion';
 
     return Column(

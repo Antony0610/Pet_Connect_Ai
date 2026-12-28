@@ -1,8 +1,10 @@
 /**
  * Server-side Gemini client helper shared across PetConnect AI Edge Functions.
  *
- * SECURITY: Reads `GEMINI_API_KEY` exclusively from server environment secrets.
- * Never accepts API keys from client request payloads.
+ * SECURITY:
+ * - Reads `GEMINI_API_KEY` exclusively from server environment secrets.
+ * - Transmits key via `x-goog-api-key` header (never in URL query strings).
+ * - Enforces a strict allowlist on remote image fetches to prevent SSRF.
  */
 const DEFAULT_MODEL_CASCADE = [
   "gemini-2.5-flash",
@@ -77,10 +79,13 @@ export async function callGeminiCascade(
       }
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(opts.apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": opts.apiKey,
+          },
           signal: AbortSignal.timeout(timeoutMs),
           body: JSON.stringify(payload),
         },
@@ -118,50 +123,85 @@ export async function callGeminiCascade(
 }
 
 /**
- * Validates external URLs to mitigate SSRF attacks.
- * Blocks non-HTTPS, loopback, link-local, RFC1918 private ranges, and IPv6 local addresses.
+ * Strict allowlist URL validator to mitigate SSRF attacks.
+ * Blocks non-HTTPS, IP literals (including IPv6-mapped IPv4), loopback,
+ * link-local, RFC1918 ranges, and any host not matching `SUPABASE_URL` or
+ * explicit `ALLOWED_IMAGE_HOSTS`.
  */
 export function isSafeExternalImageUrl(urlString: string): boolean {
   try {
     const parsed = new URL(urlString);
     if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
+    // Block all IPv4/IPv6/numeric literals (incl. ::ffff:127.0.0.1, decimal/hex IPs)
     if (
       host === "localhost" ||
       host.endsWith(".local") ||
       host.endsWith(".internal") ||
-      host === "::1" ||
-      host === "0.0.0.0" ||
-      host.startsWith("fe80:") ||
-      host.startsWith("fc") ||
-      host.startsWith("fd") ||
-      /^\d+$/.test(host) || // decimal-encoded IP
-      /^0x[0-9a-f]+$/i.test(host) // hex-encoded IP
+      host.includes(":") ||
+      /^\d+(\.\d+)*$/.test(host) ||
+      /^0x[0-9a-f]+$/i.test(host)
     ) {
       return false;
     }
 
-    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-    if (ipv4) {
-      const a = Number(ipv4[1]);
-      const b = Number(ipv4[2]);
-      if (a === 10 || a === 127 || a === 0) return false;
-      if (a === 169 && b === 254) return false;
-      if (a === 192 && b === 168) return false;
-      if (a === 172 && b >= 16 && b <= 31) return false;
-      if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
-    }
-
-    // Restrict remote image fetches to trusted public image hosts when configured
+    const allowedHosts = new Set<string>();
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     if (supabaseUrl) {
-      const sbHost = new URL(supabaseUrl).hostname.toLowerCase();
-      if (host === sbHost) return true;
+      allowedHosts.add(new URL(supabaseUrl).hostname.toLowerCase());
+    }
+    const extraHosts = (Deno.env.get("ALLOWED_IMAGE_HOSTS") ?? "")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    for (const h of extraHosts) {
+      allowedHosts.add(h);
     }
 
-    return true;
+    return allowedHosts.has(host);
   } catch {
     return false;
   }
+}
+
+/**
+ * Reads a fetch Response body up to `maxBytes`, aborting early if exceeded
+ * to prevent memory-exhaustion DoS.
+ */
+export async function readBodyWithLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (!response.body) return null;
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }

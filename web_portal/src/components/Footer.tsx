@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, ArrowUpRight } from 'lucide-react';
 import { APP_APK_URL, APP_VERSION, GITHUB_REPO_URL } from '../lib/constants';
+import { BrandLogo } from './BrandLogo';
 
 interface FooterProps {
   navigate: (route: string) => void;
@@ -29,27 +30,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
       >
         {/* Brand & Description */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-            <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="12" stroke="var(--primary)" strokeWidth="1.8" />
-              <path
-                d="M6.5 14h3.2l2-4.6 3.1 9.2 2.2-4.6h4.5"
-                stroke="var(--primary)"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx="14" cy="2" r="2" fill="var(--accent-amber)" />
-            </svg>
-            <span style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.15rem',
-              fontWeight: 600,
-              letterSpacing: '-0.025em',
-              color: 'var(--text-primary)',
-            }}>
-              PetConnect
-            </span>
+          <div style={{ marginBottom: '14px' }}>
+            <BrandLogo size={28} wordmarkSize="1.15rem" />
           </div>
           <p style={{ fontSize: '0.88rem', lineHeight: '1.6', color: 'var(--text-muted)', marginBottom: '16px' }}>
             Connected health monitoring, verified emergency passes, and community lost pet network.
@@ -75,7 +57,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem' }}>
             <li>
               <a
-                onClick={() => navigate('emergency')}
+                href="/emergency"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('emergency');
+                }}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -85,7 +71,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
             </li>
             <li>
               <a
-                onClick={() => navigate('missing')}
+                href="/missing"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('missing');
+                }}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -95,7 +85,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
             </li>
             <li>
               <a
-                onClick={() => navigate('adopt')}
+                href="/adopt"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('adopt');
+                }}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -105,7 +99,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
             </li>
             <li>
               <a
-                onClick={() => navigate('verify')}
+                href="/verify"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('verify');
+                }}
                 style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
                 onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
                 onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
@@ -181,10 +179,10 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <ShieldCheck size={14} />
-          <span>PetConnect AI • Zero-PII Sovereign Emergency Verification</span>
+          <span>PetConnect AI • Scoped Emergency Verification Portal</span>
         </div>
         <div>
-          <span>ISO 11784/11785 Microchip Compatible</span>
+          <span>Microchip Reference Registry</span>
         </div>
       </div>
     </footer>

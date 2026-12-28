@@ -15,15 +15,16 @@ import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
-final localCommunityMembersProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  final client = ref.watch(supabaseClientProvider);
-  final res = await client
-      .from('profiles')
-      .select('id, full_name, role, city, avatar_url')
-      .order('created_at', ascending: false)
-      .limit(6);
-  return (res as List).cast<Map<String, dynamic>>();
-});
+final localCommunityMembersProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+      final client = ref.watch(supabaseClientProvider);
+      final res = await client
+          .from('profiles')
+          .select('id, full_name, role, city, avatar_url')
+          .order('created_at', ascending: false)
+          .limit(6);
+      return (res as List).cast<Map<String, dynamic>>();
+    });
 
 /// The **Local Community** screen connecting pet owners with local activity,
 /// community posts, and verified local network directory.
@@ -31,7 +32,8 @@ class LocalCommunityScreen extends ConsumerStatefulWidget {
   const LocalCommunityScreen({super.key});
 
   @override
-  ConsumerState<LocalCommunityScreen> createState() => _LocalCommunityScreenState();
+  ConsumerState<LocalCommunityScreen> createState() =>
+      _LocalCommunityScreenState();
 }
 
 class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
@@ -51,7 +53,9 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
     final isDark = context.theme.brightness == Brightness.dark;
     final selectedPet = ref.watch(selectedPetProvider);
 
-    final postsCategoryArg = _selectedCategory == 'All' ? null : _selectedCategory;
+    final postsCategoryArg = _selectedCategory == 'All'
+        ? null
+        : _selectedCategory;
     final postsAsync = ref.watch(communityPostsProvider(postsCategoryArg));
 
     return Scaffold(
@@ -151,7 +155,9 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                           avatar: Icon(
                             cat.icon,
                             size: 16,
-                            color: isSelected ? scheme.onPrimary : scheme.primary,
+                            color: isSelected
+                                ? scheme.onPrimary
+                                : scheme.primary,
                           ),
                           label: Text(cat.label),
                           selected: isSelected,
@@ -235,14 +241,21 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                     ),
                     error: (_, __) => Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.lg,
+                        ),
                         child: Column(
                           children: [
-                            Icon(Icons.error_outline, size: 36, color: scheme.error),
+                            Icon(
+                              Icons.error_outline,
+                              size: 36,
+                              color: scheme.error,
+                            ),
                             AppSpacing.vGapSm,
                             const Text('Unable to load community posts.'),
                             TextButton(
-                              onPressed: () => ref.invalidate(communityPostsProvider),
+                              onPressed: () =>
+                                  ref.invalidate(communityPostsProvider),
                               child: const Text('Try Again'),
                             ),
                           ],
@@ -259,14 +272,17 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                                 Icon(
                                   Icons.forum_outlined,
                                   size: 40,
-                                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                                  color: scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.5,
+                                  ),
                                 ),
                                 AppSpacing.vGapSm,
                                 Text(
                                   'No posts found in this category',
-                                  style: context.textTheme.titleMedium?.copyWith(
-                                    fontWeight: AppTypography.semiBold,
-                                  ),
+                                  style: context.textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: AppTypography.semiBold,
+                                      ),
                                 ),
                                 AppSpacing.vGapXs,
                                 Text(
@@ -278,7 +294,8 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                                 ),
                                 AppSpacing.vGapMd,
                                 AppButton.filled(
-                                  onPressed: () => _showCreatePostSheet(context),
+                                  onPressed: () =>
+                                      _showCreatePostSheet(context),
                                   size: AppButtonSize.small,
                                   child: const Text('Create First Post'),
                                 ),
@@ -308,7 +325,9 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                   AppSpacing.vGapSm,
                   Consumer(
                     builder: (context, ref, _) {
-                      final membersAsync = ref.watch(localCommunityMembersProvider);
+                      final membersAsync = ref.watch(
+                        localCommunityMembersProvider,
+                      );
                       return membersAsync.when(
                         data: (members) {
                           if (members.isEmpty) {
@@ -316,12 +335,15 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                           }
                           return Column(
                             children: members.map((m) {
-                              final name = m['full_name'] as String? ?? 'Community Member';
+                              final name =
+                                  m['full_name'] as String? ??
+                                  'Community Member';
                               final role = m['role'] as String? ?? 'pet_owner';
                               final city = m['city'] as String? ?? 'Local Area';
                               final roleDisplay = switch (role) {
                                 'veterinarian' => 'Veterinary Practitioner',
-                                'volunteer_rescue' => 'Verified Rescue Specialist',
+                                'volunteer_rescue' =>
+                                  'Verified Rescue Specialist',
                                 _ => 'Pet Parent & Advocate',
                               };
                               final icon = switch (role) {
@@ -330,14 +352,22 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                                 _ => Icons.person_pin_circle_outlined,
                               };
                               return Padding(
-                                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.xs,
+                                ),
                                 child: _buildNetworkTile(
                                   context,
-                                  name: role == 'veterinarian' && !name.startsWith('Dr.') ? 'Dr. $name' : name,
+                                  name:
+                                      role == 'veterinarian' &&
+                                          !name.startsWith('Dr.')
+                                      ? 'Dr. $name'
+                                      : name,
                                   role: roleDisplay,
                                   location: '$city • Community Member',
                                   icon: icon,
-                                  isVerified: role == 'veterinarian' || role == 'volunteer_rescue',
+                                  isVerified:
+                                      role == 'veterinarian' ||
+                                      role == 'volunteer_rescue',
                                 ),
                               );
                             }).toList(),
@@ -447,7 +477,11 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
           Row(
             children: [
               if (post.location != null && post.location!.isNotEmpty) ...[
-                Icon(Icons.place_outlined, size: 14, color: scheme.onSurfaceVariant),
+                Icon(
+                  Icons.place_outlined,
+                  size: 14,
+                  color: scheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: 3),
                 Text(
                   post.location!,
@@ -515,7 +549,11 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
             color: scheme.onSurfaceVariant,
           ),
         ),
-        trailing: Icon(Icons.chat_bubble_outline_rounded, color: scheme.primary, size: 20),
+        trailing: Icon(
+          Icons.chat_bubble_outline_rounded,
+          color: scheme.primary,
+          size: 20,
+        ),
         onTap: () async {
           await HapticFeedback.lightImpact();
           if (!context.mounted) return;
@@ -533,10 +571,21 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(role, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(location, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+                  Text(
+                    role,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    location,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  const Text('Verified companion in your local community radius.'),
+                  const Text(
+                    'Verified companion in your local community radius.',
+                  ),
                 ],
               ),
               actions: [
@@ -607,9 +656,18 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                   border: OutlineInputBorder(),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'Health', child: Text('Health & Wellness')),
-                  DropdownMenuItem(value: 'Photo/Video', child: Text('Photo / Video')),
-                  DropdownMenuItem(value: 'Question', child: Text('Question / Advice')),
+                  DropdownMenuItem(
+                    value: 'Health',
+                    child: Text('Health & Wellness'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Photo/Video',
+                    child: Text('Photo / Video'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Question',
+                    child: Text('Question / Advice'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setSheetState(() => category = val);
@@ -646,21 +704,48 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                     Navigator.pop(ctx);
                     await HapticFeedback.lightImpact();
 
+                    final authUser = ref
+                        .read(supabaseClientProvider)
+                        .auth
+                        .currentUser;
+                    if (authUser == null) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please sign in to publish a post.'),
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     final repo = ref.read(communityRepositoryProvider);
-                    final authUser = ref.read(supabaseClientProvider).auth.currentUser;
-                    await repo.createPost(
-                      userId: authUser?.id ?? '00000000-0000-0000-0000-000000000001',
+                    final result = await repo.createPost(
+                      userId: authUser.id,
                       category: category,
                       title: title,
                       content: content,
                     );
 
-                    ref.invalidate(communityPostsProvider);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Post published to local community!')),
-                      );
-                    }
+                    if (!context.mounted) return;
+                    result.fold(
+                      (failure) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Failed to publish: ${failure.message}',
+                            ),
+                          ),
+                        );
+                      },
+                      (_) {
+                        ref.invalidate(communityPostsProvider);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Post published to local community!'),
+                          ),
+                        );
+                      },
+                    );
                   },
                   child: const Text('Publish Post'),
                 ),

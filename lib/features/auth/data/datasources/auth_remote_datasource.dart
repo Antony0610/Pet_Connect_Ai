@@ -117,12 +117,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (response.user == null) {
         throw const core_exceptions.AuthException('Failed to create account');
       }
-      if (response.user!.identities != null &&
-          response.user!.identities!.isEmpty) {
-        throw const core_exceptions.AuthException(
-          'An account with this email already exists. Please sign in.',
-        );
-      }
+      // Return neutrally without confirming whether the email is already registered
+      // (mitigates account enumeration).
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
     } catch (e) {
@@ -205,10 +201,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> resetPasswordForEmail({required String email}) async {
     try {
       const redirectUrl = '${Env.webBaseUrl}/reset-password';
-      await _client.auth.resetPasswordForEmail(
-        email,
-        redirectTo: redirectUrl,
-      );
+      await _client.auth.resetPasswordForEmail(email, redirectTo: redirectUrl);
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
     } catch (e) {
@@ -243,9 +236,43 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> upsertUserProfile(UserProfileModel profile) async {
     try {
-      await _client.from('profiles').upsert(profile.toJson());
+      final currentUserId = _client.auth.currentUser?.id;
+      if (currentUserId == null || currentUserId.isEmpty) {
+        throw const core_exceptions.AuthException(
+          'Must be authenticated to update profile',
+        );
+      }
+
+      // Check whether profile row already exists:
+      // - On update, send only non-privileged editable fields (never role/is_suspended).
+      // - On initial insert, explicitly force non-admin starting values server-side too.
+      final existing = await _client
+          .from('profiles')
+          .select('id')
+          .eq('id', currentUserId)
+          .maybeSingle();
+
+      if (existing != null) {
+        await _client
+            .from('profiles')
+            .update(profile.toEditableJson())
+            .eq('id', currentUserId);
+      } else {
+        final safeRole = profile.role == AppPortal.administrator
+            ? AppPortal.petOwner
+            : profile.role;
+        await _client.from('profiles').insert({
+          'id': currentUserId,
+          'email': _client.auth.currentUser?.email ?? profile.email,
+          'role': safeRole.toDbRole(),
+          'is_suspended': false,
+          ...profile.toEditableJson(),
+        });
+      }
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
+    } on core_exceptions.AuthException {
+      rethrow;
     } catch (e) {
       throw core_exceptions.AuthException('Failed to save profile', cause: e);
     }

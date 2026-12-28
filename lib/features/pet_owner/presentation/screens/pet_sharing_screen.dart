@@ -55,19 +55,23 @@ class _PetSharingScreenState extends ConsumerState<PetSharingScreen> {
     try {
       final repo = ref.read(petRepositoryProvider);
       final permission = _rolePermissions[_selectedRole] ?? 'Edit Access';
-      await repo.inviteCaregiver(
+      final result = await repo.inviteCaregiver(
         petId: pet.id,
         email: email,
         role: _selectedRole,
         permissionLevel: permission,
       );
 
+      if (!mounted) return;
+      final error = result.fold<String?>((f) => f.message, (_) => null);
+      if (error != null) {
+        context.showSnackbar('Failed to invite: $error');
+        return;
+      }
+
       ref.invalidate(petSharesProvider(pet.id));
       _emailController.clear();
-
-      if (mounted) {
-        context.showSnackbar('✅ Invitation sent to $email as $_selectedRole!');
-      }
+      context.showSnackbar('✅ Invitation sent to $email as $_selectedRole!');
     } catch (e) {
       if (mounted) context.showSnackbar('Failed to invite: $e');
     } finally {
@@ -96,9 +100,15 @@ class _PetSharingScreenState extends ConsumerState<PetSharingScreen> {
 
     try {
       final repo = ref.read(petRepositoryProvider);
-      await repo.revokeCaregiver(shareId);
+      final result = await repo.revokeCaregiver(shareId);
+      if (!mounted) return;
+      final error = result.fold<String?>((f) => f.message, (_) => null);
+      if (error != null) {
+        context.showSnackbar('Failed to revoke access: $error');
+        return;
+      }
       ref.invalidate(petSharesProvider(petId));
-      if (mounted) context.showSnackbar('Access revoked for $name.');
+      context.showSnackbar('Access revoked for $name.');
     } catch (e) {
       if (mounted) context.showSnackbar('Failed to revoke access: $e');
     }
@@ -116,7 +126,7 @@ class _PetSharingScreenState extends ConsumerState<PetSharingScreen> {
 
     final currentProfile = ref.watch(currentUserProfileProvider).valueOrNull;
     final primaryOwnerName = currentProfile?.fullName.isNotEmpty == true ? currentProfile!.fullName : 'You (Primary Owner)';
-    final primaryOwnerEmail = currentProfile?.email ?? 'owner@petconnect.ai';
+    final primaryOwnerEmail = currentProfile?.email ?? 'No email on file';
 
     final sharesAsync = petId.isNotEmpty ? ref.watch(petSharesProvider(petId)) : null;
 

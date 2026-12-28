@@ -253,13 +253,15 @@ class _CommunityMessagesScreenState
     final currentUserId = client.auth.currentUser?.id;
 
     try {
-      final res = await client
+      var query = client
           .from('profiles')
           .select('id, full_name, avatar_url, city, role, bio')
-          .neq('id', currentUserId ?? '')
           .neq('role', 'administrator')
-          .neq('role', 'admin')
-          .limit(40);
+          .neq('role', 'admin');
+      if (currentUserId != null && currentUserId.isNotEmpty) {
+        query = query.neq('id', currentUserId);
+      }
+      final res = await query.limit(40);
 
       final list = (res as List<dynamic>).cast<Map<String, dynamic>>();
 
@@ -394,7 +396,11 @@ class _CommunityMessagesScreenState
   }
 
   void _subscribeToGroupRealtime(String groupId) {
-    _groupRealtimeChannel?.unsubscribe();
+    final prevChannel = _groupRealtimeChannel;
+    if (prevChannel != null) {
+      unawaited(ref.read(supabaseClientProvider).removeChannel(prevChannel));
+      _groupRealtimeChannel = null;
+    }
     final client = ref.read(supabaseClientProvider);
 
     _groupRealtimeChannel = client
@@ -442,7 +448,11 @@ class _CommunityMessagesScreenState
 
   void _backToInbox() {
     unawaited(HapticFeedback.lightImpact());
-    _groupRealtimeChannel?.unsubscribe();
+    final prevChannel = _groupRealtimeChannel;
+    if (prevChannel != null) {
+      unawaited(ref.read(supabaseClientProvider).removeChannel(prevChannel));
+      _groupRealtimeChannel = null;
+    }
     unawaited(_loadConversations()); // Refresh inbox list
     setState(() {
       _activeContact = null;

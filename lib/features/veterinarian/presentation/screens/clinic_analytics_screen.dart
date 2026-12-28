@@ -541,12 +541,18 @@ class _AnalyticsBody extends ConsumerWidget {
         filtered.fold(0, (s, r) => s + r.completedAppointments);
     final cancelledApts =
         filtered.fold(0, (s, r) => s + r.cancelledAppointments);
-    final avgDur = filtered.isNotEmpty
-        ? filtered
-                .map((r) => r.avgDurationMinutes)
-                .reduce((a, b) => a + b) /
-            filtered.length
-        : 0.0;
+    final weightedDurSum = filtered.fold<double>(
+      0.0,
+      (s, r) => s + (r.avgDurationMinutes * r.totalAppointments),
+    );
+    final avgDur = totalApts > 0
+        ? weightedDurSum / totalApts
+        : (filtered.isNotEmpty
+            ? filtered
+                    .map((r) => r.avgDurationMinutes)
+                    .reduce((a, b) => a + b) /
+                filtered.length
+            : 0.0);
     final totalConsults =
         filtered.fold(0, (s, r) => s + r.totalConsultations);
     final totalRx = filtered.fold(0, (s, r) => s + r.totalPrescriptions);

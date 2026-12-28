@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/domain/entities/lost_pet_alert.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/domain/entities/rescue_mission.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/providers/rescue_providers.dart';
@@ -22,9 +23,6 @@ class NearbyRescueRequestsScreen extends ConsumerStatefulWidget {
 class _NearbyRescueRequestsScreenState
     extends ConsumerState<NearbyRescueRequestsScreen> {
   String _selectedFilter = 'All';
-  final double _deviceLat =
-      12.9716; // User coordinate baseline (Bengaluru Central)
-  final double _deviceLng = 77.5946;
 
   void _openCreateAlertDialog() async {
     final petNameCtrl = TextEditingController();
@@ -103,21 +101,45 @@ class _NearbyRescueRequestsScreenState
       ),
     );
 
-    if (created == true && petNameCtrl.text.trim().isNotEmpty) {
+    final petName = petNameCtrl.text.trim();
+    final breed = breedCtrl.text.trim();
+    final loc = locCtrl.text.trim();
+    final desc = descCtrl.text.trim();
+    final phone = phoneCtrl.text.trim();
+    petNameCtrl.dispose();
+    breedCtrl.dispose();
+    locCtrl.dispose();
+    descCtrl.dispose();
+    phoneCtrl.dispose();
+
+    if (created == true && petName.isNotEmpty) {
+      final profile = ref.read(currentUserProfileProvider).valueOrNull;
+      final lat = profile?.latitude;
+      final lng = profile?.longitude;
+      if (lat == null || lng == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Set your location in your profile before broadcasting an alert.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       final now = DateTime.now();
       final newAlert = LostPetAlert(
         id: '',
         petId: '',
-        ownerId: '',
+        ownerId: profile?.id ?? '',
         alertStatus: 'ACTIVE',
-        lastSeenLocation: locCtrl.text.trim(),
-        latitude: _deviceLat + (0.005 * (now.millisecond % 5)),
-        longitude: _deviceLng + (0.005 * (now.millisecond % 4)),
+        lastSeenLocation: loc,
+        latitude: lat,
+        longitude: lng,
         lastSeenTime: now,
-        description:
-            '${petNameCtrl.text.trim()} (${breedCtrl.text.trim()}): ${descCtrl.text.trim()}',
-        contactPhone: phoneCtrl.text.trim(),
-        rewardAmount: '500',
+        description: '$petName ($breed): $desc',
+        contactPhone: phone.isNotEmpty ? phone : null,
         createdAt: now,
         updatedAt: now,
       );
@@ -213,9 +235,13 @@ class _NearbyRescueRequestsScreenState
         return desc.contains('urgent');
       }
       if (_selectedFilter == 'Within 2km') {
+        final profile = ref.read(currentUserProfileProvider).valueOrNull;
+        final lat = profile?.latitude;
+        final lng = profile?.longitude;
+        if (lat == null || lng == null) return false;
         final dist = calculateDistanceKm(
-          _deviceLat,
-          _deviceLng,
+          lat,
+          lng,
           alert.latitude,
           alert.longitude,
         );
@@ -368,12 +394,12 @@ class _NearbyRescueRequestsScreenState
     ColorScheme colorScheme,
     LostPetAlert alert,
   ) {
-    final distKm = calculateDistanceKm(
-      _deviceLat,
-      _deviceLng,
-      alert.latitude,
-      alert.longitude,
-    );
+    final profile = ref.watch(currentUserProfileProvider).valueOrNull;
+    final userLat = profile?.latitude;
+    final userLng = profile?.longitude;
+    final double? distKm = (userLat != null && userLng != null)
+        ? calculateDistanceKm(userLat, userLng, alert.latitude, alert.longitude)
+        : null;
     final title = (alert.description != null && alert.description!.isNotEmpty)
         ? alert.description!.split(':').first
         : 'Lost Pet Alert';
@@ -436,7 +462,9 @@ class _NearbyRescueRequestsScreenState
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '${distKm.toStringAsFixed(1)} km away • ${alert.lastSeenLocation}',
+                              distKm != null
+                                  ? '${distKm.toStringAsFixed(1)} km away • ${alert.lastSeenLocation}'
+                                  : alert.lastSeenLocation,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),

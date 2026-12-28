@@ -63,7 +63,7 @@ void main() {
 
       final container = makeContainer();
       final list = await container.read(
-        appointmentsProvider({'vetId': 'vet-1', 'clinicId': null}).future,
+        appointmentsProvider((vetId: 'vet-1', clinicId: null)).future,
       );
 
       expect(list, [tAppointment]);

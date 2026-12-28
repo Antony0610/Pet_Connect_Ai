@@ -25,7 +25,8 @@ class AiScanIdentifyScreen extends ConsumerStatefulWidget {
   const AiScanIdentifyScreen({super.key});
 
   @override
-  ConsumerState<AiScanIdentifyScreen> createState() => _AiScanIdentifyScreenState();
+  ConsumerState<AiScanIdentifyScreen> createState() =>
+      _AiScanIdentifyScreenState();
 }
 
 class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
@@ -151,14 +152,18 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
     String? visualResult;
     String? scanError;
     try {
-      final res = await ref.read(supabaseClientProvider).functions.invoke(
-        'ai-symptom-scan',
-        body: {
-          'symptom_description': '$systemPrompt\n\n$promptText',
-          'image_base64': base64Image,
-          if (targetPet?.id != null) 'pet_id': targetPet!.id,
-        },
-      ).timeout(const Duration(seconds: 25));
+      final res = await ref
+          .read(supabaseClientProvider)
+          .functions
+          .invoke(
+            'ai-symptom-scan',
+            body: {
+              'symptom_description': '$systemPrompt\n\n$promptText',
+              'image_base64': base64Image,
+              if (targetPet?.id != null) 'pet_id': targetPet!.id,
+            },
+          )
+          .timeout(const Duration(seconds: 25));
       final data = res.data as Map<String, dynamic>?;
       if (res.status < 400 && data?['degraded'] != true) {
         visualResult = data?['analysis_summary'] as String?;
@@ -181,7 +186,10 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
         if (_selectedMode == 'Breed Detection') {
           _matchedTitle = 'Breed & Phenotype Identified';
           _confidenceScore = 'AI';
-          _primaryBreed = _extractFirstLine(visualResult, defaultVal: 'Identified Breed');
+          _primaryBreed = _extractFirstLine(
+            visualResult,
+            defaultVal: 'Identified Breed',
+          );
           _coatPattern = 'See Visual Notes';
           _facialStructure = 'See Visual Notes';
           _biometricStatus = 'Analyzed';
@@ -225,7 +233,9 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
     final lines = text.split('\n');
     for (final l in lines) {
       final clean = l.replaceAll(RegExp(r'[#*•\-]'), '').trim();
-      if (clean.isNotEmpty && clean.length < 40 && !clean.toLowerCase().contains('summary')) {
+      if (clean.isNotEmpty &&
+          clean.length < 40 &&
+          !clean.toLowerCase().contains('summary')) {
         return clean;
       }
     }
@@ -254,7 +264,10 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -263,7 +276,11 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ── Pet Target Selector (Universal vs Registered Companion) ──
-                _buildPetTargetSelector(scheme, pets, theme.brightness == Brightness.dark),
+                _buildPetTargetSelector(
+                  scheme,
+                  pets,
+                  theme.brightness == Brightness.dark,
+                ),
                 AppSpacing.vGapSm,
 
                 // ── Segmented Mode Selector ──────────────────────
@@ -293,7 +310,11 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
     );
   }
 
-  Widget _buildPetTargetSelector(ColorScheme scheme, List<Pet> pets, bool isDark) {
+  Widget _buildPetTargetSelector(
+    ColorScheme scheme,
+    List<Pet> pets,
+    bool isDark,
+  ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -302,19 +323,29 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
             avatar: const Icon(Icons.public, size: 16),
             label: const Text('Universal Scan (Any Animal)'),
             selected: _selectedPetId == null,
-            selectedColor: isDark ? scheme.primary.withValues(alpha: 0.25) : scheme.primaryContainer,
-            backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            selectedColor: isDark
+                ? scheme.primary.withValues(alpha: 0.25)
+                : scheme.primaryContainer,
+            backgroundColor: isDark
+                ? const Color(0xFF1E293B)
+                : const Color(0xFFF1F5F9),
             labelStyle: TextStyle(
               fontSize: 12,
-              fontWeight: _selectedPetId == null ? FontWeight.bold : FontWeight.w600,
+              fontWeight: _selectedPetId == null
+                  ? FontWeight.bold
+                  : FontWeight.w600,
               color: _selectedPetId == null
                   ? (isDark ? Colors.white : scheme.onPrimaryContainer)
-                  : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A)),
+                  : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF0F172A)),
             ),
             side: BorderSide(
               color: _selectedPetId == null
                   ? scheme.primary
-                  : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
             ),
             onSelected: (_) {
               setState(() {
@@ -331,19 +362,27 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                 avatar: const Icon(Icons.pets, size: 16),
                 label: Text('Verify: ${p.name}'),
                 selected: isSelected,
-                selectedColor: isDark ? scheme.primary.withValues(alpha: 0.25) : scheme.primaryContainer,
-                backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                selectedColor: isDark
+                    ? scheme.primary.withValues(alpha: 0.25)
+                    : scheme.primaryContainer,
+                backgroundColor: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF1F5F9),
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                   color: isSelected
                       ? (isDark ? Colors.white : scheme.onPrimaryContainer)
-                      : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A)),
+                      : (isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF0F172A)),
                 ),
                 side: BorderSide(
                   color: isSelected
                       ? scheme.primary
-                      : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      : (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                 ),
                 onSelected: (_) {
                   setState(() {
@@ -365,7 +404,9 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         children: [
@@ -374,7 +415,11 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           Expanded(
             child: Text(
               _getModeDescription(_selectedMode),
-              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant, height: 1.35),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: scheme.onSurfaceVariant,
+                height: 1.35,
+              ),
             ),
           ),
         ],
@@ -423,7 +468,9 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    color: isSelected
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -441,7 +488,10 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.6), width: 1.5),
+        border: Border.all(
+          color: scheme.primary.withValues(alpha: 0.6),
+          width: 1.5,
+        ),
         boxShadow: [
           BoxShadow(
             color: scheme.primary.withValues(alpha: 0.15),
@@ -520,7 +570,10 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
             Positioned(
               top: AppSpacing.md,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(AppRadius.full),
@@ -532,7 +585,9 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                     Icon(
                       _selectedMode == 'Nose Print'
                           ? Icons.fingerprint
-                          : (_selectedMode == 'Breed Detection' ? Icons.pets : Icons.face),
+                          : (_selectedMode == 'Breed Detection'
+                                ? Icons.pets
+                                : Icons.face),
                       size: 14,
                       color: Colors.cyanAccent,
                     ),
@@ -561,7 +616,10 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                     onPressed: () => _captureOrPick(ImageSource.gallery),
                     backgroundColor: Colors.white.withValues(alpha: 0.20),
                     elevation: 0,
-                    child: const Icon(Icons.photo_library_outlined, color: Colors.white),
+                    child: const Icon(
+                      Icons.photo_library_outlined,
+                      color: Colors.white,
+                    ),
                   ),
                   AppSpacing.hGapLg,
                   GestureDetector(
@@ -581,7 +639,11 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.camera_alt, color: Colors.white, size: 28),
+                      child: const Icon(
+                        Icons.camera_alt,
+                        color: Colors.white,
+                        size: 28,
+                      ),
                     ),
                   ),
                 ],
@@ -594,6 +656,8 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
   }
 
   Widget _buildResultsCard(ThemeData theme, ColorScheme scheme) {
+    final isUnavailable = _confidenceScore == 'N/A';
+    final badgeColor = isUnavailable ? scheme.error : scheme.primary;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -606,11 +670,17 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  color: badgeColor.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF10B981), width: 1.5),
+                  border: Border.all(color: badgeColor, width: 1.5),
                 ),
-                child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 30),
+                child: Icon(
+                  isUnavailable
+                      ? Icons.error_outline_rounded
+                      : Icons.verified_rounded,
+                  color: badgeColor,
+                  size: 30,
+                ),
               ),
               AppSpacing.hGapMd,
               Expanded(
@@ -626,11 +696,17 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                     ),
                     const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0F766E).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF0F766E), width: 1),
+                        border: Border.all(
+                          color: const Color(0xFF0F766E),
+                          width: 1,
+                        ),
                       ),
                       child: Text(
                         'BIOMETRIC CONFIDENCE: $_confidenceScore',
@@ -714,7 +790,9 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHigh.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.3),
+              ),
             ),
             child: Text(
               _matchedDescription
@@ -722,9 +800,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                   .replaceAll('###', '')
                   .replaceAll(RegExp(r'\*\s*'), '• ')
                   .trim(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                height: 1.5,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
             ),
           ),
           AppSpacing.vGapLg,
@@ -781,7 +857,11 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -809,17 +889,25 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         children: [
-          Icon(Icons.center_focus_strong_rounded, size: 36, color: scheme.primary),
+          Icon(
+            Icons.center_focus_strong_rounded,
+            size: 36,
+            color: scheme.primary,
+          ),
           AppSpacing.vGapSm,
           Text(
             'Ready for Optical Biometric Scan',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           AppSpacing.vGapXs,
           Text(
             'Align your companion within the optical reticle and capture a well-lit photo to verify biometric identity, nose leather landmarks, or exact breed traits.',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -848,18 +936,43 @@ class _CornerCrosshairPainter extends CustomPainter {
     canvas.drawLine(const Offset(0, 0), const Offset(0, cornerLength), paint);
 
     // Top-Right
-    canvas.drawLine(Offset(size.width, 0), Offset(size.width - cornerLength, 0), paint);
-    canvas.drawLine(Offset(size.width, 0), Offset(size.width, cornerLength), paint);
+    canvas.drawLine(
+      Offset(size.width, 0),
+      Offset(size.width - cornerLength, 0),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width, 0),
+      Offset(size.width, cornerLength),
+      paint,
+    );
 
     // Bottom-Left
-    canvas.drawLine(Offset(0, size.height), Offset(cornerLength, size.height), paint);
-    canvas.drawLine(Offset(0, size.height), Offset(0, size.height - cornerLength), paint);
+    canvas.drawLine(
+      Offset(0, size.height),
+      Offset(cornerLength, size.height),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(0, size.height),
+      Offset(0, size.height - cornerLength),
+      paint,
+    );
 
     // Bottom-Right
-    canvas.drawLine(Offset(size.width, size.height), Offset(size.width - cornerLength, size.height), paint);
-    canvas.drawLine(Offset(size.width, size.height), Offset(size.width, size.height - cornerLength), paint);
+    canvas.drawLine(
+      Offset(size.width, size.height),
+      Offset(size.width - cornerLength, size.height),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width, size.height),
+      Offset(size.width, size.height - cornerLength),
+      paint,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _CornerCrosshairPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _CornerCrosshairPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

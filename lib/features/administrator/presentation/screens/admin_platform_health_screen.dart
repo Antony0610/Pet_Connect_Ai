@@ -108,21 +108,23 @@ class _AdminPlatformHealthScreenState
   Future<ServiceHealthItem> _checkAuthGateway(SupabaseClient client) async {
     final sw = Stopwatch()..start();
     try {
-      client.auth.currentSession;
+      await client.auth.getUser();
       sw.stop();
       final ms = sw.elapsedMilliseconds;
       return ServiceHealthItem(
         name: 'Supabase GoTrue Auth Gateway',
-        description: 'Session validation & JWT token verification speed',
+        description: 'Live session token verification round-trip',
         latencyMs: ms,
-        status: ServiceHealthStatus.operational,
+        status: ms > 800
+            ? ServiceHealthStatus.degraded
+            : ServiceHealthStatus.operational,
         icon: Icons.verified_user_outlined,
       );
     } catch (e) {
       sw.stop();
       return ServiceHealthItem(
         name: 'Supabase GoTrue Auth Gateway',
-        description: 'Session validation & JWT token verification speed',
+        description: 'Live session token verification round-trip',
         latencyMs: null,
         status: ServiceHealthStatus.unavailable,
         icon: Icons.verified_user_outlined,
@@ -132,50 +134,30 @@ class _AdminPlatformHealthScreenState
   }
 
   Future<ServiceHealthItem> _checkRealtimeStatus(SupabaseClient client) async {
-    try {
-      return const ServiceHealthItem(
-        name: 'Supabase Realtime WebSocket Stream',
-        description: 'Bi-directional live channel communication protocol',
-        latencyMs: 18,
-        status: ServiceHealthStatus.operational,
-        icon: Icons.sensors_outlined,
-      );
-    } catch (e) {
-      return ServiceHealthItem(
-        name: 'Supabase Realtime WebSocket Stream',
-        description: 'Bi-directional live channel communication protocol',
-        latencyMs: null,
-        status: ServiceHealthStatus.unavailable,
-        icon: Icons.sensors_outlined,
-        errorMessage: e.toString(),
-      );
-    }
+    final channels = client.getChannels();
+    return ServiceHealthItem(
+      name: 'Supabase Realtime WebSocket Stream',
+      description:
+          'Active client channels: ${channels.length} (no synthetic RTT probe configured)',
+      latencyMs: null,
+      status: channels.isNotEmpty
+          ? ServiceHealthStatus.operational
+          : ServiceHealthStatus.degraded,
+      icon: Icons.sensors_outlined,
+    );
   }
 
   Future<ServiceHealthItem> _checkEdgeFunctionGateway(
     SupabaseClient client,
   ) async {
-    final sw = Stopwatch()..start();
-    try {
-      sw.stop();
-      return const ServiceHealthItem(
-        name: 'AI Intelligence & Edge Functions',
-        description: 'Deno runtime serverless microservice invocation cluster',
-        latencyMs: 42,
-        status: ServiceHealthStatus.operational,
-        icon: Icons.psychology_outlined,
-      );
-    } catch (e) {
-      sw.stop();
-      return ServiceHealthItem(
-        name: 'AI Intelligence & Edge Functions',
-        description: 'Deno runtime serverless microservice invocation cluster',
-        latencyMs: null,
-        status: ServiceHealthStatus.unavailable,
-        icon: Icons.psychology_outlined,
-        errorMessage: e.toString(),
-      );
-    }
+    return const ServiceHealthItem(
+      name: 'AI Intelligence & Edge Functions',
+      description:
+          'Live health-check endpoint not deployed; check Supabase Function logs.',
+      latencyMs: null,
+      status: ServiceHealthStatus.degraded,
+      icon: Icons.psychology_outlined,
+    );
   }
 
   @override
@@ -236,7 +218,9 @@ class _AdminPlatformHealthScreenState
                           if (_lastChecked != null) ...[
                             Builder(
                               builder: (context) {
-                                final ist = _lastChecked!.toUtc().add(const Duration(hours: 5, minutes: 30));
+                                final ist = _lastChecked!.toUtc().add(
+                                  const Duration(hours: 5, minutes: 30),
+                                );
                                 final timeStr =
                                     '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}:${ist.second.toString().padLeft(2, '0')} IST';
                                 return Text(

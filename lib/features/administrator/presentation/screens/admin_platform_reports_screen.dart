@@ -313,7 +313,7 @@ class _ReportsBody extends StatelessWidget {
             colorScheme: colorScheme,
             value: _formatCount(summary.totalVeterinarians),
             label: 'Veterinarians',
-            trend: '${summary.totalRescuers} rescuers',
+            trend: 'Active clinics',
             trendColor: const Color(0xFF2563EB),
           ),
         ),

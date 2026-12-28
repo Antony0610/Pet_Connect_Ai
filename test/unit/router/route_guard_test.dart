@@ -56,6 +56,19 @@ void main() {
         RouteGuard.isPortalAuthorized(RoutePaths.vetHome, AppPortal.administrator),
         isTrue,
       );
+      // Segment-bounded checks prevent prefix collisions on similar names
+      expect(
+        RouteGuard.isPortalAuthorized('/admin-info', AppPortal.petOwner),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized('/vet-guide', AppPortal.petOwner),
+        isTrue,
+      );
+      expect(
+        RouteGuard.isPortalAuthorized('/rescue/missions', AppPortal.petOwner),
+        isFalse,
+      );
     });
 
     test(

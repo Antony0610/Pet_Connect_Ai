@@ -47,7 +47,7 @@ class SmartCollarDiagnosticsScreen extends ConsumerStatefulWidget {
 class _SmartCollarDiagnosticsScreenState
     extends ConsumerState<SmartCollarDiagnosticsScreen> {
   Duration _selectedPingInterval = const Duration(minutes: 5);
-  final int _rssi = -58; // -58 dBm, ~1.2m proximity baseline
+  final int? _rssi = null; // Live BLE RSSI unavailable until hardware stream connects
   bool _isRunningSelfTest = false;
 
   @override
@@ -72,41 +72,41 @@ class _SmartCollarDiagnosticsScreenState
     final dynamicChecks = [
       _Check(
         Icons.battery_charging_full_rounded,
-        'MAX17048 Fuel Gauge IC',
+        'Battery Level',
         isConnected
-            ? 'SoC: $batteryPct% (~${estimatedDays.toStringAsFixed(1)} days remaining)'
-            : 'Hardware Standby — No smart collar linked',
+            ? 'Charge: $batteryPct% (~${estimatedDays.toStringAsFixed(1)} days est. at ${_formatInterval(_selectedPingInterval)})'
+            : 'Standby — No smart collar linked',
         isConnected ? _Health.ok : _Health.attention,
       ),
       _Check(
         Icons.bluetooth_searching_rounded,
-        'BLE 5.2 Low Energy Radio',
+        'BLE Radio Status',
         isConnected
-            ? 'RSSI: $_rssi dBm (Strong Signal • ~${SmartCollarBleManager.rssiToDistanceMeters(_rssi).toStringAsFixed(1)}m away)'
+            ? 'Live RSSI telemetry not yet reported from hardware'
             : 'Standby — Waiting for paired beacon connection',
-        isConnected ? _Health.ok : _Health.attention,
+        _Health.attention,
       ),
       _Check(
         Icons.gps_fixed_rounded,
-        'GPS/GNSS Satellite Hardware',
+        'GPS/GNSS Telemetry',
         isConnected
-            ? '12 Satellites Locked • Ping Interval: ${_formatInterval(_selectedPingInterval)}'
+            ? 'Configured Ping Interval: ${_formatInterval(_selectedPingInterval)} (satellite count unavailable)'
             : 'Hardware Standby — Waiting for collar link',
         isConnected ? _Health.ok : _Health.attention,
       ),
       _Check(
         Icons.cell_tower_rounded,
-        'GSM/LTE-M Modem',
+        'Connectivity Link',
         isConnected
-            ? 'Cellular Link: ${collar.connectivityType} (Tower Signal -72 dBm)'
-            : 'Modem Standby — Device offline',
+            ? 'Reported Link Type: ${collar.connectivityType} (signal dBm unavailable)'
+            : 'Device offline',
         isConnected ? _Health.ok : _Health.attention,
       ),
       _Check(
         Icons.sensors_rounded,
-        '6-Axis IMU & Accelerometer',
+        'Motion & Activity Sensors',
         isConnected
-            ? 'Motion & Step Counter: 100Hz Active'
+            ? 'Active — Syncing via collar activity summaries'
             : 'Sensors Standby — No motion telemetry',
         isConnected ? _Health.ok : _Health.attention,
       ),
@@ -351,9 +351,10 @@ class _SmartCollarDiagnosticsScreenState
   }
 
   Widget _buildBleRadarCard(BuildContext context, ColorScheme scheme, bool isConnected) {
-    final quality = isConnected ? SmartCollarBleManager.classifySignal(_rssi) : BleSignalQuality.outOfRange;
-    final qualityPercent = isConnected ? SmartCollarBleManager.rssiToQualityPercent(_rssi) : 0;
-    final distanceM = isConnected ? SmartCollarBleManager.rssiToDistanceMeters(_rssi) : 0.0;
+    final hasRssi = isConnected && _rssi != null;
+    final quality = hasRssi ? SmartCollarBleManager.classifySignal(_rssi) : BleSignalQuality.outOfRange;
+    final qualityPercent = hasRssi ? SmartCollarBleManager.rssiToQualityPercent(_rssi) : 0;
+    final distanceM = hasRssi ? SmartCollarBleManager.rssiToDistanceMeters(_rssi) : 0.0;
 
     return AppCard(
       child: Column(
@@ -406,16 +407,24 @@ class _SmartCollarDiagnosticsScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildRadarStat(context, 'RSSI Signal', isConnected ? '$_rssi dBm' : '-- dBm'),
+              _buildRadarStat(
+                context,
+                'RSSI Signal',
+                isConnected && _rssi != null ? '$_rssi dBm' : '-- dBm',
+              ),
               _buildRadarStat(
                 context,
                 'Signal Quality',
-                isConnected ? '$qualityPercent% (${quality.name.toUpperCase()})' : '0% (STANDBY)',
+                isConnected && _rssi != null
+                    ? '$qualityPercent% (${quality.name.toUpperCase()})'
+                    : (isConnected ? 'Awaiting BLE' : '0% (STANDBY)'),
               ),
               _buildRadarStat(
                 context,
                 'Estimated Range',
-                isConnected ? '~${distanceM.toStringAsFixed(1)} meters' : '-- meters',
+                isConnected && _rssi != null
+                    ? '~${distanceM.toStringAsFixed(1)} meters'
+                    : '-- meters',
               ),
             ],
           ),
@@ -455,13 +464,23 @@ class _SmartCollarDiagnosticsScreenState
     await HapticFeedback.mediumImpact();
     setState(() => _isRunningSelfTest = true);
 
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (!mounted) return;
-
-    setState(() => _isRunningSelfTest = false);
-    await HapticFeedback.heavyImpact();
-    if (mounted) {
-      context.showSnackbar('✓ All hardware components passed self-test! Telemetry optimal.');
+    try {
+      final collars = await ref.refresh(registeredCollarsProvider.future);
+      if (!mounted) return;
+      final active = collars.where((c) => c.isActive).toList();
+      if (active.isEmpty) {
+        context.showSnackbar('No active smart collar responded. Pair or wake your device first.');
+      } else {
+        context.showSnackbar(
+          'Status refreshed for ${active.length} active collar(s). Hardware BLE self-test requires live device link.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        context.showSnackbar('Diagnostic refresh failed: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _isRunningSelfTest = false);
     }
   }
 

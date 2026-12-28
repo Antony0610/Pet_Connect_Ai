@@ -21,7 +21,7 @@ class MissionCompletedScreen extends StatefulWidget {
 }
 
 class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
-  bool _photoAttached = false;
+  final bool _photoAttached = false;
   final TextEditingController _notesController = TextEditingController();
 
   @override
@@ -119,7 +119,7 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
           ),
           AppSpacing.vGapXs,
           Text(
-            'Luna has been safely reunited with her family.',
+            'Mission ${widget.missionId} has been marked resolved.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurface,
@@ -137,7 +137,7 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
           child: _buildMetricTile(
             theme,
             colorScheme,
-            value: '42m',
+            value: '—',
             label: 'Duration',
             icon: Icons.timer_outlined,
           ),
@@ -147,7 +147,7 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
           child: _buildMetricTile(
             theme,
             colorScheme,
-            value: '1.9 km',
+            value: '—',
             label: 'Covered',
             icon: Icons.route_outlined,
           ),
@@ -157,7 +157,7 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
           child: _buildMetricTile(
             theme,
             colorScheme,
-            value: '4 Team',
+            value: '—',
             label: 'Volunteers',
             icon: Icons.group_outlined,
           ),
@@ -294,8 +294,8 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
                     ),
                     Text(
                       _photoAttached
-                          ? 'Photo uploaded to community field records.'
-                          : 'Upload photo for community field records.',
+                          ? 'Reunion photo upload pending backend wiring.'
+                          : 'Attach reunion photo once media upload is connected.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -303,24 +303,19 @@ class _MissionCompletedScreenState extends State<MissionCompletedScreen> {
                   ],
                 ),
               ),
-              _photoAttached
-                  ? OutlinedButton.icon(
-                      icon: const Icon(Icons.check, size: 16, color: AppColors.success),
-                      label: const Text('Change'),
-                      onPressed: () {
-                        setState(() => _photoAttached = false);
-                      },
-                    )
-                  : FilledButton.icon(
-                      icon: const Icon(Icons.camera_alt, size: 16),
-                      label: const Text('Attach'),
-                      onPressed: () {
-                        setState(() => _photoAttached = true);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Reunion photo attached successfully!')),
-                        );
-                      },
+              OutlinedButton.icon(
+                icon: const Icon(Icons.info_outline, size: 16),
+                label: const Text('Upload Unavailable'),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Photo upload for mission debriefs is not yet connected to Storage.',
+                      ),
                     ),
+                  );
+                },
+              ),
             ],
           ),
           if (_photoAttached) ...[

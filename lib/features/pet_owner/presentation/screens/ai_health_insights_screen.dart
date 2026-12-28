@@ -99,7 +99,7 @@ INSIGHT 2:
 TITLE: <title>
 CATEGORY: <Vitals & Nutrition OR Activity & Mobility OR Sleep & Recovery>
 DETAIL: <2-3 sentences of clear, clinical, breed-specific insight>
-SOURCES: <e.g. Canine Mobility Index, Vet Practice Mala>
+SOURCES: <e.g. AAHA/WSAVA Mobility Guidelines, Recorded Activity Logs>
 ---
 INSIGHT 3:
 TITLE: <title>

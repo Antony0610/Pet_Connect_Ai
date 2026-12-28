@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { QrSimulatorModal } from './components/QrSimulatorModal';
@@ -46,24 +46,26 @@ export function App() {
   // Initialize route from URL pathname / hash / search
   useEffect(() => {
     const handleLocationChange = () => {
-      const path = window.location.pathname.toLowerCase();
+      const pathSegments = window.location.pathname
+        .toLowerCase()
+        .split('/')
+        .filter(Boolean);
+      const firstSegment = pathSegments[0] ?? '';
       const hash = window.location.hash.toLowerCase();
       const search = window.location.search.toLowerCase();
 
-      if (path.includes('/emergency') || path.includes('/passport') || hash.includes('emergency')) {
+      if (firstSegment === 'emergency' || firstSegment === 'passport') {
         setCurrentRoute('emergency');
-      } else if (path.includes('/missing') || hash.includes('missing')) {
+      } else if (firstSegment === 'missing') {
         setCurrentRoute('missing');
-      } else if (path.includes('/adopt') || hash.includes('adopt')) {
+      } else if (firstSegment === 'adopt') {
         setCurrentRoute('adopt');
-      } else if (path.includes('/verify') || hash.includes('verify')) {
+      } else if (firstSegment === 'verify') {
         setCurrentRoute('verify');
       } else if (
-        path.includes('/reset-password') ||
-        hash.includes('recovery') ||
+        firstSegment === 'reset-password' ||
         hash.includes('type=recovery') ||
-        search.includes('type=recovery') ||
-        hash.includes('access_token')
+        search.includes('type=recovery')
       ) {
         setCurrentRoute('reset-password');
       } else {

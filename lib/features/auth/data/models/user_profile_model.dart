@@ -129,6 +129,20 @@ class UserProfileModel implements Model {
     updatedAt: profile.updatedAt,
   );
 
+  /// Minimal DTO containing strictly user-editable fields (prevents mass
+  /// assignment of privileged columns such as `role`, `is_suspended`, `id`,
+  /// `email`, or `created_at`).
+  Json toEditableJson() => {
+    'full_name': fullName,
+    if (avatarUrl != null) 'avatar_url': avatarUrl,
+    'phone': phone,
+    if (city != null) 'city': city,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
+    if (bio != null) 'bio': bio,
+    'updated_at': DateTime.now().toUtc().toIso8601String(),
+  };
+
   @override
   Json toJson() => {
     'id': id,

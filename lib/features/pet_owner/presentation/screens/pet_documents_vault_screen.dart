@@ -905,10 +905,12 @@ class _PetDocumentsVaultScreenState
                               try {
                                 final client = ref.read(supabaseClientProvider);
                                 final user = client.auth.currentUser;
-                                final userId = user?.id ?? '00000000-0000-0000-0000-000000000000';
+                                if (user == null) {
+                                  throw StateError('Please sign in to upload documents.');
+                                }
+                                final userId = user.id;
                                 final bytes = await pickedFile!.readAsBytes();
 
-                                // 1. Attempt storage upload
                                 final repo = ref.read(storageRepositoryProvider);
                                 final uploadResult = await repo.uploadPetDocument(
                                   userId: userId,
@@ -920,22 +922,13 @@ class _PetDocumentsVaultScreenState
                                   documentType: docType,
                                 );
 
-                                await uploadResult.fold(
-                                  (failure) async {
-                                    // Fallback: direct database record insert so metadata is saved
-                                    await client.from('pet_documents').insert({
-                                      'pet_id': petId,
-                                      'document_name': docName,
-                                      'document_type': docType,
-                                      'file_path': pickedFile!.path,
-                                      'file_size': bytes.length,
-                                      'mime_type': pickedMime ?? 'application/octet-stream',
-                                      'uploaded_by': userId,
-                                      'created_at': DateTime.now().toIso8601String(),
-                                    });
-                                  },
-                                  (_) async {},
+                                final uploadError = uploadResult.fold<String?>(
+                                  (failure) => failure.message,
+                                  (_) => null,
                                 );
+                                if (uploadError != null) {
+                                  throw Exception(uploadError);
+                                }
 
                                 if (petId.isNotEmpty) {
                                   ref.invalidate(petDocumentsProvider(petId));

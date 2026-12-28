@@ -148,7 +148,8 @@ class ActiveRescueMission {
       lastSeenLocation: 'No active location',
       stage: RescueStage.dispatched,
       sightingHeadline: 'Operational Standby',
-      sightingDetail: 'No active animal rescue dispatches currently assigned in your sector.',
+      sightingDetail:
+          'No active animal rescue dispatches currently assigned in your sector.',
       isBeaconActive: false,
       responders: [],
       isStandby: true,
@@ -193,7 +194,8 @@ class ActiveRescueMission {
 /// State notifier managing live rescue mission progress, beacon telemetry,
 /// and live Supabase synchronization with zero hardcoded dummy data in production.
 class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
-  RescueMissionStatusNotifier([this._client]) : super(ActiveRescueMission.standby()) {
+  RescueMissionStatusNotifier([this._client])
+    : super(ActiveRescueMission.standby()) {
     if (_client != null) {
       loadLiveMission();
     }
@@ -220,16 +222,23 @@ class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
 
         state = ActiveRescueMission(
           id: response['id'] as String,
-          petName: alert?['description']?.toString().split('.').first ?? 'Missing Companion',
+          petName:
+              alert?['description']?.toString().split('.').first ??
+              'Missing Companion',
           species: 'Companion Pet',
           breed: 'Rescue Alert #${(response['id'] as String).substring(0, 4)}',
-          lastSeenLocation: alert?['last_seen_location'] as String? ?? 'Location not recorded',
+          lastSeenLocation:
+              alert?['last_seen_location'] as String? ??
+              'Location not recorded',
           latitude: (alert?['latitude'] as num?)?.toDouble(),
           longitude: (alert?['longitude'] as num?)?.toDouble(),
           stage: RescueStage.fromDb(rawStage),
           sightingHeadline: 'Active Incident Deployment',
-          sightingDetail: alert?['description'] as String? ?? 'No additional incident details recorded.',
-          beaconDistanceMeters: (response['search_radius_meters'] as num?)?.toInt(),
+          sightingDetail:
+              alert?['description'] as String? ??
+              'No additional incident details recorded.',
+          beaconDistanceMeters: (response['search_radius_meters'] as num?)
+              ?.toInt(),
           isBeaconActive: (response['search_radius_meters'] as num?) != null,
           responders: const [
             RescueResponder(
@@ -252,17 +261,24 @@ class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
 
   /// Advances the mission to the next operational stage and persists to Supabase.
   Future<void> advanceStage() async {
-    final nextIndex = (state.stage.index + 1).clamp(0, RescueStage.values.length - 1);
+    final nextIndex = (state.stage.index + 1).clamp(
+      0,
+      RescueStage.values.length - 1,
+    );
     final newStage = RescueStage.values[nextIndex];
     state = state.copyWith(stage: newStage);
 
     final client = _client;
     if (client != null) {
       try {
-        await client.from('rescue_missions').update({
-          'status': newStage.toDb(),
-          if (newStage == RescueStage.atClinic) 'completed_at': DateTime.now().toIso8601String(),
-        }).eq('id', state.id);
+        await client
+            .from('rescue_missions')
+            .update({
+              'status': newStage.toDb(),
+              if (newStage == RescueStage.atClinic)
+                'completed_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', state.id);
       } catch (_) {}
     }
   }
@@ -273,10 +289,14 @@ class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
     final client = _client;
     if (client != null) {
       try {
-        await client.from('rescue_missions').update({
-          'status': newStage.toDb(),
-          if (newStage == RescueStage.atClinic) 'completed_at': DateTime.now().toIso8601String(),
-        }).eq('id', state.id);
+        await client
+            .from('rescue_missions')
+            .update({
+              'status': newStage.toDb(),
+              if (newStage == RescueStage.atClinic)
+                'completed_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', state.id);
       } catch (_) {}
     }
   }
@@ -305,18 +325,21 @@ class RescueMissionStatusNotifier extends StateNotifier<ActiveRescueMission> {
 
   /// Adds a verified citizen sighting alert.
   void addSighting(String headline, String detail) {
-    state = state.copyWith(
-      sightingHeadline: headline,
-      sightingDetail: detail,
-    );
+    state = state.copyWith(sightingHeadline: headline, sightingDetail: detail);
   }
 }
 
 /// Riverpod provider for active rescue mission state connected to live Supabase.
 final rescueMissionStatusProvider =
-    StateNotifierProvider<RescueMissionStatusNotifier, ActiveRescueMission>(
-  (ref) => RescueMissionStatusNotifier(ref.watch(supabaseClientProvider)),
-);
+    StateNotifierProvider<RescueMissionStatusNotifier, ActiveRescueMission>((
+      ref,
+    ) {
+      // Recreate and reset mission state on account switch / sign-out.
+      ref.watch(
+        authStateChangesProvider.select((s) => s.valueOrNull?.session?.user.id),
+      );
+      return RescueMissionStatusNotifier(ref.watch(supabaseClientProvider));
+    });
 
 /// Alias for backward compatibility with active operations screen.
 final activeRescueMissionProvider = rescueMissionStatusProvider;

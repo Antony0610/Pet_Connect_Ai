@@ -79,6 +79,22 @@ Deno.serve(async (req: Request) => {
         .limit(10),
     ]);
 
+    if (vaccinationsRes.error || weightsRes.error || healthRecordsRes.error) {
+      console.error("ai-report-generator DB query error:", {
+        vax: vaccinationsRes.error?.message,
+        weights: weightsRes.error?.message,
+        records: healthRecordsRes.error?.message,
+      });
+      return jsonResponse(
+        {
+          degraded: true,
+          error: "Unable to load complete clinical records for this report. Please retry.",
+        },
+        502,
+        corsHeaders,
+      );
+    }
+
     const clinicalContext = JSON.stringify({
       pet,
       vaccinations: vaccinationsRes.data ?? [],
@@ -119,19 +135,31 @@ ${wrapUntrusted("clinical_records", clinicalContext)}`,
     });
 
     if (!result.text) {
+      console.error("ai-report-generator upstream failure:", result.error);
       return jsonResponse(
         {
           degraded: true,
           error:
             "AI report generation is temporarily unavailable. Please retry shortly.",
-          detail: result.error,
         },
         503,
         corsHeaders,
       );
     }
 
-    const parsed = JSON.parse(result.text);
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(result.text);
+    } catch {
+      return jsonResponse(
+        {
+          degraded: true,
+          error: "AI report returned malformed output. Please retry.",
+        },
+        502,
+        corsHeaders,
+      );
+    }
     const rawScore = Number(parsed?.overall_health_score);
     const score =
       Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 100
@@ -173,8 +201,11 @@ ${wrapUntrusted("clinical_records", clinicalContext)}`,
       corsHeaders,
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to generate wellness report.";
-    return jsonResponse({ error: message }, 400, corsHeaders);
+    console.error("ai-report-generator request error:", error);
+    return jsonResponse(
+      { error: "Failed to generate wellness report." },
+      400,
+      corsHeaders,
+    );
   }
 });

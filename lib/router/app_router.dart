@@ -602,7 +602,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'treatment-plan',
             name: RouteNames.vetTreatmentPlan,
             builder: (context, state) => VetTreatmentPlanScreen(
-              patientId: (state.extra as String?) ?? state.uri.queryParameters['patientId'],
+              patientId: (state.extra is String ? state.extra as String : null) ??
+                  state.uri.queryParameters['patientId'],
             ),
           ),
           GoRoute(

@@ -50,20 +50,20 @@ class Pet extends Entity {
 
   /// Helper formatting breed & age string for UI display.
   String get breedLine {
-    final b = (breed != null && breed!.isNotEmpty) ? breed : 'Unknown Breed';
-    if (dateOfBirth == null) return b!;
+    final b = (breed != null && breed!.isNotEmpty) ? breed! : 'Unknown Breed';
+    if (dateOfBirth == null) return b;
     final now = DateTime.now();
-    int ageYears = this.ageYears;
+    var years = now.year - dateOfBirth!.year;
     if (now.month < dateOfBirth!.month ||
         (now.month == dateOfBirth!.month && now.day < dateOfBirth!.day)) {
-      ageYears--;
+      years--;
     }
-    if (ageYears <= 0) {
+    if (years <= 0) {
       final months =
           (now.year - dateOfBirth!.year) * 12 + now.month - dateOfBirth!.month;
       return '$b • ${months <= 0 ? 1 : months} mo';
     }
-    return '$b • $ageYears yr${ageYears > 1 ? 's' : ''}';
+    return '$b • $years yr${years > 1 ? 's' : ''}';
   }
 
   Pet copyWith({

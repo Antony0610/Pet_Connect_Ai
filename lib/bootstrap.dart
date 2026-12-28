@@ -8,6 +8,7 @@ import 'package:petconnect_ai/app.dart';
 import 'package:petconnect_ai/core/config/app_config.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/services/notification_service.dart';
+import 'package:petconnect_ai/core/services/secure_supabase_storage.dart';
 import 'package:petconnect_ai/core/utils/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -71,6 +72,9 @@ Future<void> bootstrap() async {
       // key format first; tracked for a later backend task.
       // ignore: deprecated_member_use
       anonKey: config.supabaseAnonKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SecureSupabaseLocalStorage(),
+      ),
       debug: config.isDebuggable,
     );
     logger.info('✓ Supabase initialized');

@@ -38,6 +38,14 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const contentLength = Number(req.headers.get("content-length") ?? "0");
+    if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
+      return jsonResponse(
+        { error: "Request payload exceeds maximum allowed size." },
+        413,
+        corsHeaders,
+      );
+    }
     const body = await req.json();
     let { prompt, conversation_id, pet_id, rag_context, history, model } = body ?? {};
 
@@ -114,8 +122,13 @@ SECURITY & SAFETY DIRECTIVES:
           Array.isArray(h.parts)
         ) {
           const validParts = h.parts
+            .slice(0, 2)
             .filter((p: Record<string, unknown>) => typeof p?.text === "string" && p.text.trim().length > 0)
-            .map((p: Record<string, unknown>) => ({ text: String(p.text).slice(0, 2000) }));
+            .map((p: Record<string, unknown>) => ({
+              text: h.role === "model"
+                ? wrapUntrusted("prior_reply", String(p.text).slice(0, 2000))
+                : wrapUntrusted("prior_user", String(p.text).slice(0, 2000)),
+            }));
           if (validParts.length > 0) {
             conversationContents.push({ role: h.role, parts: validParts });
           }
@@ -140,12 +153,12 @@ SECURITY & SAFETY DIRECTIVES:
     });
 
     if (!result.text) {
+      console.error("ai-assistant upstream failure:", result.error);
       return jsonResponse(
         {
           degraded: true,
           error:
             "PetConnect AI is temporarily unavailable. Please retry in a moment. For pet emergencies, contact a licensed veterinarian immediately.",
-          detail: result.error,
         },
         503,
         corsHeaders,
@@ -165,7 +178,7 @@ SECURITY & SAFETY DIRECTIVES:
       corsHeaders,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid request payload.";
-    return jsonResponse({ error: message }, 400, corsHeaders);
+    console.error("ai-assistant request error:", error);
+    return jsonResponse({ error: "Invalid request payload." }, 400, corsHeaders);
   }
 });

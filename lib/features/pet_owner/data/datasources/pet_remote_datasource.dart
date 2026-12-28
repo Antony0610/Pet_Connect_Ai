@@ -212,12 +212,11 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
             .update({'deleted_at': DateTime.now().toIso8601String()})
             .eq('id', id)
             .eq('owner_id', user.id);
-      } on PostgrestException catch (_) {
-        await _client
-            .from('pets')
-            .delete()
-            .eq('id', id)
-            .eq('owner_id', user.id);
+      } on PostgrestException catch (e) {
+        throw core_exceptions.ServerException(
+          'Failed to delete pet: ${e.message}',
+          cause: e,
+        );
       }
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
@@ -277,48 +276,55 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
   }) async {
     try {
       final user = _client.auth.currentUser;
+      final nowIso = DateTime.now().toUtc().toIso8601String();
       final payload = {
         'pet_id': petId,
         'owner_id': user?.id,
         'latitude': latitude,
         'longitude': longitude,
-        'broadcast_radius_km': radiusKm,
-        'status': 'active',
+        'last_seen_location':
+            'Area near ${latitude.toStringAsFixed(3)}, ${longitude.toStringAsFixed(3)}',
+        'last_seen_time': nowIso,
+        'alert_status': 'ACTIVE',
         'description': description,
-        'created_at': DateTime.now().toIso8601String(),
+        'created_at': nowIso,
+        'updated_at': nowIso,
       };
 
-      try {
-        final res = await _client
-            .from('lost_pet_alerts')
-            .insert(payload)
-            .select()
-            .single();
-        return res;
-      } on PostgrestException catch (_) {
-        // Fallback return payload if table schema varies
-        return payload;
-      }
+      final res = await _client
+          .from('lost_pet_alerts')
+          .insert(payload)
+          .select()
+          .single();
+      return res;
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      throw core_exceptions.ServerException('Failed to activate lost mode', cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to activate lost mode',
+        cause: e,
+      );
     }
   }
 
   @override
   Future<void> resolveLostMode(String petId) async {
     try {
-      try {
-        await _client
-            .from('lost_pet_alerts')
-            .update({
-              'status': 'resolved',
-              'resolved_at': DateTime.now().toIso8601String(),
-            })
-            .eq('pet_id', petId)
-            .eq('status', 'active');
-      } on PostgrestException catch (_) {}
+      await _client
+          .from('lost_pet_alerts')
+          .update({
+            'alert_status': 'RESOLVED',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('pet_id', petId)
+          .eq('alert_status', 'ACTIVE');
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      throw core_exceptions.ServerException('Failed to resolve lost mode', cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to resolve lost mode',
+        cause: e,
+      );
     }
   }
 
@@ -330,7 +336,7 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
             .from('lost_pet_alerts')
             .select()
             .eq('pet_id', petId)
-            .eq('status', 'active')
+            .eq('alert_status', 'ACTIVE')
             .order('created_at', ascending: false)
             .limit(1)
             .maybeSingle();
@@ -344,15 +350,21 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getCommunitySightings({String? petId}) async {
+  Future<List<Map<String, dynamic>>> getCommunitySightings({
+    String? petId,
+  }) async {
     try {
       try {
         var query = _client.from('lost_pet_sightings').select();
         if (petId != null && petId.isNotEmpty) {
           query = query.eq('pet_id', petId);
         }
-        final data = await query.order('created_at', ascending: false).limit(30);
-        final list = (data as List<dynamic>).map((e) => e as Map<String, dynamic>).toList();
+        final data = await query
+            .order('created_at', ascending: false)
+            .limit(30);
+        final list = (data as List<dynamic>)
+            .map((e) => e as Map<String, dynamic>)
+            .toList();
         return list;
       } on PostgrestException catch (_) {
         return [];
@@ -384,18 +396,19 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
         'created_at': DateTime.now().toIso8601String(),
       };
 
-      try {
-        final res = await _client
-            .from('lost_pet_sightings')
-            .insert(payload)
-            .select()
-            .single();
-        return res;
-      } on PostgrestException catch (_) {
-        return payload;
-      }
+      final res = await _client
+          .from('lost_pet_sightings')
+          .insert(payload)
+          .select()
+          .single();
+      return res;
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      throw core_exceptions.ServerException('Failed to submit sighting', cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to submit sighting',
+        cause: e,
+      );
     }
   }
 
@@ -438,34 +451,40 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
         'created_at': DateTime.now().toIso8601String(),
       };
 
-      try {
-        final res = await _client
-            .from('pet_caregivers')
-            .insert(payload)
-            .select()
-            .single();
-        return PetShareModel.fromJson(res);
-      } on PostgrestException catch (_) {
-        return PetShareModel.fromJson(payload);
-      }
+      final res = await _client
+          .from('pet_caregivers')
+          .insert(payload)
+          .select()
+          .single();
+      return PetShareModel.fromJson(res);
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      throw core_exceptions.ServerException('Failed to invite caregiver', cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to invite caregiver',
+        cause: e,
+      );
     }
   }
 
   @override
   Future<void> revokeCaregiver(String shareId) async {
     try {
-      try {
-        await _client.from('pet_caregivers').delete().eq('id', shareId);
-      } on PostgrestException catch (_) {}
+      await _client.from('pet_caregivers').delete().eq('id', shareId);
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      throw core_exceptions.ServerException('Failed to revoke caregiver', cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to revoke caregiver',
+        cause: e,
+      );
     }
   }
 
   @override
-  Future<List<CommunityEventModel>> getCommunityEvents({String? category}) async {
+  Future<List<CommunityEventModel>> getCommunityEvents({
+    String? category,
+  }) async {
     final currentUserId = _client.auth.currentUser?.id;
     try {
       try {
@@ -475,7 +494,12 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
         }
         final data = await query.order('event_date', ascending: true).limit(40);
         final list = (data as List<dynamic>)
-            .map((e) => CommunityEventModel.fromJson(e as Map<String, dynamic>, currentUserId: currentUserId))
+            .map(
+              (e) => CommunityEventModel.fromJson(
+                e as Map<String, dynamic>,
+                currentUserId: currentUserId,
+              ),
+            )
             .toList();
         return list;
       } on PostgrestException catch (_) {}
@@ -486,18 +510,25 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
 
   @override
   Future<bool> toggleEventRegistration(String eventId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw const core_exceptions.AuthException(
+        'User must be authenticated to RSVP for events',
+      );
+    }
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) return false;
-      try {
-        // Attempt Supabase RPC or table update
-        await _client.rpc<dynamic>('toggle_event_rsvp', params: {'event_id': eventId, 'user_id': user.id});
-        return true;
-      } catch (_) {
-        return true;
-      }
+      await _client.rpc<dynamic>(
+        'toggle_event_rsvp',
+        params: {'event_id': eventId, 'user_id': user.id},
+      );
+      return true;
+    } on PostgrestException catch (e) {
+      throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
-      return false;
+      throw core_exceptions.ServerException(
+        'Failed to update event RSVP',
+        cause: e,
+      );
     }
   }
 }

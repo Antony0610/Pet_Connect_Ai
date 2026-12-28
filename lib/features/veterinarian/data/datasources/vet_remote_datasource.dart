@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 abstract class VetRemoteDataSource {
   Future<List<VetClinicModel>> getVetClinics();
   Future<VetClinicModel> createVetClinic(VetClinicModel clinic);
+  Future<VetClinicModel> updateVetClinic(VetClinicModel clinic);
 
   Future<List<AppointmentModel>> getAppointments({
     String? vetId,
@@ -90,6 +91,30 @@ class VetRemoteDataSourceImpl implements VetRemoteDataSource {
       );
     } catch (e) {
       throw ServerException('Failed to create clinic: $e');
+    }
+  }
+
+  @override
+  Future<VetClinicModel> updateVetClinic(VetClinicModel clinic) async {
+    try {
+      final json = clinic.toJson()
+        ..remove('id')
+        ..remove('created_at');
+      json['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      final response = await _client
+          .from('vet_clinics')
+          .update(json)
+          .eq('id', clinic.id)
+          .select()
+          .single();
+      return VetClinicModel.fromJson(response);
+    } on PostgrestException catch (e) {
+      throw ServerException(
+        e.message,
+        statusCode: int.tryParse(e.code ?? '500'),
+      );
+    } catch (e) {
+      throw ServerException('Failed to update clinic: $e');
     }
   }
 

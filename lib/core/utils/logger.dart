@@ -10,6 +10,7 @@ import 'package:petconnect_ai/core/config/app_config.dart';
 class AppLogger {
   AppLogger({required bool isDebuggable})
     : _logger = Logger(
+        level: isDebuggable ? Level.trace : Level.error,
         filter: isDebuggable
             ? DevelopmentFilter()
             : ProductionFilter(), // prod: error+ only

@@ -61,31 +61,9 @@ class PetEmergencyQrModal extends ConsumerWidget {
     final ownerName = profileAsync.valueOrNull?.fullName ?? 'Pet Owner';
     final ownerEmail = profileAsync.valueOrNull?.email ?? 'emergency@petconnect.ai';
     final ownerPhone = profileAsync.valueOrNull?.phone?.trim();
-    final ageStr = pet.dateOfBirth != null
-        ? '${(DateTime.now().difference(pet.dateOfBirth!).inDays / 365).toStringAsFixed(1)} yrs'
-        : 'Adult';
-
-    final cleanImg = (pet.imageUrl != null &&
-            (pet.imageUrl!.startsWith('http://') || pet.imageUrl!.startsWith('https://')) &&
-            !pet.imageUrl!.startsWith('data:') &&
-            pet.imageUrl!.length < 250)
-        ? pet.imageUrl!
-        : '';
-
-    // Direct camera-scannable live emergency URL with comprehensive clinical query fallbacks
-    final qrPayload = Uri.parse('${Env.webBaseUrl}/emergency/${pet.id}').replace(
-      queryParameters: {
-        'name': pet.name,
-        'species': pet.species,
-        'breed': pet.breed ?? 'Standard Breed',
-        'owner': ownerName,
-        if (ownerPhone != null && ownerPhone.isNotEmpty) 'phone': ownerPhone,
-        if (pet.microchipId != null && pet.microchipId!.isNotEmpty) 'microchip': pet.microchipId!,
-        'health': pet.healthStatus,
-        'age': ageStr,
-        if (pet.weightKg != null) 'weight': '${pet.weightKg} kg',
-        if (cleanImg.isNotEmpty) 'img': cleanImg,
-      },
+    // Opaque server-resolved ID only — avoid leaking owner PII or forgeable fields in QR URL.
+    final qrPayload = Uri.parse(
+      '${Env.webBaseUrl}/emergency/${Uri.encodeComponent(pet.id)}',
     ).toString();
 
     return Container(

@@ -98,7 +98,6 @@ class _AppTextFieldState extends State<AppTextField> {
 
   void _clear() {
     _controller.clear();
-    widget.onChanged?.call('');
   }
 
   Widget? _buildIconWidget(dynamic icon) {

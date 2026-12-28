@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { 
   KeyRound, 
-  Lock, 
   Eye, 
   EyeOff, 
   CheckCircle2, 
   AlertCircle, 
   ArrowLeft, 
-  Mail, 
-  ShieldCheck, 
-  Sparkles,
-  ExternalLink
+  Mail
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
@@ -32,42 +28,44 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isUpdated, setIsUpdated] = useState(false);
 
-  // Check for recovery token in URL hash / query / Supabase session
+  // Check for Supabase recovery event and scrub tokens from URL/history immediately
   useEffect(() => {
     let active = true;
     const hash = window.location.hash;
     const search = window.location.search;
+    const isRecoveryLink =
+      hash.includes('type=recovery') || search.includes('type=recovery');
 
-    if (
-      hash.includes('type=recovery') ||
-      hash.includes('access_token') ||
-      search.includes('code=')
-    ) {
+    if (isRecoveryLink) {
       setMode('update');
     }
 
-    // Subscribe synchronously so React properly unsubscribes on unmount
+    const scrubUrl = () => {
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState(null, '', '/reset-password');
+      }
+    };
+
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      (event, session) => {
+      (event) => {
         if (!active) return;
-        if (
-          event === 'PASSWORD_RECOVERY' ||
-          (session && hash.includes('type=recovery'))
-        ) {
+        if (event === 'PASSWORD_RECOVERY') {
           setMode('update');
+          scrubUrl();
         }
       },
     );
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      if (
-        data.session &&
-        (hash.includes('type=recovery') || hash.includes('access_token'))
-      ) {
-        setMode('update');
-      }
-    }).catch(() => {});
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        if (data.session && isRecoveryLink) {
+          setMode('update');
+          scrubUrl();
+        }
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -79,8 +77,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
   const getPasswordStrength = (pass: string) => {
     if (!pass) return { score: 0, label: '', color: 'transparent' };
     let score = 0;
-    if (pass.length >= 6) score++;
-    if (pass.length >= 10) score++;
+    if (pass.length >= 8) score++;
+    if (pass.length >= 12) score++;
     if (/[A-Z]/.test(pass)) score++;
     if (/[0-9]/.test(pass)) score++;
     if (/[^A-Za-z0-9]/.test(pass)) score++;
@@ -112,9 +110,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
       });
 
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg('Unable to send a reset email right now. Please try again later.');
       } else {
-        setSuccessMsg(`A secure password reset link has been dispatched to ${trimmed}. Please check your inbox (and spam folder) and click the link to set your new password.`);
+        setSuccessMsg(
+          'If an account exists for that email address, a password reset link has been sent. Please check your inbox and spam folder.',
+        );
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'An unexpected error occurred. Please try again.');
@@ -129,8 +129,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (newPassword.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    if (newPassword.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
       return;
     }
 
@@ -154,6 +154,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
             particleCount: 100,
             spread: 80,
             origin: { y: 0.6 },
+            disableForReducedMotion: true,
             colors: ['#0F4C3A', '#9A6F22', '#5CC4A0', '#FCFBF7'],
           });
         } catch (_) {}
@@ -363,8 +364,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
-                    placeholder="Enter at least 6 characters"
+                    minLength={8}
+                    placeholder="Enter at least 8 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     style={{
@@ -381,6 +382,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
                     style={{
                       position: 'absolute',
                       right: '12px',
@@ -426,7 +429,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   <input
                     type={showConfirm ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
                     placeholder="Re-enter your new password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -444,6 +447,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   <button
                     type="button"
                     onClick={() => setShowConfirm(!showConfirm)}
+                    aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-pressed={showConfirm}
                     style={{
                       position: 'absolute',
                       right: '12px',
@@ -539,25 +544,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                 }}
               >
-                {loading ? 'Dispatched Request...' : 'Send Secure Reset Link'}
+                {loading ? 'Sending Request...' : 'Send Secure Reset Link'}
               </button>
-
-              <div style={{ marginTop: '20px', textAlign: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => setMode('update')}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                  }}
-                >
-                  Already have a recovery link or token? Click here to enter new password.
-                </button>
-              </div>
             </form>
           )}
         </div>

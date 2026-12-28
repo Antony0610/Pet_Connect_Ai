@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import 'package:petconnect_ai/core/theme/portal_theme.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
@@ -12,6 +13,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
+import 'package:petconnect_ai/features/pet_owner/domain/services/pet_health_summary_service.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/health_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/widgets.dart';
@@ -30,11 +32,11 @@ import 'package:petconnect_ai/shared/widgets/widgets.dart';
 ///
 /// Uses real backend data exclusively:
 /// - [petsProvider] for the pet hero card
+/// - [petHealthSummaryProvider] for real computed health status
+/// - [upcomingAppointmentProvider] for the next scheduled vet visit
 /// - [currentUserProfileProvider] for the user avatar
-/// - [registeredCollarsProvider] for real battery/collar status
+/// - [registeredCollarsProvider] for real battery/collar status (matched strictly per pet)
 /// - [collarActivitySummariesProvider] for today's step count
-/// - [_recentNotificationsProvider] for the activity timeline
-/// - [_dailyInsightProvider] for the AI daily insight
 ///
 /// ZERO dummy/mock data — all unavailable data shows honest empty states.
 class HomeDashboardScreen extends ConsumerStatefulWidget {
@@ -45,10 +47,7 @@ class HomeDashboardScreen extends ConsumerStatefulWidget {
       _HomeDashboardScreenState();
 }
 
-class _HomeDashboardScreenState
-    extends ConsumerState<HomeDashboardScreen> {
-  int _selectedPetIndex = 0;
-
+class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = PortalPalettes.of(AppPortal.petOwner);
@@ -56,12 +55,14 @@ class _HomeDashboardScreenState
     final isWide = AppBreakpoints.isDesktop(width);
     final margin = _horizontalMargin(width);
 
-    // Pre-warm health data for instant zero-lag screen transitions
+    // Pre-warm health & appointment data for instant zero-lag screen transitions
     ref.listen<Pet?>(selectedPetProvider, (_, pet) {
       if (pet != null) {
         ref.read(vaccinationsProvider(pet.id));
         ref.read(healthRecordsProvider(pet.id));
+        ref.read(treatmentPlansProvider(pet.id));
         ref.read(petWeightLogsProvider(pet.id));
+        ref.read(petAppointmentsProvider(pet.id));
       }
     });
 
@@ -113,10 +114,11 @@ class _HomeDashboardScreenState
         ),
         data: (pets) {
           final selectedPetId = ref.watch(selectedPetIdProvider);
+          var safeIndex = 0;
           if (selectedPetId != null && pets.isNotEmpty) {
             final foundIndex = pets.indexWhere((p) => p.id == selectedPetId);
-            if (foundIndex != -1 && foundIndex != _selectedPetIndex) {
-              _selectedPetIndex = foundIndex;
+            if (foundIndex != -1) {
+              safeIndex = foundIndex;
             }
           } else if (pets.isNotEmpty && selectedPetId == null) {
             // Initialize global selected pet ID with first pet
@@ -126,11 +128,6 @@ class _HomeDashboardScreenState
               }
             });
           }
-
-          // Clamp so index stays valid after a pet is deleted.
-          final safeIndex = pets.isEmpty
-              ? 0
-              : _selectedPetIndex.clamp(0, pets.length - 1);
 
           return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
@@ -158,7 +155,6 @@ class _HomeDashboardScreenState
   }
 
   void _onSelectPet(List<Pet> pets, int index) {
-    setState(() => _selectedPetIndex = index);
     if (index >= 0 && index < pets.length) {
       ref.read(selectedPetIdProvider.notifier).state = pets[index].id;
     }
@@ -286,9 +282,40 @@ class _HeroPetCard extends ConsumerWidget {
 
     final collars = collarsAsync.valueOrNull ?? [];
     final matchingCollars = collars.where((c) => c.petId == pet.id);
-    final CollarDevice? linkedCollar = matchingCollars.isNotEmpty
-        ? matchingCollars.first
-        : (collars.isNotEmpty ? collars.first : null);
+    // Strict per-pet matching — never show another pet's collar.
+    final CollarDevice? linkedCollar =
+        matchingCollars.isNotEmpty ? matchingCollars.first : null;
+
+    final healthSummaryAsync = ref.watch(petHealthSummaryProvider(pet));
+    final (healthLabel, healthTone, healthIcon) = healthSummaryAsync.when(
+      loading: () => (
+        'Health: Checking…',
+        _StatusTone.muted,
+        Icons.health_and_safety_outlined,
+      ),
+      error: (_, __) => (
+        'Health: Unavailable',
+        _StatusTone.muted,
+        Icons.health_and_safety_outlined,
+      ),
+      data: (summary) {
+        final tone = switch (summary.tier) {
+          PetHealthTier.healthy => _StatusTone.positive,
+          PetHealthTier.boosterDueSoon ||
+          PetHealthTier.underCare => _StatusTone.warning,
+          PetHealthTier.attentionNeeded => _StatusTone.danger,
+          PetHealthTier.setupNeeded => _StatusTone.muted,
+        };
+        final icon = switch (summary.tier) {
+          PetHealthTier.healthy => Icons.verified_rounded,
+          PetHealthTier.boosterDueSoon => Icons.event_available_rounded,
+          PetHealthTier.underCare => Icons.medical_information_rounded,
+          PetHealthTier.attentionNeeded => Icons.warning_amber_rounded,
+          PetHealthTier.setupNeeded => Icons.assignment_outlined,
+        };
+        return ('Health: ${summary.label}', tone, icon);
+      },
+    );
 
     final collarLabel = linkedCollar == null
         ? 'No collar connected'
@@ -363,15 +390,19 @@ class _HeroPetCard extends ConsumerWidget {
                         runSpacing: AppSpacing.xs,
                         children: [
                           _StatusPill(
-                            icon: Icons.favorite,
-                            label: 'Health: ${_cap(pet.healthStatus)}',
+                            icon: healthIcon,
+                            label: healthLabel,
+                            tone: healthTone,
+                            onTap: () => context.push(RoutePaths.ownerHealth),
                           ),
                           _StatusPill(
                             icon: linkedCollar != null
                                 ? Icons.wifi
                                 : Icons.wifi_off,
                             label: collarLabel,
-                            muted: linkedCollar == null,
+                            tone: linkedCollar != null
+                                ? _StatusTone.positive
+                                : _StatusTone.muted,
                           ),
                         ],
                       ),
@@ -385,14 +416,12 @@ class _HeroPetCard extends ConsumerWidget {
       ),
     );
   }
-
-  static String _cap(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
+enum _StatusTone { positive, warning, danger, muted }
+
 class _HeroPetImage extends StatelessWidget {
-  const _HeroPetImage(
-      {required this.imageUrl, required this.size});
+  const _HeroPetImage({required this.imageUrl, required this.size});
 
   final String? imageUrl;
   final double size;
@@ -406,16 +435,16 @@ class _HeroPetImage extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.3),
-            width: 3),
+          color: scheme.outlineVariant.withValues(alpha: 0.3),
+          width: 3,
+        ),
       ),
       child: ClipOval(
         child: imageUrl != null && imageUrl!.isNotEmpty
             ? Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    _placeholder(scheme, size),
+                errorBuilder: (_, __, ___) => _placeholder(scheme, size),
               )
             : _placeholder(scheme, size),
       ),
@@ -457,10 +486,7 @@ class _PetSwitcher extends StatelessWidget {
             isActive: i == selectedIndex,
             onTap: () => onSelect(i),
           ),
-        // Add-pet chip
-        _AddPetChip(
-          onTap: () => context.push(RoutePaths.ownerPetAdd),
-        ),
+        _AddPetChip(onTap: () => context.push(RoutePaths.ownerPetAdd)),
       ],
     );
   }
@@ -491,8 +517,7 @@ class _PetSwitcherChip extends StatelessWidget {
         side: isActive
             ? BorderSide.none
             : BorderSide(
-                color:
-                    scheme.outlineVariant.withValues(alpha: 0.30),
+                color: scheme.outlineVariant.withValues(alpha: 0.30),
               ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -500,17 +525,20 @@ class _PetSwitcherChip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _ChipAvatar(
-                  imageUrl: pet.imageUrl, dimmed: !isActive),
+              _ChipAvatar(imageUrl: pet.imageUrl, dimmed: !isActive),
               AppSpacing.hGapXs,
               Text(
                 pet.name,
-                style: context.textTheme.labelLarge
-                    ?.copyWith(color: fg, fontWeight: FontWeight.w600),
+                style: context.textTheme.labelLarge?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -531,24 +559,27 @@ class _AddPetChip extends StatelessWidget {
       color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.brPill,
-        side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.30)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.30)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add, size: AppIconSizes.xs,
-                  color: scheme.primary),
+              Icon(Icons.add, size: AppIconSizes.xs, color: scheme.primary),
               AppSpacing.hGapXs,
-              Text('Add',
-                  style: context.textTheme.labelLarge
-                      ?.copyWith(color: scheme.primary)),
+              Text(
+                'Add',
+                style: context.textTheme.labelLarge?.copyWith(
+                  color: scheme.primary,
+                ),
+              ),
             ],
           ),
         ),
@@ -572,56 +603,80 @@ class _ChipAvatar extends StatelessWidget {
       opacity: dimmed ? 0.6 : 1.0,
       child: ClipOval(
         child: imageUrl != null && imageUrl!.isNotEmpty
-            ? Image.network(imageUrl!,
-                width: _size, height: _size, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    _placeholder(scheme))
+            ? Image.network(
+                imageUrl!,
+                width: _size,
+                height: _size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _placeholder(scheme),
+              )
             : _placeholder(scheme),
       ),
     );
   }
 
   Widget _placeholder(ColorScheme scheme) => Container(
-    width: _size,
-    height: _size,
-    color: scheme.secondaryContainer,
-    child: Icon(Icons.pets_rounded,
-        size: _size * 0.5,
-        color: scheme.onSecondaryContainer),
-  );
+        width: _size,
+        height: _size,
+        color: scheme.secondaryContainer,
+        child: Icon(
+          Icons.pets_rounded,
+          size: _size * 0.5,
+          color: scheme.onSecondaryContainer,
+        ),
+      );
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill(
-      {required this.icon, required this.label, this.muted = false});
+  const _StatusPill({
+    required this.icon,
+    required this.label,
+    this.tone = _StatusTone.positive,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
-  final bool muted;
+  final _StatusTone tone;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = PortalPalettes.of(AppPortal.petOwner);
     final brightness = context.theme.brightness;
     final scheme = context.colorScheme;
-    final container = muted
-        ? scheme.surfaceContainerHighest
-        : palette.accentContainer(brightness);
-    final onContainer = muted
-        ? scheme.onSurfaceVariant
-        : palette.onAccentContainer(brightness);
+    final (container, onContainer, borderColor) = switch (tone) {
+      _StatusTone.positive => (
+          palette.accentContainer(brightness),
+          palette.onAccentContainer(brightness),
+          palette.accent.withValues(alpha: 0.22),
+        ),
+      _StatusTone.warning => (
+          scheme.tertiaryContainer,
+          scheme.onTertiaryContainer,
+          scheme.tertiary.withValues(alpha: 0.28),
+        ),
+      _StatusTone.danger => (
+          scheme.errorContainer,
+          scheme.onErrorContainer,
+          scheme.error.withValues(alpha: 0.30),
+        ),
+      _StatusTone.muted => (
+          scheme.surfaceContainerHighest,
+          scheme.onSurfaceVariant,
+          scheme.outline.withValues(alpha: 0.15),
+        ),
+    };
 
-    return Container(
+    final pill = Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm, vertical: AppSpacing.base),
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.base,
+      ),
       decoration: BoxDecoration(
         color: container,
         borderRadius: AppRadius.brPill,
-        border: Border.all(
-          color: muted
-              ? scheme.outline.withValues(alpha: 0.15)
-              : palette.accent.withValues(alpha: 0.20),
-        ),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -642,6 +697,15 @@ class _StatusPill extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return pill;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap!();
+      },
+      child: pill,
+    );
   }
 }
 
@@ -661,9 +725,19 @@ class _TodaySummary extends ConsumerWidget {
 
     final collars = collarsAsync.valueOrNull ?? [];
     final matchingCollars = collars.where((c) => c.petId == selectedPet?.id);
-    final CollarDevice? collar = matchingCollars.isNotEmpty
-        ? matchingCollars.first
-        : (collars.isNotEmpty ? collars.first : null);
+    // Strict per-pet matching — never show another pet's collar battery or steps.
+    final CollarDevice? collar =
+        matchingCollars.isNotEmpty ? matchingCollars.first : null;
+
+    final upcomingAppt = selectedPet != null
+        ? ref.watch(upcomingAppointmentProvider(selectedPet.id))
+        : null;
+    final nextVaccineDue = selectedPet != null
+        ? ref
+            .watch(petHealthSummaryProvider(selectedPet))
+            .valueOrNull
+            ?.nextVaccineDueDate
+        : null;
 
     // Battery
     final batteryValue =
@@ -713,13 +787,38 @@ class _TodaySummary extends ConsumerWidget {
           : 'No collar connected',
       onTap: () => context.push(RoutePaths.ownerCollar),
     );
+    final String apptLabel;
+    final String apptValue;
+    final String apptSub;
+    if (upcomingAppt != null) {
+      apptLabel = 'Next Appt';
+      apptValue = DateFormat('MMM d').format(upcomingAppt.appointmentDate);
+      apptSub = (upcomingAppt.vetName?.isNotEmpty == true)
+          ? upcomingAppt.vetName!
+          : (upcomingAppt.reason?.isNotEmpty == true
+              ? upcomingAppt.reason!
+              : 'Scheduled visit');
+    } else if (nextVaccineDue != null) {
+      apptLabel = 'Vax Due';
+      apptValue = DateFormat('MMM d').format(nextVaccineDue);
+      apptSub = 'Upcoming booster';
+    } else {
+      apptLabel = 'Next Appt';
+      apptValue = '—';
+      apptSub = 'Tap to schedule';
+    }
+
     final Widget apptCard = _StatCard(
-      icon: Icons.calendar_month,
+      icon: upcomingAppt != null
+          ? Icons.calendar_month
+          : (nextVaccineDue != null
+              ? Icons.vaccines_rounded
+              : Icons.calendar_month),
       accent: scheme.secondary,
-      label: 'Next Appt',
-      value: '—',
-      sub: 'No appointments',
-      onTap: () => context.push(RoutePaths.ownerHealthTimeline),
+      label: apptLabel,
+      value: apptValue,
+      sub: apptSub,
+      onTap: () => context.push(RoutePaths.ownerHealth),
     );
 
     if (isRow) {

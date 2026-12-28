@@ -16,10 +16,10 @@ extension StringExtensions on String {
   /// Basic email validation (format only).
   bool get isValidEmail {
     final regex = RegExp(
-      r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
-      r'[a-zA-Z0-9]+\.[a-zA-Z]+',
+      r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+      r'[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$',
     );
-    return regex.hasMatch(this);
+    return regex.hasMatch(trim());
   }
 
   /// Basic phone validation (digits only, 10-15 chars).
@@ -30,7 +30,9 @@ extension StringExtensions on String {
 
   /// Truncates to [maxLength] and appends [ellipsis] if needed.
   String truncate(int maxLength, {String ellipsis = '...'}) {
+    if (maxLength <= 0) return '';
     if (length <= maxLength) return this;
+    if (maxLength <= ellipsis.length) return substring(0, maxLength);
     return '${substring(0, maxLength - ellipsis.length)}$ellipsis';
   }
 }

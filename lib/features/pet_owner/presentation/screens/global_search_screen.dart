@@ -55,6 +55,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   List<String> _recentSearches = [];
   List<SearchResultItem> _searchResults = [];
+  String? _searchError;
 
   static const String _historyKey = 'global_search_history_v2';
 
@@ -104,6 +105,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     if (query.trim().isEmpty) {
       setState(() {
         _searchResults = [];
+        _searchError = null;
         _isLoading = false;
       });
       return;
@@ -114,10 +116,28 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     });
   }
 
+  String _sanitizeFilterTerm(String raw) {
+    return raw.replaceAll(RegExp(r'[,().*\\_%]'), ' ').trim();
+  }
+
   Future<void> _performSearch(String query) async {
-    setState(() => _isLoading = true);
+    final safeQuery = _sanitizeFilterTerm(query);
+    if (safeQuery.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _searchError = null;
+        _isLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _searchError = null;
+    });
     final supabase = ref.read(supabaseClientProvider);
     final results = <SearchResultItem>[];
+    final failedSections = <String>[];
 
     try {
       // 1. Search Pets
@@ -125,7 +145,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         final petsRes = await supabase
             .from('pets')
             .select()
-            .or('name.ilike.%$query%,breed.ilike.%$query%,species.ilike.%$query%')
+            .or('name.ilike.%$safeQuery%,breed.ilike.%$safeQuery%,species.ilike.%$safeQuery%')
             .limit(5);
 
         for (final p in petsRes as List) {
@@ -143,14 +163,16 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             ),
           );
         }
-      } catch (_) {}
+      } catch (_) {
+        failedSections.add('companions');
+      }
 
       // 2. Search Community Posts
       try {
         final postsRes = await supabase
             .from('community_posts')
             .select()
-            .or('title.ilike.%$query%,content.ilike.%$query%')
+            .or('title.ilike.%$safeQuery%,content.ilike.%$safeQuery%')
             .limit(5);
 
         for (final p in postsRes as List) {
@@ -167,14 +189,16 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             ),
           );
         }
-      } catch (_) {}
+      } catch (_) {
+        failedSections.add('community');
+      }
 
       // 3. Search Medical Records
       try {
         final recordsRes = await supabase
             .from('health_records')
             .select()
-            .or('title.ilike.%$query%,diagnosis.ilike.%$query%,veterinarian_name.ilike.%$query%')
+            .or('title.ilike.%$safeQuery%,diagnosis.ilike.%$safeQuery%,veterinarian_name.ilike.%$safeQuery%')
             .limit(5);
 
         for (final r in recordsRes as List) {
@@ -191,14 +215,16 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             ),
           );
         }
-      } catch (_) {}
+      } catch (_) {
+        failedSections.add('health records');
+      }
 
       // 4. Search Lost Pet Alerts
       try {
         final alertsRes = await supabase
             .from('lost_pet_alerts')
             .select()
-            .or('pet_name.ilike.%$query%,last_seen_location.ilike.%$query%')
+            .or('last_seen_location.ilike.%$safeQuery%,description.ilike.%$safeQuery%')
             .limit(5);
 
         for (final a in alertsRes as List) {
@@ -206,21 +232,25 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
           results.add(
             SearchResultItem(
               id: m['id'].toString(),
-              title: 'Lost Alert: ${m['pet_name'] ?? 'Pet'}',
+              title: 'Lost Alert: ${m['last_seen_location'] ?? 'Community Alert'}',
               category: 'Lost & Found',
               icon: Icons.warning_amber_rounded,
-              snippet: 'Last seen: ${m['last_seen_location'] ?? 'Area'} • Status: ${m['status'] ?? 'Active'}',
+              snippet: '${m['description'] ?? 'Active alert'} • Status: ${m['alert_status'] ?? 'ACTIVE'}',
               color: AppColors.lightError,
               route: RoutePaths.ownerCommunitySightings,
             ),
           );
         }
-      } catch (_) {}
-    } catch (_) {
+      } catch (_) {
+        failedSections.add('lost alerts');
+      }
     } finally {
       if (mounted) {
         setState(() {
           _searchResults = results;
+          _searchError = failedSections.isEmpty
+              ? null
+              : 'Could not search ${failedSections.join(', ')}. Showing available results.';
           _isLoading = false;
         });
       }
@@ -318,6 +348,23 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (_searchController.text.isNotEmpty) ...[
+                  if (_searchError != null) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: colorScheme.errorContainer,
+                        borderRadius: AppRadius.brSm,
+                      ),
+                      child: Text(
+                        _searchError!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
                   Text(
                     'Search Results (${filteredResults.length})',
                     style: theme.textTheme.titleMedium?.copyWith(

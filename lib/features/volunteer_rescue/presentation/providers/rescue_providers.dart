@@ -100,11 +100,12 @@ double calculateDistanceKm(
   double lon2,
 ) {
   const p = 0.017453292519943295; // Math.PI / 180
-  final a = 0.5 -
-      math.cos((lat2 - lat1) * p) / 2 +
-      math.cos(lat1 * p) *
-          math.cos(lat2 * p) *
-          (1 - math.cos((lon2 - lon1) * p)) /
-          2;
+  final a = (0.5 -
+          math.cos((lat2 - lat1) * p) / 2 +
+          math.cos(lat1 * p) *
+              math.cos(lat2 * p) *
+              (1 - math.cos((lon2 - lon1) * p)) /
+              2)
+      .clamp(0.0, 1.0);
   return 12742 * math.asin(math.sqrt(a)); // 2 * R; R = 6371 km
 }

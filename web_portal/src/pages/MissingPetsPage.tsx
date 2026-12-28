@@ -52,6 +52,7 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
   const loadAlerts = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
+    setOwnerUserId(null);
     const params = new URLSearchParams(window.location.search);
     let alertId = params.get('id') || params.get('alert_id');
 
@@ -208,6 +209,11 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
         if (insertErr) {
           throw new Error(insertErr.message);
         }
+        sent = true;
+      }
+
+      if (!sent) {
+        throw new Error('Unable to record sighting for this alert ID. Please retry or contact the guardian directly.');
       }
 
       if (ownerUserId) {

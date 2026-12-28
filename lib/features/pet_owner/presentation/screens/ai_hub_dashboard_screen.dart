@@ -133,19 +133,26 @@ class _AssistantHero extends ConsumerWidget {
                 Row(
                   children: [
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
                         borderRadius: AppRadius.brPill,
                         border: Border.all(
-                            color: const Color(0xFF06B6D4), width: 1),
+                          color: const Color(0xFF06B6D4),
+                          width: 1,
+                        ),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_awesome,
-                              size: 12, color: Color(0xFF06B6D4)),
+                          Icon(
+                            Icons.auto_awesome,
+                            size: 12,
+                            color: Color(0xFF06B6D4),
+                          ),
                           SizedBox(width: 4),
                           Text(
                             '3D Companion Active',
@@ -170,8 +177,8 @@ class _AssistantHero extends ConsumerWidget {
                 ),
                 AppSpacing.vGapXs,
                 Text(
-                  "I've analyzed $petName's latest health data. Everything looks "
-                  'fantastic today!',
+                  'Ask about care, vaccines, nutrition, or symptom guidance '
+                  'for $petName.',
                   style: context.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -184,8 +191,8 @@ class _AssistantHero extends ConsumerWidget {
                     icon: Icons.smart_toy_rounded,
                     size: isMobile ? AppButtonSize.small : AppButtonSize.medium,
                     borderRadius: AppRadius.brPill,
-                    backgroundColor: const Color(0xFF0F766E),
-                    textColor: Colors.white,
+                    backgroundColor: scheme.primary,
+                    textColor: scheme.onPrimary,
                     onPressed: () => context.goNamed(RouteNames.ownerAiChat),
                   ),
                 ),
@@ -193,13 +200,14 @@ class _AssistantHero extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          // 3D Mascot Companion Avatar with Live Floating, Waving & Emotes
+          // Smooth 3D Mascot Companion with discoverable switcher badge
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: AiMascotCompanion(
-              size: AppBreakpoints.isMobile(context.screenWidth) ? 56 : 82,
+              size: AppBreakpoints.isMobile(context.screenWidth) ? 60 : 80,
               showSpeechBubble: true,
               showSwitcherBadge: true,
+              enableHero: false,
               onTap: () => context.goNamed(RouteNames.ownerAiChat),
             ),
           ),
@@ -283,7 +291,9 @@ String _formatActivityLocalTime(DateTime utcDateTime) {
   final now = DateTime.now();
   final diff = now.difference(local);
 
-  final hour = local.hour == 0 ? 12 : (local.hour > 12 ? local.hour - 12 : local.hour);
+  final hour = local.hour == 0
+      ? 12
+      : (local.hour > 12 ? local.hour - 12 : local.hour);
   final minute = local.minute.toString().padLeft(2, '0');
   final ampm = local.hour >= 12 ? 'PM' : 'AM';
   final timeOfDay = '$hour:$minute $ampm';
@@ -292,12 +302,29 @@ String _formatActivityLocalTime(DateTime utcDateTime) {
     return 'Just now';
   } else if (diff.inMinutes < 60) {
     return '${diff.inMinutes}m ago';
-  } else if (local.year == now.year && local.month == now.month && local.day == now.day) {
+  } else if (local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day) {
     return timeOfDay;
-  } else if (local.year == now.year && local.month == now.month && local.day == now.day - 1) {
+  } else if (local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day - 1) {
     return 'Yesterday, $timeOfDay';
   } else {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[local.month - 1]} ${local.day}, $timeOfDay';
   }
 }
@@ -556,71 +583,88 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains theobromine & caffeine. Causes tachycardia, tremors, seizures, and can be fatal. Dark chocolate is especially hazardous.',
-      firstAid: 'Emergency vet intervention required. Measure estimated grams & cocoa % consumed.',
+      summary:
+          'Contains theobromine & caffeine. Causes tachycardia, tremors, seizures, and can be fatal. Dark chocolate is especially hazardous.',
+      firstAid:
+          'Emergency vet intervention required. Measure estimated grams & cocoa % consumed.',
     ),
     'grapes': _ToxicityInfo(
       name: 'Grapes & Raisins',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Highly nephrotoxic even in tiny amounts. Can cause sudden acute renal (kidney) failure and anuria.',
-      firstAid: 'Urgent veterinary decontamination within 2 hours. Do not wait for symptoms to appear.',
+      summary:
+          'Highly nephrotoxic even in tiny amounts. Can cause sudden acute renal (kidney) failure and anuria.',
+      firstAid:
+          'Urgent veterinary decontamination within 2 hours. Do not wait for symptoms to appear.',
     ),
     'xylitol': _ToxicityInfo(
       name: 'Xylitol (Birch Sweetener)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs (Severe)',
-      summary: 'Common in sugar-free gum, peanut butter, and baked goods. Triggers massive insulin release, hypoglycemia, and liver failure.',
-      firstAid: 'CRITICAL EMERGENCY! Rush companion to nearest clinic immediately for IV dextrose.',
+      summary:
+          'Common in sugar-free gum, peanut butter, and baked goods. Triggers massive insulin release, hypoglycemia, and liver failure.',
+      firstAid:
+          'CRITICAL EMERGENCY! Rush companion to nearest clinic immediately for IV dextrose.',
     ),
     'onions': _ToxicityInfo(
       name: 'Onions, Garlic & Chives',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains N-propyl disulfide which causes oxidative damage to red blood cells, leading to hemolytic anemia and Heinz body formation.',
-      firstAid: 'Monitor for pale gums, dark red urine, or lethargy. Seek veterinary care.',
+      summary:
+          'Contains N-propyl disulfide which causes oxidative damage to red blood cells, leading to hemolytic anemia and Heinz body formation.',
+      firstAid:
+          'Monitor for pale gums, dark red urine, or lethargy. Seek veterinary care.',
     ),
     'macadamia': _ToxicityInfo(
       name: 'Macadamia Nuts',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs',
-      summary: 'Causes severe muscle weakness, hind-limb paresis, hyperthermia, tremors, and severe vomiting.',
-      firstAid: 'Clinical decontamination and supportive care with veterinary monitoring.',
+      summary:
+          'Causes severe muscle weakness, hind-limb paresis, hyperthermia, tremors, and severe vomiting.',
+      firstAid:
+          'Clinical decontamination and supportive care with veterinary monitoring.',
     ),
     'alcohol': _ToxicityInfo(
       name: 'Alcohol & Hops',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Causes acute ethanol intoxication, metabolic acidosis, respiratory depression, hypothermia, and cardiac arrest.',
-      firstAid: 'Keep warm, ensure open airway, and seek immediate veterinary emergency care.',
+      summary:
+          'Causes acute ethanol intoxication, metabolic acidosis, respiratory depression, hypothermia, and cardiac arrest.',
+      firstAid:
+          'Keep warm, ensure open airway, and seek immediate veterinary emergency care.',
     ),
     'caffeine': _ToxicityInfo(
       name: 'Coffee & Energy Drinks',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Methylxanthines stimulate central nervous system and cardiac tissue, resulting in dangerous arrhythmias.',
-      firstAid: 'Do not induce vomiting at home. Bring container to emergency clinic.',
+      summary:
+          'Methylxanthines stimulate central nervous system and cardiac tissue, resulting in dangerous arrhythmias.',
+      firstAid:
+          'Do not induce vomiting at home. Bring container to emergency clinic.',
     ),
     'bread dough': _ToxicityInfo(
       name: 'Raw Yeast Bread Dough',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Expands inside the warm stomach causing gastric bloat/rupture, while fermenting yeast produces life-threatening alcohol poisoning.',
-      firstAid: 'Emergency cold water gastric lavage and decompression by a veterinarian.',
+      summary:
+          'Expands inside the warm stomach causing gastric bloat/rupture, while fermenting yeast produces life-threatening alcohol poisoning.',
+      firstAid:
+          'Emergency cold water gastric lavage and decompression by a veterinarian.',
     ),
     'apple seeds': _ToxicityInfo(
       name: 'Apple Seeds & Cherry Pits',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contain amygdalin (cyanogenic glycoside) which releases toxic cyanide when chewed. Pits also pose obstruction risk.',
+      summary:
+          'Contain amygdalin (cyanogenic glycoside) which releases toxic cyanide when chewed. Pits also pose obstruction risk.',
       firstAid: 'Ensure apple flesh is always served seed-free and pitted.',
     ),
     'avocado': _ToxicityInfo(
@@ -628,71 +672,88 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats (Birds Lethal)',
-      summary: 'Contains persin (fungicidal toxin). High fat content triggers acute pancreatitis; the large pit is a major foreign body choking hazard.',
-      firstAid: 'Avoid feeding avocado flesh, skin, or pits to household companions.',
+      summary:
+          'Contains persin (fungicidal toxin). High fat content triggers acute pancreatitis; the large pit is a major foreign body choking hazard.',
+      firstAid:
+          'Avoid feeding avocado flesh, skin, or pits to household companions.',
     ),
     'dairy': _ToxicityInfo(
       name: 'Milk, Cheese & Dairy',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Most adult pets lack the lactase enzyme to break down milk sugars, resulting in acute diarrhea, abdominal cramping, and gas.',
-      firstAid: 'Offer small amounts of plain lactose-free probiotic Greek yogurt or pet-safe broth.',
+      summary:
+          'Most adult pets lack the lactase enzyme to break down milk sugars, resulting in acute diarrhea, abdominal cramping, and gas.',
+      firstAid:
+          'Offer small amounts of plain lactose-free probiotic Greek yogurt or pet-safe broth.',
     ),
     'salt': _ToxicityInfo(
       name: 'Table Salt & Salty Snacks',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Large ingestions trigger sodium ion toxicosis, excessive thirst, cerebral edema, and seizures.',
-      firstAid: 'Ensure constant access to fresh water; seek veterinary care if large amounts ingested.',
+      summary:
+          'Large ingestions trigger sodium ion toxicosis, excessive thirst, cerebral edema, and seizures.',
+      firstAid:
+          'Ensure constant access to fresh water; seek veterinary care if large amounts ingested.',
     ),
     'cooked bones': _ToxicityInfo(
       name: 'Cooked Poultry/Meat Bones',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Cooked bones become brittle and splinter into sharp shards, causing esophageal tears, stomach perforation, and intestinal blockages.',
-      firstAid: 'Never feed cooked bones. If swallowed, consult vet immediately; do NOT induce vomiting.',
+      summary:
+          'Cooked bones become brittle and splinter into sharp shards, causing esophageal tears, stomach perforation, and intestinal blockages.',
+      firstAid:
+          'Never feed cooked bones. If swallowed, consult vet immediately; do NOT induce vomiting.',
     ),
     'raw potato': _ToxicityInfo(
       name: 'Green / Raw Potatoes & Rhubarb',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contain solanine and soluble calcium oxalates which cause hypersalivation, tremors, and acute renal damage.',
-      firstAid: 'Only plain, fully cooked and peeled potatoes are safe in modest portions.',
+      summary:
+          'Contain solanine and soluble calcium oxalates which cause hypersalivation, tremors, and acute renal damage.',
+      firstAid:
+          'Only plain, fully cooked and peeled potatoes are safe in modest portions.',
     ),
     'citrus': _ToxicityInfo(
       name: 'Citrus, Lemons & Limes',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Essential oils (limonene, linalool) and psoralens cause severe digestive irritation and central nervous system depression in large quantities.',
-      firstAid: 'Avoid citrus fruits and peelings; offer safe fruits like blueberries or seedless watermelon.',
+      summary:
+          'Essential oils (limonene, linalool) and psoralens cause severe digestive irritation and central nervous system depression in large quantities.',
+      firstAid:
+          'Avoid citrus fruits and peelings; offer safe fruits like blueberries or seedless watermelon.',
     ),
     'apples': _ToxicityInfo(
       name: 'Apples (Flesh Slices)',
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Safe, crunchy, high in Vitamins A & C and dietary fiber. Cleans teeth and freshens breath.',
-      firstAid: 'Always remove seeds and core before serving in bite-sized slices.',
+      summary:
+          'Safe, crunchy, high in Vitamins A & C and dietary fiber. Cleans teeth and freshens breath.',
+      firstAid:
+          'Always remove seeds and core before serving in bite-sized slices.',
     ),
     'peanut butter': _ToxicityInfo(
       name: 'Peanut Butter (Xylitol-Free)',
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs',
-      summary: 'Nutritious source of protein and healthy fats. Verify ingredients label to ensure 100% xylitol-free.',
-      firstAid: 'Feed moderately as an occasional training treat or inside puzzle toys.',
+      summary:
+          'Nutritious source of protein and healthy fats. Verify ingredients label to ensure 100% xylitol-free.',
+      firstAid:
+          'Feed moderately as an occasional training treat or inside puzzle toys.',
     ),
     'blueberries': _ToxicityInfo(
       name: 'Blueberries',
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Superfood packed with antioxidants, fiber, and anthocyanins. Safe and low in calories.',
+      summary:
+          'Superfood packed with antioxidants, fiber, and anthocyanins. Safe and low in calories.',
       firstAid: 'Can be served fresh or frozen as healthy training rewards.',
     ),
     'carrots': _ToxicityInfo(
@@ -700,7 +761,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'High in beta-carotene and fiber. Great natural chew for dental stimulation and weight control.',
+      summary:
+          'High in beta-carotene and fiber. Great natural chew for dental stimulation and weight control.',
       firstAid: 'Serve raw in slices or steamed in bite-sized portions.',
     ),
     'pumpkin': _ToxicityInfo(
@@ -708,7 +770,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Rich in soluble fiber and moisture. Excellent natural remedy to firm loose stool or relieve mild constipation.',
+      summary:
+          'Rich in soluble fiber and moisture. Excellent natural remedy to firm loose stool or relieve mild constipation.',
       firstAid: 'Ensure 100% pure pumpkin with zero spices or pie fillings.',
     ),
     'watermelon': _ToxicityInfo(
@@ -716,7 +779,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: '92% water, high in Potassium and Vitamins A, B6, and C. Fantastic hydrating summer treat.',
+      summary:
+          '92% water, high in Potassium and Vitamins A, B6, and C. Fantastic hydrating summer treat.',
       firstAid: 'Remove all black seeds and green rind before feeding.',
     ),
     'cooked chicken': _ToxicityInfo(
@@ -724,8 +788,10 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.safe,
       category: _ToxicityCategory.foods,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Lean protein safe for sensitive and recovering digestive systems. Zero bones, skin, or seasonings.',
-      firstAid: 'Standard bland diet component alongside boiled plain white rice.',
+      summary:
+          'Lean protein safe for sensitive and recovering digestive systems. Zero bones, skin, or seasonings.',
+      firstAid:
+          'Standard bland diet component alongside boiled plain white rice.',
     ),
 
     // ═══════════════════════════════════════════════════════════════════
@@ -736,72 +802,90 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Cats (FATAL) & Dogs',
-      summary: 'Even 1-2 pollen grains or vase water licking causes rapid, irreversible acute renal tubular necrosis in felines.',
-      firstAid: 'EMERGENCY! Immediate 48-hour aggressive IV fluid diuresis is necessary to prevent fatal kidney shutdown.',
+      summary:
+          'Even 1-2 pollen grains or vase water licking causes rapid, irreversible acute renal tubular necrosis in felines.',
+      firstAid:
+          'EMERGENCY! Immediate 48-hour aggressive IV fluid diuresis is necessary to prevent fatal kidney shutdown.',
     ),
     'sago palm': _ToxicityInfo(
       name: 'Sago Palm (Cycas Revoluta)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains cycasin. All parts are highly poisonous, causing acute liver failure, coagulopathy, and death in 50% of cases.',
-      firstAid: 'Emergency decontamination and plasma transfusions at 24/7 veterinary ICU.',
+      summary:
+          'Contains cycasin. All parts are highly poisonous, causing acute liver failure, coagulopathy, and death in 50% of cases.',
+      firstAid:
+          'Emergency decontamination and plasma transfusions at 24/7 veterinary ICU.',
     ),
     'oleander': _ToxicityInfo(
       name: 'Oleander (Nerium Oleander)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains cardiac glycosides that disrupt heart rhythm, causing severe bradycardia, hypothermia, and cardiac arrest.',
-      firstAid: 'Keep pet calm and proceed immediately to emergency veterinary care.',
+      summary:
+          'Contains cardiac glycosides that disrupt heart rhythm, causing severe bradycardia, hypothermia, and cardiac arrest.',
+      firstAid:
+          'Keep pet calm and proceed immediately to emergency veterinary care.',
     ),
     'azaleas': _ToxicityInfo(
       name: 'Azaleas & Rhododendrons',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains grayanotoxins that bind sodium channels, resulting in drooling, projectile vomiting, coma, and collapse.',
-      firstAid: 'Immediate veterinary hospitalization for cardiovascular monitoring.',
+      summary:
+          'Contains grayanotoxins that bind sodium channels, resulting in drooling, projectile vomiting, coma, and collapse.',
+      firstAid:
+          'Immediate veterinary hospitalization for cardiovascular monitoring.',
     ),
     'dieffenbachia': _ToxicityInfo(
       name: 'Dieffenbachia (Dumb Cane)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Insoluble calcium oxalate crystals pierce oral mucosa, causing severe burning, tongue swelling, and airway compromise.',
-      firstAid: 'Flush mouth with water or milk; seek veterinary evaluation if breathing is labored.',
+      summary:
+          'Insoluble calcium oxalate crystals pierce oral mucosa, causing severe burning, tongue swelling, and airway compromise.',
+      firstAid:
+          'Flush mouth with water or milk; seek veterinary evaluation if breathing is labored.',
     ),
     'aloe vera': _ToxicityInfo(
       name: 'Aloe Vera (Latex/Plant)',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains saponins and anthraquinones which cause gastrointestinal upset, diarrhea, and red-tinged urine.',
-      firstAid: 'Keep household aloe plants out of reach of curious companions.',
+      summary:
+          'Contains saponins and anthraquinones which cause gastrointestinal upset, diarrhea, and red-tinged urine.',
+      firstAid:
+          'Keep household aloe plants out of reach of curious companions.',
     ),
     'tulips': _ToxicityInfo(
       name: 'Tulips & Daffodils (Bulbs)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Bulbs contain concentrated alkaloid toxins causing intense oral irritation, excessive drooling, and cardiac arrhythmias.',
-      firstAid: 'Prevent pets from digging garden bulbs; veterinary decontamination recommended.',
+      summary:
+          'Bulbs contain concentrated alkaloid toxins causing intense oral irritation, excessive drooling, and cardiac arrhythmias.',
+      firstAid:
+          'Prevent pets from digging garden bulbs; veterinary decontamination recommended.',
     ),
     'pothos': _ToxicityInfo(
       name: 'Pothos (Devil’s Ivy) & Philodendron',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Contains microscopic raphide needle crystals causing immediate mouth pawing, drooling, and swallowing difficulty.',
-      firstAid: 'Rinse mouth gently with cool water; provide ice cubes or cold broth.',
+      summary:
+          'Contains microscopic raphide needle crystals causing immediate mouth pawing, drooling, and swallowing difficulty.',
+      firstAid:
+          'Rinse mouth gently with cool water; provide ice cubes or cold broth.',
     ),
     'cannabis': _ToxicityInfo(
       name: 'Marijuana / Cannabis / THC Edibles',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.plants,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Dogs have dense cannabinoid receptors; ingestion triggers urinary incontinence, ataxia, hypothermia, tremors, and seizures.',
-      firstAid: 'Bring packaging to vet. Treatment requires IV lipid emulsion therapy and supportive care.',
+      summary:
+          'Dogs have dense cannabinoid receptors; ingestion triggers urinary incontinence, ataxia, hypothermia, tremors, and seizures.',
+      firstAid:
+          'Bring packaging to vet. Treatment requires IV lipid emulsion therapy and supportive care.',
     ),
 
     // ═══════════════════════════════════════════════════════════════════
@@ -812,23 +896,28 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.medications,
       targetSpecies: 'Cats (FATAL) & Dogs',
-      summary: 'Cats lack glucuronyl transferase. Even a fraction of a human pill causes fatal methemoglobinemia (chocolate brown blood) and asphyxiation.',
-      firstAid: 'CRITICAL EMERGENCY! Immediate antidote (N-acetylcysteine) and oxygen therapy required.',
+      summary:
+          'Cats lack glucuronyl transferase. Even a fraction of a human pill causes fatal methemoglobinemia (chocolate brown blood) and asphyxiation.',
+      firstAid:
+          'CRITICAL EMERGENCY! Immediate antidote (N-acetylcysteine) and oxygen therapy required.',
     ),
     'ibuprofen': _ToxicityInfo(
       name: 'Ibuprofen / Advil / Motrin',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.medications,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Human NSAIDs have narrow safety margins in pets, causing severe gastric ulceration, stomach perforation, and acute renal failure.',
-      firstAid: 'Rush to emergency clinic. Never administer human pain relievers to animals.',
+      summary:
+          'Human NSAIDs have narrow safety margins in pets, causing severe gastric ulceration, stomach perforation, and acute renal failure.',
+      firstAid:
+          'Rush to emergency clinic. Never administer human pain relievers to animals.',
     ),
     'aspirin': _ToxicityInfo(
       name: 'Aspirin (Salicylates)',
       level: _ToxicityLevel.caution,
       category: _ToxicityCategory.medications,
       targetSpecies: 'Dogs & Cats (High Risk)',
-      summary: 'Causes severe bleeding disorders, gastric ulcers, and metabolic acidosis, especially in felines due to slow elimination.',
+      summary:
+          'Causes severe bleeding disorders, gastric ulcers, and metabolic acidosis, especially in felines due to slow elimination.',
       firstAid: 'Consult veterinarian immediately if accidentally ingested.',
     ),
     'antidepressants': _ToxicityInfo(
@@ -836,40 +925,50 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.medications,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Common human medications (Prozac, Zoloft, Lexapro) cause Serotonin Syndrome, hyperthermia, seizures, and agitation.',
-      firstAid: 'Keep human pill bottles locked away; veterinary monitoring and sedation required.',
+      summary:
+          'Common human medications (Prozac, Zoloft, Lexapro) cause Serotonin Syndrome, hyperthermia, seizures, and agitation.',
+      firstAid:
+          'Keep human pill bottles locked away; veterinary monitoring and sedation required.',
     ),
     'antifreeze': _ToxicityInfo(
       name: 'Antifreeze (Ethylene Glycol)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.chemicals,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Sweet-tasting engine coolant. Metabolizes into oxalic acid which forms calcium oxalate crystals that permanently destroy the kidneys.',
-      firstAid: 'CRITICAL! Antidote (4-MP / Fomepizole) must be administered within 3-6 hours to save the pet’s life.',
+      summary:
+          'Sweet-tasting engine coolant. Metabolizes into oxalic acid which forms calcium oxalate crystals that permanently destroy the kidneys.',
+      firstAid:
+          'CRITICAL! Antidote (4-MP / Fomepizole) must be administered within 3-6 hours to save the pet’s life.',
     ),
     'rodenticide': _ToxicityInfo(
       name: 'Rat Poison / Rodenticides',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.chemicals,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Anticoagulant rodenticides deplete Vitamin K causing fatal internal hemorrhaging. Bromethalin causes fatal brain edema.',
-      firstAid: 'Save the exact bait packaging box and rush to emergency veterinary hospital immediately.',
+      summary:
+          'Anticoagulant rodenticides deplete Vitamin K causing fatal internal hemorrhaging. Bromethalin causes fatal brain edema.',
+      firstAid:
+          'Save the exact bait packaging box and rush to emergency veterinary hospital immediately.',
     ),
     'essential oils': _ToxicityInfo(
       name: 'Essential Oils (Tea Tree, Eucalyptus, Pennyroyal)',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.chemicals,
       targetSpecies: 'Cats & Dogs',
-      summary: 'Rapidly absorbed transdermally or through grooming. Causes acute liver necrosis, hypothermia, and central nervous depression.',
-      firstAid: 'Wash skin with mild liquid dish soap; never apply undiluted oils to pet coats.',
+      summary:
+          'Rapidly absorbed transdermally or through grooming. Causes acute liver necrosis, hypothermia, and central nervous depression.',
+      firstAid:
+          'Wash skin with mild liquid dish soap; never apply undiluted oils to pet coats.',
     ),
     'bleach': _ToxicityInfo(
       name: 'Bleach & Household Disinfectants',
       level: _ToxicityLevel.toxic,
       category: _ToxicityCategory.chemicals,
       targetSpecies: 'Dogs & Cats',
-      summary: 'Corrosive alkaline compounds cause chemical burns to esophagus, mouth, and paws, with severe risk of pulmonary aspiration.',
-      firstAid: 'Do NOT induce vomiting. Rinse mouth and paws with copious cool water and contact vet.',
+      summary:
+          'Corrosive alkaline compounds cause chemical burns to esophagus, mouth, and paws, with severe risk of pulmonary aspiration.',
+      firstAid:
+          'Do NOT induce vomiting. Rinse mouth and paws with copious cool water and contact vet.',
     ),
   };
 
@@ -882,7 +981,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
   _ToxicityInfo _resolveInfo(String query) {
     final clean = query.trim().toLowerCase();
     for (final entry in _database.entries) {
-      if (entry.key.contains(clean) || entry.value.name.toLowerCase().contains(clean)) {
+      if (entry.key.contains(clean) ||
+          entry.value.name.toLowerCase().contains(clean)) {
         return entry.value;
       }
     }
@@ -900,27 +1000,34 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final currentInfo = _resolveInfo(_searchCtrl.text.isNotEmpty ? _searchCtrl.text : _selectedKey);
+    final currentInfo = _resolveInfo(
+      _searchCtrl.text.isNotEmpty ? _searchCtrl.text : _selectedKey,
+    );
 
-    final (badgeBg, badgeFg, badgeIcon, statusText) = switch (currentInfo.level) {
+    final (
+      badgeBg,
+      badgeFg,
+      badgeIcon,
+      statusText,
+    ) = switch (currentInfo.level) {
       _ToxicityLevel.safe => (
-          Colors.green.withValues(alpha: 0.15),
-          Colors.green.shade700,
-          Icons.check_circle_outline_rounded,
-          'SAFE TO CONSUME',
-        ),
+        Colors.green.withValues(alpha: 0.15),
+        Colors.green.shade700,
+        Icons.check_circle_outline_rounded,
+        'SAFE TO CONSUME',
+      ),
       _ToxicityLevel.caution => (
-          Colors.orange.withValues(alpha: 0.15),
-          Colors.orange.shade800,
-          Icons.warning_amber_rounded,
-          'USE CAUTION',
-        ),
+        Colors.orange.withValues(alpha: 0.15),
+        Colors.orange.shade800,
+        Icons.warning_amber_rounded,
+        'USE CAUTION',
+      ),
       _ToxicityLevel.toxic => (
-          scheme.errorContainer,
-          scheme.error,
-          Icons.dangerous_outlined,
-          'TOXIC / HARMFUL',
-        ),
+        scheme.errorContainer,
+        scheme.error,
+        Icons.dangerous_outlined,
+        'TOXIC / HARMFUL',
+      ),
     };
 
     return AppCard(
@@ -930,7 +1037,11 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
         children: [
           Row(
             children: [
-              Icon(Icons.health_and_safety_rounded, color: scheme.primary, size: AppIconSizes.md),
+              Icon(
+                Icons.health_and_safety_rounded,
+                color: scheme.primary,
+                size: AppIconSizes.md,
+              ),
               AppSpacing.hGapSm,
               Expanded(
                 child: Text(
@@ -984,7 +1095,10 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
                 const SizedBox(width: 6),
                 _buildCategoryPill('🌿 Plants', _ToxicityCategory.plants),
                 const SizedBox(width: 6),
-                _buildCategoryPill('💊 Meds & Toxins', _ToxicityCategory.medications),
+                _buildCategoryPill(
+                  '💊 Meds & Toxins',
+                  _ToxicityCategory.medications,
+                ),
               ],
             ),
           ),
@@ -995,7 +1109,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: _filteredEntries.take(8).map((entry) {
-                final isSelected = _selectedKey == entry.key && _searchCtrl.text.isEmpty;
+                final isSelected =
+                    _selectedKey == entry.key && _searchCtrl.text.isEmpty;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
@@ -1020,7 +1135,8 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
           TextField(
             controller: _searchCtrl,
             decoration: InputDecoration(
-              hintText: 'Search 50+ items (e.g. Grapes, Lilies, Tylenol, Chocolate)...',
+              hintText:
+                  'Search 50+ items (e.g. Grapes, Lilies, Tylenol, Chocolate)...',
               prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
@@ -1028,7 +1144,10 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
                       onPressed: () => setState(() => _searchCtrl.clear()),
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
               border: const OutlineInputBorder(borderRadius: AppRadius.brCard),
             ),
             onChanged: (_) => setState(() {}),
@@ -1059,11 +1178,16 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
                       ),
                       child: Text(
                         'Risk: ${currentInfo.targetSpecies}',
@@ -1086,7 +1210,11 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.medical_services_outlined, size: 16, color: scheme.primary),
+                    Icon(
+                      Icons.medical_services_outlined,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
                     AppSpacing.hGapXs,
                     Expanded(
                       child: Text(
@@ -1111,8 +1239,11 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
               icon: const Icon(Icons.auto_awesome_rounded, size: 16),
               label: Text('Ask AI about ${currentInfo.name.split(' ').first}'),
               onPressed: () {
-                final query = 'Is ${currentInfo.name} safe for my pet? What are the toxicity symptoms, toxic dose, and first aid steps?';
-                context.push('${RoutePaths.ownerAiChat}?prompt=${Uri.encodeComponent(query)}');
+                final query =
+                    'Is ${currentInfo.name} safe for my pet? What are the toxicity symptoms, toxic dose, and first aid steps?';
+                context.push(
+                  '${RoutePaths.ownerAiChat}?prompt=${Uri.encodeComponent(query)}',
+                );
               },
             ),
           ),
@@ -1145,4 +1276,3 @@ class _FoodToxicityCheckerState extends State<_FoodToxicityChecker> {
     );
   }
 }
-

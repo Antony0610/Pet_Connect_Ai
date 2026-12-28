@@ -118,9 +118,14 @@ class _LoggingInterceptor extends Interceptor {
 
   final AppLogger _logger;
 
+  String _sanitizeUri(Uri uri) {
+    if (!uri.hasQuery && !uri.hasFragment) return uri.toString();
+    return uri.replace(query: uri.hasQuery ? '<redacted>' : null, fragment: '').toString();
+  }
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    _logger.debug('→ ${options.method} ${options.uri}');
+    _logger.debug('→ ${options.method} ${_sanitizeUri(options.uri)}');
     super.onRequest(options, handler);
   }
 
@@ -129,15 +134,18 @@ class _LoggingInterceptor extends Interceptor {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) {
-    _logger.debug('← ${response.statusCode} ${response.requestOptions.uri}');
+    _logger.debug(
+      '← ${response.statusCode} ${_sanitizeUri(response.requestOptions.uri)}',
+    );
     super.onResponse(response, handler);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
+    // Do not dump raw DioException (may carry headers/tokens/request bodies).
     _logger.error(
-      '✗ ${err.requestOptions.method} ${err.requestOptions.uri}',
-      err,
+      '✗ ${err.requestOptions.method} ${_sanitizeUri(err.requestOptions.uri)} '
+      '[status=${err.response?.statusCode ?? 'none'}, type=${err.type.name}]',
     );
     super.onError(err, handler);
   }

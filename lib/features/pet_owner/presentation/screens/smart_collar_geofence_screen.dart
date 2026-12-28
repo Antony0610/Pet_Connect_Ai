@@ -173,10 +173,13 @@ class _SmartCollarGeofenceScreenState
       ),
     );
 
-    if (added == true && nameCtrl.text.trim().isNotEmpty) {
+    final zoneName = nameCtrl.text.trim();
+    nameCtrl.dispose();
+
+    if (added == true && zoneName.isNotEmpty) {
       final newZone = SafeZoneData(
         id: 'z_${DateTime.now().millisecondsSinceEpoch}',
-        name: nameCtrl.text.trim(),
+        name: zoneName,
         radiusMeters: radiusMeters.round(),
         iconCode: selectedIconCode,
         isActive: true,
@@ -312,9 +315,12 @@ class _SmartCollarGeofenceScreenState
       ),
     );
 
-    if (updated == true && nameCtrl.text.trim().isNotEmpty) {
+    final zoneName = nameCtrl.text.trim();
+    nameCtrl.dispose();
+
+    if (updated == true && zoneName.isNotEmpty) {
       final modifiedZone = zone.copyWith(
-        name: nameCtrl.text.trim(),
+        name: zoneName,
         radiusMeters: radiusMeters.round(),
         iconCode: selectedIconCode,
         isActive: isActive,
@@ -390,21 +396,26 @@ class _SmartCollarGeofenceScreenState
                     petName: petName,
                     isEditMode: _repositioningZoneId != null,
                     editModeMessage: _repositioningZoneId != null
-                        ? 'Tap on map to relocate "${zones.firstWhere((z) => z.id == _repositioningZoneId, orElse: () => zones.first).name}"'
+                        ? 'Tap on map to relocate "${zones.where((z) => z.id == _repositioningZoneId).firstOrNull?.name ?? 'safe zone'}"'
                         : null,
                     onMapTap: (point) {
                       if (_repositioningZoneId != null) {
-                        final movingZone = zones.firstWhere(
-                          (z) => z.id == _repositioningZoneId,
-                          orElse: () => zones.first,
-                        );
+                        final movingZone = zones
+                            .where((z) => z.id == _repositioningZoneId)
+                            .firstOrNull;
+                        if (movingZone == null) {
+                          setState(() => _repositioningZoneId = null);
+                          return;
+                        }
                         ref.read(safeZonesProvider.notifier).updateZoneCenter(
                               _repositioningZoneId!,
                               point.latitude,
                               point.longitude,
                             );
+                        final latDir = point.latitude >= 0 ? 'N' : 'S';
+                        final lngDir = point.longitude >= 0 ? 'E' : 'W';
                         context.showSnackbar(
-                          'Moved "${movingZone.name}" to ${point.latitude.toStringAsFixed(4)}°N, ${point.longitude.abs().toStringAsFixed(4)}°W',
+                          'Moved "${movingZone.name}" to ${point.latitude.abs().toStringAsFixed(4)}°$latDir, ${point.longitude.abs().toStringAsFixed(4)}°$lngDir',
                         );
                         setState(() => _repositioningZoneId = null);
                       }

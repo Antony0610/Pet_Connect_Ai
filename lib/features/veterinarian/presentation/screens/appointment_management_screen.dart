@@ -224,7 +224,7 @@ class _AppointmentManagementScreenState
     final clinicId = clinics.isNotEmpty ? clinics.first.id : null;
 
     final appointmentsAsync = ref.watch(
-      appointmentsProvider({'clinicId': clinicId}),
+      appointmentsProvider((vetId: null, clinicId: clinicId)),
     );
     final allAppointments = appointmentsAsync.valueOrNull ?? [];
 

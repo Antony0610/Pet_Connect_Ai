@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -50,33 +49,22 @@ class ConsultationWorkspaceScreen extends ConsumerStatefulWidget {
 
 class _ConsultationWorkspaceScreenState
     extends ConsumerState<ConsultationWorkspaceScreen> {
-  final TextEditingController _subjectiveController = TextEditingController(
-    text:
-        'Patient presented for clinical evaluation. Appetite stable, hydration adequate.',
-  );
-  final TextEditingController _objectiveController = TextEditingController(
-    text:
-        'T: 38.5°C, HR: 95 bpm, RR: 24 brpm. Cardiopulmonary auscultation clear.',
-  );
-  final TextEditingController _assessmentController = TextEditingController(
-    text: 'General Clinical Health Assessment & Wellness Screening',
-  );
-  final TextEditingController _planController = TextEditingController(
-    text:
-        '1. Nutritional hydration regimen.\n2. Proactive preventative care.\n3. Follow up in 14 days if clinical changes arise.',
-  );
+  final TextEditingController _subjectiveController = TextEditingController();
+  final TextEditingController _objectiveController = TextEditingController();
+  final TextEditingController _assessmentController = TextEditingController();
+  final TextEditingController _planController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSubmitting = false;
   String _petName = 'Patient';
-  String _petSpecies = 'Companion';
-  String _petBreed = 'Mixed Breed';
-  double _petWeight = 8.5;
+  String _petSpecies = 'Unknown';
+  String _petBreed = '';
+  double _petWeight = 0.0;
   String _ownerName = 'Pet Parent';
-  String _ownerPhone = '+91 98450 12345';
+  String _ownerPhone = '';
   String _petId = '';
-  String _vetId = 'a541724f-f830-4917-9388-50d5a68a0c08';
-  String _clinicId = '0a83807a-a7ca-4f97-9792-c38ce0368bd5';
+  String _vetId = '';
+  String _clinicId = '';
   String _appointmentId = '';
 
   List<String> _allergies = [];
@@ -140,12 +128,12 @@ class _ConsultationWorkspaceScreenState
             try {
               final ownerRes = await client
                   .from('profiles')
-                  .select('full_name, phone_number')
+                  .select('full_name, phone')
                   .eq('id', pet['owner_id'] as Object)
                   .maybeSingle();
               if (ownerRes != null) {
                 if (ownerRes['full_name'] != null) _ownerName = ownerRes['full_name'] as String;
-                if (ownerRes['phone_number'] != null) _ownerPhone = ownerRes['phone_number'] as String;
+                if (ownerRes['phone'] != null) _ownerPhone = ownerRes['phone'] as String;
               }
             } catch (_) {}
           }
@@ -166,11 +154,8 @@ class _ConsultationWorkspaceScreenState
                 _clinicId = aptRes['clinic_id'] as String;
               }
               if (aptReason != null && aptReason.isNotEmpty) {
-                _subjectiveController.text =
-                    'Patient presented for: $aptReason.\nOwner reports normal activity prior to onset.';
+                _subjectiveController.text = 'Presenting reason: $aptReason';
               }
-              _objectiveController.text =
-                  'T: 38.5°C, HR: 95 bpm, RR: 24 brpm, Wt: $_petWeight kg. General physical examination conducted.';
               _isLoading = false;
             });
             return;
@@ -189,12 +174,12 @@ class _ConsultationWorkspaceScreenState
           try {
             final ownerRes = await client
                 .from('profiles')
-                .select('full_name, phone_number')
+                .select('full_name, phone')
                 .eq('id', petRes['owner_id'] as Object)
                 .maybeSingle();
             if (ownerRes != null) {
               if (ownerRes['full_name'] != null) _ownerName = ownerRes['full_name'] as String;
-              if (ownerRes['phone_number'] != null) _ownerPhone = ownerRes['phone_number'] as String;
+              if (ownerRes['phone'] != null) _ownerPhone = ownerRes['phone'] as String;
             }
           } catch (_) {}
         }
@@ -203,34 +188,19 @@ class _ConsultationWorkspaceScreenState
           setState(() {
             _petId = petRes['id'] as String? ?? '';
             _petName = petRes['name'] as String? ?? 'Patient';
-            _petSpecies = petRes['species'] as String? ?? 'Companion';
-            _petBreed = petRes['breed'] as String? ?? 'Mixed Breed';
-            _petWeight = (petRes['weight_kg'] as num?)?.toDouble() ?? 8.5;
+            _petSpecies = petRes['species'] as String? ?? 'Unknown';
+            _petBreed = petRes['breed'] as String? ?? '';
+            _petWeight = (petRes['weight_kg'] as num?)?.toDouble() ?? 0.0;
             _allergies = List<String>.from(petRes['allergies'] as List? ?? []);
             _chronicConditions = List<String>.from(petRes['chronic_conditions'] as List? ?? []);
-            _objectiveController.text =
-                'T: 38.5°C, HR: 95 bpm, RR: 24 brpm, Wt: $_petWeight kg. Cardiopulmonary sounds clear.';
             _isLoading = false;
           });
           return;
         }
       }
 
-      final firstPetRes = await client.from('pets').select('*').limit(1).maybeSingle();
-      if (firstPetRes != null && mounted) {
-        setState(() {
-          _petId = firstPetRes['id'] as String? ?? '';
-          _petName = firstPetRes['name'] as String? ?? 'Chikku';
-          _petSpecies = firstPetRes['species'] as String? ?? 'Feline';
-          _petBreed = firstPetRes['breed'] as String? ?? 'Persian';
-          _petWeight = (firstPetRes['weight_kg'] as num?)?.toDouble() ?? 4.2;
-          _allergies = List<String>.from(firstPetRes['allergies'] as List? ?? []);
-          _chronicConditions = List<String>.from(firstPetRes['chronic_conditions'] as List? ?? []);
-          _objectiveController.text =
-              'T: 38.5°C, HR: 110 bpm, RR: 26 brpm, Wt: $_petWeight kg. Normal physiological status.';
-          _isLoading = false;
-        });
-      } else if (mounted) {
+      // Never fall back to a random patient row in the database.
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     } catch (_) {
@@ -239,17 +209,31 @@ class _ConsultationWorkspaceScreenState
   }
 
   Future<void> _finalizeConsultationAndBill() async {
-    setState(() => _isSubmitting = true);
     final client = ref.read(supabaseClientProvider);
+    final currentUserId = client.auth.currentUser?.id ?? '';
+    final effectiveVetId = _vetId.isNotEmpty ? _vetId : currentUserId;
+    if (_petId.isEmpty || effectiveVetId.isEmpty) {
+      if (mounted) {
+        context.showErrorSnack(
+          'Select a valid patient record and sign in as a veterinarian before finalizing.',
+        );
+      }
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
     final now = DateTime.now();
-    final effectivePetId = _petId.isNotEmpty ? _petId : 'ca970bed-278a-45c3-99cd-1133bf0c23cc';
+    final effectivePetId = _petId;
+    final vetDisplayName =
+        client.auth.currentUser?.userMetadata?['full_name'] as String? ??
+        'Attending Veterinarian';
 
     try {
       final consultation = Consultation(
         id: '',
         appointmentId: _appointmentId,
         petId: effectivePetId,
-        veterinarianId: _vetId,
+        veterinarianId: effectiveVetId,
         subjective: _subjectiveController.text.trim(),
         objective: _objectiveController.text.trim(),
         assessment: _assessmentController.text.trim(),
@@ -281,7 +265,7 @@ class _ConsultationWorkspaceScreenState
         'notes': 'Subjective:\n${_subjectiveController.text.trim()}\n\nObjective:\n${_objectiveController.text.trim()}\n\nItemized Bill:\n$itemizedText\nTotal Paid: INR ${_billTotal.toStringAsFixed(2)}',
         'diagnosis': _assessmentController.text.trim(),
         'treatment': _planController.text.trim(),
-        'veterinarian_name': 'Dr. Prithiviraj',
+        'veterinarian_name': vetDisplayName,
         if (_clinicId.isNotEmpty) 'clinic_id': _clinicId,
         'created_at': now.toIso8601String(),
       }).catchError((_) => null);
@@ -299,8 +283,7 @@ class _ConsultationWorkspaceScreenState
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text('PETCONNECT AI | CLINICAL EMR', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
-                    pw.Text('Veterinary Practice | Mala, Kerala', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
-                    pw.Text('Attending: Dr. Prithiviraj (DVM, Lead Surgeon)', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                    pw.Text('Attending: $vetDisplayName', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
                   ],
                 ),
                 pw.Column(
@@ -373,8 +356,8 @@ class _ConsultationWorkspaceScreenState
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Digitally Certified by Dr. Prithiviraj\nState Veterinary Council Reg: VCI/KL/2026/8924', style: const pw.TextStyle(fontSize: 8)),
-                  pw.Text('Status: CLEARED & ARCHIVED', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#059669'))),
+                  pw.Text('Prepared by $vetDisplayName\nVerify license & clinic details prior to external issue.', style: const pw.TextStyle(fontSize: 8)),
+                  pw.Text('RECORD SAVED', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#059669'))),
                 ],
               ),
             ),
@@ -384,17 +367,18 @@ class _ConsultationWorkspaceScreenState
 
       final bytes = await doc.save();
       final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/Consultation_Bill_$_petName.pdf');
+      final safeName = _petName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final file = File('${tempDir.path}/Consultation_Bill_$safeName.pdf');
       await file.writeAsBytes(bytes, flush: true);
 
       await client.from('pet_documents').insert({
         'pet_id': effectivePetId,
-        'document_name': 'Consultation Bill & Rx - $_petName.pdf',
+        'document_name': 'Consultation Bill & Rx - $safeName.pdf',
         'document_type': 'Prescription',
         'file_path': file.path,
         'file_size': bytes.length,
         'mime_type': 'application/pdf',
-        'uploaded_by': _vetId,
+        'uploaded_by': effectiveVetId,
         'created_at': now.toIso8601String(),
       }).catchError((_) => null);
 
@@ -534,7 +518,11 @@ class _ConsultationWorkspaceScreenState
             icon: const Icon(Icons.save_outlined),
             onPressed: () async {
               final now = DateTime.now();
-              final effectivePetId = _petId.isNotEmpty ? _petId : 'ca970bed-278a-45c3-99cd-1133bf0c23cc';
+              final effectivePetId = _petId;
+              if (effectivePetId.isEmpty) {
+                context.showErrorSnack('No patient selected for prescription.');
+                return;
+              }
               final consultation = Consultation(
                 id: '',
                 appointmentId: _appointmentId,
@@ -1053,7 +1041,9 @@ class _ConsultationWorkspaceScreenState
                   ),
                 ),
                 Text(
-                  'Weight: $_petWeight kg • Clinical Lead: Dr. Prithiviraj',
+                  _petWeight > 0
+                      ? 'Weight: $_petWeight kg'
+                      : 'Weight: Not recorded',
                   style: TextStyle(fontSize: 11, color: colorScheme.primary, fontWeight: FontWeight.w600),
                 ),
                 if (_allergies.isNotEmpty) ...[
@@ -1232,70 +1222,20 @@ class _ConsultationWorkspaceScreenState
   }
 
   void _showAiSoapScribeModal(BuildContext context) {
-    final scribeInputCtrl = TextEditingController(
-      text: 'Bella presented with 2-day lethargy and decreased appetite. Temp 38.6, HR 92 bpm, palpation shows mild cranial abdominal discomfort. Likely dietary indiscretion or early gastritis. Order basic bloods, start Cerenia and gastroprotectant, feed boiled chicken and rice.',
-    );
-
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI SOAP Scribe Unavailable'),
+        content: const Text(
+          'Automated clinical dictation structuring is not yet wired to the live AI endpoint. '
+          'Please enter SOAP notes manually so patient records stay strictly accurate.',
         ),
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.auto_awesome, color: Colors.blue),
-                AppSpacing.hGapSm,
-                Text(
-                  'AI Clinical SOAP Scribe',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            AppSpacing.vGapXs,
-            const Text(
-              'Paste raw clinical dictation or quick notes. AI will structure into SOAP fields.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            AppSpacing.vGapMd,
-            AppTextField(
-              controller: scribeInputCtrl,
-              labelText: 'Clinical Notes / Dictation',
-              maxLines: 4,
-            ),
-            AppSpacing.vGapLg,
-            AppButton.filled(
-              label: 'Structure & Insert into SOAP',
-              icon: Icons.bolt_rounded,
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                setState(() {
-                  _subjectiveController.text = 'Patient presented with reported lethargy and decreased appetite over the past 48 hours. Owner notes no overt emesis witnessed.';
-                  _objectiveController.text = 'T: 38.6°C, HR: 92 bpm, RR: 22 brpm, Wt: 28.5 kg. Normal heart and lung sounds. Mild discomfort on cranial abdominal palpation.';
-                  _assessmentController.text = 'Acute mild gastroenteritis secondary to suspected dietary indiscretion. Low index of suspicion for systemic obstruction.';
-                  _planController.text = '1. Order CBC and Serum Biochemistry profile.\n2. Cerenia (Maropitant) 1 mg/kg SQ once.\n3. Bland gastrointestinal diet for 3 days.\n4. Re-evaluate if anorexia persists >24h.';
-                });
-                Navigator.of(ctx).pop();
-                context.showSnackbar('✓ SOAP structured and auto-filled into consultation workspace!');
-              },
-            ),
-          ],
-        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Understood'),
+          ),
+        ],
       ),
     );
   }

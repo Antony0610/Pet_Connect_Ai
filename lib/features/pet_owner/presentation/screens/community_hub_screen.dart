@@ -1562,7 +1562,15 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     await HapticFeedback.lightImpact();
 
     final authUser = ref.read(supabaseClientProvider).auth.currentUser;
-    final userId = authUser?.id ?? '00000000-0000-0000-0000-000000000001';
+    if (authUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in to post a comment.')),
+        );
+      }
+      return;
+    }
+    final userId = authUser.id;
     final parentId = _replyingToComment?.id;
 
     if (textToAdd == null) _commentController.clear();
@@ -1575,10 +1583,18 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
       parentCommentId: parentId,
     );
 
-    res.fold((_) {}, (newComment) {
-      if (!mounted) return;
-      _loadComments();
-    });
+    res.fold(
+      (failure) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not post comment: ${failure.message}')),
+        );
+      },
+      (newComment) {
+        if (!mounted) return;
+        _loadComments();
+      },
+    );
   }
 
   Future<void> _handleLikeComment(CommunityPostComment comment) async {

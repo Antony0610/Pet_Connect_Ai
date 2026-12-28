@@ -70,8 +70,8 @@ class _AdminStaffManagementScreenState
           department: dept,
           shift: 'Shift: Active Duty',
           status: 'Available',
-          phone: row['phone_number'] as String? ?? '+91 98450 12345',
-          email: '${(row['full_name'] as String? ?? "staff").toLowerCase().replaceAll(" ", ".")}@petconnect.ai',
+          phone: row['phone'] as String? ?? 'Not provided',
+          email: row['email'] as String? ?? '',
           createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? DateTime.now(),
         );
       }).toList();
@@ -98,7 +98,7 @@ class _AdminStaffManagementScreenState
     final titleCtrl = TextEditingController(text: 'DVM Specialist');
     final deptCtrl = TextEditingController(text: 'Emergency & Critical Care');
     final shiftCtrl = TextEditingController(text: 'Shift: 08:00 - 16:00');
-    final phoneCtrl = TextEditingController(text: '+91 98450 44556');
+    final phoneCtrl = TextEditingController();
     String status = 'Available';
 
     final added = await showDialog<bool>(

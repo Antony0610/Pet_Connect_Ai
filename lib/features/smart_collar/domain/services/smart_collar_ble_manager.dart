@@ -29,6 +29,7 @@ class SmartCollarBleManager {
 
   /// Converts RSSI (typically -100 dBm to -40 dBm) to a normalized signal quality percentage (0% to 100%).
   static int rssiToQualityPercent(int rssi) {
+    if (rssi == 0) return 0; // Indeterminate
     if (rssi >= -50) return 100;
     if (rssi <= -100) return 0;
     return (2 * (rssi + 100)).clamp(0, 100);
@@ -70,6 +71,7 @@ class SmartCollarBleManager {
     required bool isConnected,
   }) {
     if (!isConnected) return 'Beacon Offline';
+    if (rssi == 0) return 'Connected (signal unknown)';
     final dist = rssiToDistanceMeters(rssi);
     final percent = rssiToQualityPercent(rssi);
     return '$percent% Signal (~${dist.toStringAsFixed(1)}m proximity)';

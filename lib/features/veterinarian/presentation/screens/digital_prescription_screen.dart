@@ -155,22 +155,23 @@ class _DigitalPrescriptionScreenState
     final client = ref.read(supabaseClientProvider);
     final now = DateTime.now();
 
-    String targetPetId = _selectedPatient?.id ?? '';
-    if (targetPetId.isEmpty || targetPetId.length < 10) {
-      try {
-        final pList = await client.from('pets').select('id').limit(1);
-        if ((pList as List).isNotEmpty) {
-          targetPetId = pList.first['id'] as String;
-        } else {
-          targetPetId = 'ca970bed-278a-45c3-99cd-1133bf0c23cc';
-        }
-      } catch (_) {
-        targetPetId = 'ca970bed-278a-45c3-99cd-1133bf0c23cc';
+    final targetPetId = _selectedPatient?.id ?? '';
+    if (targetPetId.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please select a patient before generating a prescription.',
+            ),
+          ),
+        );
       }
+      return null;
     }
 
-    final petName = _selectedPatient?.name ?? 'Companion';
-    final speciesBreed = '${_selectedPatient?.species ?? "Pet"} | ${_selectedPatient?.breed ?? "Canine"}';
+    final petName = _selectedPatient?.name ?? 'Patient';
+    final speciesBreed =
+        '${_selectedPatient?.species ?? "Unknown"} | ${_selectedPatient?.breed ?? "Unspecified"}';
 
     final doc = pw.Document();
     doc.addPage(
@@ -186,7 +187,7 @@ class _DigitalPrescriptionScreenState
                 children: [
                   pw.Text(clinicName, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
                   pw.Text(clinicAddress, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
-                  pw.Text('Phone: $clinicPhone | VCI Reg: VCI/KA/2026/8924', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text('Phone: $clinicPhone', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
                 ],
               ),
               pw.Column(
@@ -240,13 +241,13 @@ class _DigitalPrescriptionScreenState
           pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(
-              color: PdfColor.fromHex('#ECFDF5'),
+              color: PdfColor.fromHex('#FFFBEB'),
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-              border: pw.Border.all(color: PdfColor.fromHex('#A7F3D0'), width: 0.8),
+              border: pw.Border.all(color: PdfColor.fromHex('#FCD34D'), width: 0.8),
             ),
             child: pw.Text(
-              '[VERIFIED] AI Safety Audit: 0 Contraindications Detected. Formulated and verified against hepatic & renal clearance benchmarks.',
-              style: pw.TextStyle(fontSize: 8, color: PdfColor.fromHex('#065F46')),
+              'CLINICIAN REVIEW REQUIRED: Automated drug-interaction and allergy screening is not performed. Prescribing veterinarian must verify species safety, allergies, and renal/hepatic dosing manually.',
+              style: pw.TextStyle(fontSize: 8, color: PdfColor.fromHex('#92400E')),
             ),
           ),
           pw.SizedBox(height: 24),
@@ -260,7 +261,7 @@ class _DigitalPrescriptionScreenState
                   pw.Text('Authorized Signature:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                   pw.SizedBox(height: 4),
                   pw.Text(doctorName, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
-                  pw.Text('Licensed Veterinarian | Cryptographically Verified', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+                  pw.Text('Attending Veterinarian', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
                 ],
               ),
               pw.Container(
@@ -269,7 +270,7 @@ class _DigitalPrescriptionScreenState
                   border: pw.Border.all(color: PdfColor.fromHex('#0F766E')),
                   borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
                 ),
-                child: pw.Text('CLINIC DISPATCH CERTIFIED', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
+                child: pw.Text('DIGITAL PRESCRIPTION DRAFT', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
               ),
             ],
           ),
@@ -390,7 +391,7 @@ class _DigitalPrescriptionScreenState
     final clinicId = clinics.isNotEmpty ? clinics.first.id : null;
     final clinicName = clinics.isNotEmpty ? clinics.first.name : 'Oakridge Veterinary Clinic';
     final clinicAddress = clinics.isNotEmpty && clinics.first.address != null ? clinics.first.address! : 'Bengaluru, Karnataka';
-    final clinicPhone = clinics.isNotEmpty && clinics.first.phone != null ? clinics.first.phone! : '+91 98450 12345';
+    final clinicPhone = clinics.isNotEmpty && clinics.first.phone != null ? clinics.first.phone! : 'Not listed';
 
     final patients = ref.watch(vetPatientsProvider(clinicId)).valueOrNull ?? [];
     if (_selectedPatient == null && patients.isNotEmpty) {
@@ -436,16 +437,17 @@ class _DigitalPrescriptionScreenState
             onPressed: () {
               VetDosageCalculatorModal.show(
                 context,
-                initialWeightKg: 28.5,
-                initialSpecies: 'Canine',
+                initialWeightKg:
+                    (_selectedPatient?.weightKg ?? 10.0).clamp(0.5, 60.0),
+                initialSpecies: _selectedPatient?.species ?? 'Canine',
                 onApplyDosage: (dosageInstruction) {
                   setState(() {
                     _medications.add({
-                      'name': 'Calculated Therapeutic Agent',
+                      'name': 'Calculated Medication (verify agent)',
                       'dosage': dosageInstruction,
                       'frequency': 'As Directed',
                       'duration': '7 Days',
-                      'instructions': 'Administered per electronic dosage protocol.',
+                      'instructions': 'Confirm drug, dose & contraindications manually.',
                     });
                   });
                 },
@@ -473,29 +475,31 @@ class _DigitalPrescriptionScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Contraindication & Allergy Guard Alert Banner
+              // Manual clinician verification notice (never fake automated safety checks)
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50,
+                  color: colorScheme.tertiaryContainer.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green.shade200),
+                  border: Border.all(
+                    color: colorScheme.tertiary.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.verified_user_outlined, color: Colors.green.shade700, size: 20),
+                    Icon(Icons.fact_check_outlined, color: colorScheme.onTertiaryContainer, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'AI Safety Check: 0 Drug Interactions Detected',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green.shade900),
+                            'Manual Drug & Allergy Review Required',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colorScheme.onTertiaryContainer),
                           ),
                           Text(
-                            'Cross-referenced against Penicillin sensitivity & hepatic/renal clearance parameters.',
-                            style: TextStyle(fontSize: 11, color: Colors.green.shade800),
+                            'Automated interaction screening is not active. Verify species safety, patient allergies, and renal/hepatic dosing.',
+                            style: TextStyle(fontSize: 11, color: colorScheme.onTertiaryContainer),
                           ),
                         ],
                       ),
@@ -728,7 +732,7 @@ class _DigitalPrescriptionScreenState
                       ),
                     ),
                     Text(
-                      'Phone: $clinicPhone | VCI Reg: VCI/KA/2026/8924',
+                      'Phone: $clinicPhone',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.primary,
                       ),

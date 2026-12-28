@@ -176,34 +176,20 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
 
     final petCenter = LatLng(widget.latitude, widget.longitude);
 
-    // Build breadcrumbs path
-    final breadcrumbPoints = widget.breadcrumbs.isNotEmpty
-        ? widget.breadcrumbs.map((b) {
-            return b.latLng ??
-                LatLng(
-                  widget.latitude + (b.offset.dy * 0.00004),
-                  widget.longitude + (b.offset.dx * 0.00004),
-                );
-          }).toList()
-        : [
-            LatLng(widget.latitude - 0.0015, widget.longitude - 0.0018),
-            LatLng(widget.latitude - 0.0009, widget.longitude - 0.0008),
-            LatLng(widget.latitude - 0.0003, widget.longitude - 0.0002),
-            petCenter,
-          ];
+    // Only draw real historical breadcrumbs; never fabricate a trail.
+    final breadcrumbPoints = widget.breadcrumbs
+        .map(
+          (b) =>
+              b.latLng ??
+              LatLng(
+                widget.latitude + (b.offset.dy * 0.00004),
+                widget.longitude + (b.offset.dx * 0.00004),
+              ),
+        )
+        .toList();
 
-    // Build safe zones
-    final activeSafeZones = widget.safeZones.isNotEmpty
-        ? widget.safeZones
-        : [
-            MapSafeZone(
-              id: 'home_base',
-              name: 'Home Perimeter (150m)',
-              radiusMeters: 150,
-              centerLatLng: petCenter,
-              color: AppColors.success,
-            ),
-          ];
+    // Only draw real configured safe zones; never fabricate a fake perimeter.
+    final activeSafeZones = widget.safeZones;
 
     return ClipRRect(
       borderRadius: AppRadius.brSection,
@@ -446,7 +432,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${widget.latitude.toStringAsFixed(4)}° N, ${widget.longitude.abs().toStringAsFixed(4)}° W',
+                      '${widget.latitude.abs().toStringAsFixed(4)}° ${widget.latitude >= 0 ? 'N' : 'S'}, ${widget.longitude.abs().toStringAsFixed(4)}° ${widget.longitude >= 0 ? 'E' : 'W'}',
                       style: context.textTheme.labelSmall?.copyWith(
                         fontWeight: AppTypography.bold,
                         color: scheme.onSurface,

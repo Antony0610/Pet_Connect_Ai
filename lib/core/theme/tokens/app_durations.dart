@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 /// Motion tokens for the **PetConnect AI — Clinical Herbarium** design system.
 ///
-/// Motion language: *"Tactile Paper & Living Pulse"* — calm, weighted, organic
+/// Motion language: *"Tactile Paper & Calm Motion"* — calm, weighted, organic
 /// arrival curves paired with crisp spring rebounds. Always honor
 /// [prefersReducedMotion] before playing non-essential animations.
 abstract final class AppDurations {

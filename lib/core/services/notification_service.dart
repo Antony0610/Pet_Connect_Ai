@@ -26,16 +26,15 @@ class NotificationService {
     return _nextId == 0 ? 1 : _nextId;
   }
 
-  Future<void> initialize({
-    void Function(String payload)? onTap,
-  }) async {
+  Future<void> initialize({void Function(String payload)? onTap}) async {
     if (onTap != null) {
       _tapPayloadController.stream.listen(onTap);
     }
     if (_initialized) return;
 
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -58,8 +57,10 @@ class NotificationService {
         },
       );
 
-      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidImpl = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (androidImpl != null) {
         await androidImpl.requestNotificationsPermission();
         await androidImpl.createNotificationChannel(
@@ -108,7 +109,8 @@ class NotificationService {
           ? 'Critical geofence breach and emergency health alerts'
           : 'Community activity, appointments, and care reminders',
       importance: isUrgent ? Importance.max : Importance.high,
-      priority: isUrgent ? Priority.high : Priority.defaultPriority,
+      priority: isUrgent ? Priority.max : Priority.high,
+      visibility: NotificationVisibility.private,
       showWhen: true,
       enableVibration: true,
       playSound: true,

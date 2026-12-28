@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Sun, Moon, Menu, X, QrCode, Download } from 'lucide-react';
 import { APP_APK_URL } from '../lib/constants';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   currentRoute: string;
@@ -34,9 +35,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   });
 
   useEffect(() => {
-    const saved = localStorage.getItem('petconnect_theme');
-    const initial: 'light' | 'dark' =
-      saved === 'dark' || saved === 'light' ? saved : 'light';
+    let initial: 'light' | 'dark' = 'light';
+    try {
+      const saved = localStorage.getItem('petconnect_theme');
+      if (saved === 'dark' || saved === 'light') initial = saved;
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
     setTheme(initial);
     document.documentElement.setAttribute('data-theme', initial);
   }, []);
@@ -71,7 +76,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
-    localStorage.setItem('petconnect_theme', next);
+    try {
+      localStorage.setItem('petconnect_theme', next);
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
     document.documentElement.setAttribute('data-theme', next);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', next === 'dark' ? '#0E1210' : '#F6F3EC');
@@ -96,39 +105,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           gap: '16px',
         }}
       >
-        {/* Brand Emblem + Fraunces Wordmark */}
+        {/* Brand Mark + Fraunces Wordmark (matches mobile app icon) */}
         <button
           onClick={() => handleNav('home')}
           aria-label="PetConnect Home"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
             userSelect: 'none',
           }}
         >
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <circle cx="14" cy="14" r="12" stroke="var(--primary)" strokeWidth="1.8" />
-            <path
-              d="M6.5 14h3.2l2-4.6 3.1 9.2 2.2-4.6h4.5"
-              stroke="var(--primary)"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="14" cy="2" r="2" fill="var(--accent-amber)" />
-          </svg>
-          <span
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.25rem',
-              fontWeight: 600,
-              letterSpacing: '-0.03em',
-              color: 'var(--text-primary)',
-            }}
-          >
-            PetConnect
-          </span>
+          <BrandLogo size={32} wordmarkSize="1.25rem" />
         </button>
 
         {/* Desktop Sliding Pill Navigation */}
@@ -153,6 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 itemRefs.current[link.route] = el;
               }}
               onClick={() => handleNav(link.route)}
+              aria-current={currentRoute === link.route ? 'page' : undefined}
               className={`nav-pill-link ${currentRoute === link.route ? 'is-active' : ''}`}
             >
               {link.label}
@@ -195,6 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="mobile-menu-only"
             onClick={() => setIsMobileMenuOpen((v) => !v)}
             aria-label="Toggle navigation menu"
+            aria-expanded={isMobileMenuOpen}
             style={{
               width: '36px',
               height: '36px',

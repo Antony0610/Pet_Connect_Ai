@@ -3,9 +3,9 @@
     "short_name": "PetConnect",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FBF8F2",
-    "theme_color": "#137A63",
-    "description": "Next-generation AI-powered pet care, digital health passport, smart collar telemetry, and emergency rescue network.",
+    "background_color": "#F6F3EC",
+    "theme_color": "#0F4C3A",
+    "description": "Companion animal health passports, emergency QR passes, vaccine registry, community adoptions, and smart collar R&D.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

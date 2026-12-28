@@ -61,6 +61,29 @@ class VetRepositoryImpl implements VetRepository {
   }
 
   @override
+  ResultFuture<VetClinic> updateVetClinic(VetClinic clinic) async {
+    try {
+      final model = VetClinicModel(
+        id: clinic.id,
+        name: clinic.name,
+        address: clinic.address,
+        phone: clinic.phone,
+        email: clinic.email,
+        licenseNumber: clinic.licenseNumber,
+        ownerId: clinic.ownerId,
+        createdAt: clinic.createdAt,
+        updatedAt: clinic.updatedAt,
+      );
+      final updated = await _remote.updateVetClinic(model);
+      return Right(updated);
+    } on AppException catch (e) {
+      return Left(FailureMapper.fromException(e));
+    } catch (e) {
+      return Left(FailureMapper.fromException(ServerException(e.toString())));
+    }
+  }
+
+  @override
   ResultFuture<List<Appointment>> getAppointments({
     String? vetId,
     String? clinicId,

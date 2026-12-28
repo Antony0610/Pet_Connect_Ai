@@ -1,5 +1,8 @@
 name: Supabase Free-Tier Keep-Alive
 
+permissions:
+  contents: read
+
 on:
   schedule:
     # Runs every 3 days at midnight UTC to prevent the 7-day inactivity pause
@@ -14,27 +17,32 @@ jobs:
     steps:
       - name: Ping Supabase REST API (Keep Database Active)
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets['SUPABASE_URL'] }}
+          SUPABASE_KEY: ${{ secrets['SUPABASE_ANON_KEY'] }}
         run: |
+          set -euo pipefail
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
             echo "SUPABASE_URL / SUPABASE_ANON_KEY secrets are not configured; skipping ping."
             exit 0
           fi
           echo "Pinging Supabase REST API to prevent free-tier project pause..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: $SUPABASE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_KEY" \
-            "$SUPABASE_URL/rest/v1/adoption_listings?select=id&limit=1")
+          # Pass auth headers via stdin config so the key never appears in process args.
+          HTTP_STATUS=$(printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' \
+            "$SUPABASE_KEY" "$SUPABASE_KEY" | \
+            curl --silent --show-error --fail --max-time 15 --proto '=https' \
+              -K - -o /dev/null -w "%{http_code}" \
+              "${SUPABASE_URL%/}/rest/v1/adoption_listings?select=id&limit=1")
           echo "REST API responded with HTTP $HTTP_STATUS"
 
       - name: Ping Edge Functions (Keep Edge Runtimes Warm)
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets['SUPABASE_URL'] }}
         run: |
+          set -euo pipefail
           if [ -z "$SUPABASE_URL" ]; then
             exit 0
           fi
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS \
-            "$SUPABASE_URL/functions/v1/ai-assistant")
+          HTTP_STATUS=$(curl --silent --show-error --max-time 15 --proto '=https' \
+            -o /dev/null -w "%{http_code}" -X OPTIONS \
+            "${SUPABASE_URL%/}/functions/v1/ai-assistant")
           echo "Edge Function OPTIONS responded with HTTP $HTTP_STATUS"

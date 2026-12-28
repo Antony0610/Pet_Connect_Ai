@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:petconnect_ai/core/error/exceptions.dart';
 import 'package:petconnect_ai/features/realtime/data/models/direct_message_model.dart';
 import 'package:petconnect_ai/features/realtime/data/models/user_notification_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 abstract class RealtimeRemoteDataSource {
   Future<List<DirectMessageModel>> getDirectMessages(
@@ -41,11 +41,19 @@ class RealtimeRemoteDataSourceImpl implements RealtimeRemoteDataSource {
 
   final SupabaseClient _client;
 
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   @override
   Future<List<DirectMessageModel>> getDirectMessages(
     String currentUserId,
     String otherUserId,
   ) async {
+    if (!_uuidPattern.hasMatch(currentUserId) ||
+        !_uuidPattern.hasMatch(otherUserId)) {
+      throw const ServerException('Invalid conversation participant ID');
+    }
     try {
       final response = await _client
           .from('direct_messages')
@@ -59,6 +67,7 @@ class RealtimeRemoteDataSourceImpl implements RealtimeRemoteDataSource {
           )
           .toList();
 
+      if (allMsgs.isEmpty) return const [];
       return allMsgs.where((m) {
         return (m.senderId == currentUserId && m.receiverId == otherUserId) ||
             (m.senderId == otherUserId && m.receiverId == currentUserId);
@@ -121,13 +130,17 @@ class RealtimeRemoteDataSourceImpl implements RealtimeRemoteDataSource {
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'direct_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'receiver_id',
+            value: currentUserId,
+          ),
           callback: (payload) {
             final newRecord = payload.newRecord;
             final senderId = newRecord['sender_id'] as String?;
             final receiverId = newRecord['receiver_id'] as String?;
 
-            if ((senderId == currentUserId && receiverId == otherUserId) ||
-                (senderId == otherUserId && receiverId == currentUserId)) {
+            if (senderId == otherUserId && receiverId == currentUserId) {
               controller.add(DirectMessageModel.fromJson(newRecord));
             }
           },
@@ -209,11 +222,16 @@ class RealtimeRemoteDataSourceImpl implements RealtimeRemoteDataSource {
 
   @override
   Future<void> markNotificationRead(String notificationId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || userId.isEmpty) {
+      throw const AuthException('User not authenticated');
+    }
     try {
       await _client
           .from('user_notifications')
           .update({'is_read': true})
-          .eq('id', notificationId);
+          .eq('id', notificationId)
+          .eq('user_id', userId);
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
@@ -226,27 +244,40 @@ class RealtimeRemoteDataSourceImpl implements RealtimeRemoteDataSource {
 
   @override
   Future<int> markAllNotificationsRead() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || userId.isEmpty) {
+      throw const AuthException('User not authenticated');
+    }
     try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId != null) {
-        await _client
-            .from('user_notifications')
-            .update({'is_read': true})
-            .eq('user_id', userId);
-      }
-      return 1;
-    } catch (_) {
-      return 0;
+      final updated = await _client
+          .from('user_notifications')
+          .update({'is_read': true})
+          .eq('user_id', userId)
+          .eq('is_read', false)
+          .select('id');
+      return (updated as List).length;
+    } on PostgrestException catch (e) {
+      throw ServerException(
+        e.message,
+        statusCode: int.tryParse(e.code ?? '500'),
+      );
+    } catch (e) {
+      throw ServerException('Failed to mark all notifications as read: $e');
     }
   }
 
   @override
   Future<void> deleteNotification(String notificationId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || userId.isEmpty) {
+      throw const AuthException('User not authenticated');
+    }
     try {
       await _client
           .from('user_notifications')
           .delete()
-          .eq('id', notificationId);
+          .eq('id', notificationId)
+          .eq('user_id', userId);
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,

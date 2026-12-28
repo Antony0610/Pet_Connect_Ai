@@ -23,13 +23,17 @@ class HealthPassportExporter {
     if (url == null || url.trim().isEmpty) return null;
     try {
       if (url.startsWith('http://') || url.startsWith('https://')) {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 6);
-        final request = await client.getUrl(Uri.parse(url));
-        final response = await request.close();
-        if (response.statusCode == 200) {
-          final bytes = await response.fold<List<int>>([], (p, e) => p..addAll(e));
-          return Uint8List.fromList(bytes);
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 6);
+        try {
+          final request = await client.getUrl(Uri.parse(url));
+          final response = await request.close();
+          if (response.statusCode == 200) {
+            final bytes = await response.fold<List<int>>([], (p, e) => p..addAll(e));
+            return Uint8List.fromList(bytes);
+          }
+        } finally {
+          client.close(force: true);
         }
       } else {
         final f = File(url);

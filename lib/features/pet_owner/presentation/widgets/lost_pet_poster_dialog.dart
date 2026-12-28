@@ -58,7 +58,8 @@ class LostPetPosterDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<LostPetPosterDialog> createState() => _LostPetPosterDialogState();
+  ConsumerState<LostPetPosterDialog> createState() =>
+      _LostPetPosterDialogState();
 }
 
 class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
@@ -148,7 +149,9 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     await HapticFeedback.mediumImpact();
     _syncAlertToDatabase();
     try {
-      final boundary = _posterKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _posterKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) {
         throw Exception('Poster canvas render boundary unavailable');
       }
@@ -159,13 +162,19 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
       }
       final pngBytes = byteData.buffer.asUint8List();
       final tempDir = await getTemporaryDirectory();
-      final sanitizedPetName = pet.name.replaceAll(RegExp(r'[^\w\s]+'), '').trim().toLowerCase();
-      final file = File('${tempDir.path}/missing_${sanitizedPetName}_poster.png');
+      final sanitizedPetName = pet.name
+          .replaceAll(RegExp(r'[^\w\s]+'), '')
+          .trim()
+          .toLowerCase();
+      final file = File(
+        '${tempDir.path}/missing_${sanitizedPetName}_poster.png',
+      );
       await file.writeAsBytes(pngBytes, flush: true);
 
       await ExternalActions.shareFiles(
         [file.path],
-        text: '🚨 MISSING PET ALERT: ${pet.name.toUpperCase()}!\n'
+        text:
+            '🚨 MISSING PET ALERT: ${pet.name.toUpperCase()}!\n'
             'Please help spread the word and report any sightings immediately.',
       );
     } catch (e) {
@@ -183,23 +192,26 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
   void initState() {
     super.initState();
     final profile = ref.read(currentUserProfileProvider).valueOrNull;
-    final String ownerDefaultLocation = (profile?.city != null && profile!.city!.trim().isNotEmpty)
+    final String ownerDefaultLocation =
+        (profile?.city != null && profile!.city!.trim().isNotEmpty)
         ? profile.city!.trim()
         : 'Home Vicinity / Local Neighborhood';
 
     _locationController = TextEditingController(
-      text: (widget.initialLocation != null && widget.initialLocation!.trim().isNotEmpty)
+      text:
+          (widget.initialLocation != null &&
+              widget.initialLocation!.trim().isNotEmpty)
           ? widget.initialLocation!
           : ownerDefaultLocation,
     );
-    _rewardController = TextEditingController(
-      text: widget.initialReward ?? '',
-    );
+    _rewardController = TextEditingController(text: widget.initialReward ?? '');
     _phoneController = TextEditingController(
       text: widget.initialPhone ?? (profile?.phone ?? ''),
     );
     _notesController = TextEditingController(
-      text: widget.initialNotes ?? 'Please help find ${widget.pet.name}. Call immediately if spotted.',
+      text:
+          widget.initialNotes ??
+          'Please help find ${widget.pet.name}. Call immediately if spotted.',
     );
     _syncAlertToDatabase();
   }
@@ -223,19 +235,25 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
           : 'Active emergency missing pet poster. Scanning this QR code enables passersby to instantly alert the caregiver with live sighting coordinates.';
 
       unawaited(
-        ref.read(supabaseClientProvider).from('lost_pet_alerts').upsert({
-          'pet_id': pet.id,
-          'owner_id': ownerId,
-          'alert_status': 'ACTIVE',
-          'last_seen_location': location,
-          'last_seen_time': DateTime.now().toIso8601String(),
-          'contact_phone': phone,
-          'reward_amount': reward,
-          'description': notes,
-        }, onConflict: 'pet_id').catchError((Object err) {
-          ref.read(loggerProvider).warning('Failed to sync lost pet alert: $err');
-          return null;
-        }),
+        ref
+            .read(supabaseClientProvider)
+            .from('lost_pet_alerts')
+            .upsert({
+              'pet_id': pet.id,
+              'owner_id': ownerId,
+              'alert_status': 'ACTIVE',
+              'last_seen_location': location,
+              'last_seen_time': DateTime.now().toIso8601String(),
+              'contact_phone': phone,
+              'reward_amount': reward,
+              'description': notes,
+            }, onConflict: 'pet_id')
+            .catchError((Object err) {
+              ref
+                  .read(loggerProvider)
+                  .warning('Failed to sync lost pet alert: $err');
+              return null;
+            }),
       );
     } catch (e) {
       ref.read(loggerProvider).warning('Lost pet alert sync error: $e');
@@ -255,7 +273,10 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Customize Poster Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        title: const Text(
+          'Customize Poster Details',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -324,13 +345,20 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     if (url == null || url.trim().isEmpty) return null;
     try {
       if (url.startsWith('http://') || url.startsWith('https://')) {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 8);
-        final request = await client.getUrl(Uri.parse(url));
-        final response = await request.close();
-        if (response.statusCode == 200) {
-          final bytes = await response.fold<List<int>>([], (p, e) => p..addAll(e));
-          return Uint8List.fromList(bytes);
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 8);
+        try {
+          final request = await client.getUrl(Uri.parse(url));
+          final response = await request.close();
+          if (response.statusCode == 200) {
+            final bytes = await response.fold<List<int>>(
+              [],
+              (p, e) => p..addAll(e),
+            );
+            return Uint8List.fromList(bytes);
+          }
+        } finally {
+          client.close(force: true);
         }
       } else {
         final f = File(url);
@@ -347,7 +375,11 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     final pet = widget.pet;
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
 
-    final ownerPhone = _cleanText(_phoneController.text.isNotEmpty ? _phoneController.text : (profile?.phone ?? ''));
+    final ownerPhone = _cleanText(
+      _phoneController.text.isNotEmpty
+          ? _phoneController.text
+          : (profile?.phone ?? ''),
+    );
     final ownerEmail = _cleanText(profile?.email ?? '');
     final lastSeenLocation = _cleanText(_locationController.text);
     final rewardAmount = _cleanText(_rewardController.text);
@@ -355,33 +387,15 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     final rawBaseUrl = Env.webBaseUrl.isNotEmpty
         ? Env.webBaseUrl
         : 'https://petconnectai.vercel.app';
-    final baseUrl = (rawBaseUrl.startsWith('http://') || rawBaseUrl.startsWith('https://'))
+    final baseUrl =
+        (rawBaseUrl.startsWith('http://') || rawBaseUrl.startsWith('https://'))
         ? rawBaseUrl
         : 'https://$rawBaseUrl';
 
-    final cleanLocation = lastSeenLocation.isNotEmpty ? lastSeenLocation : (profile?.city ?? '');
-    final cleanOwnerName = profile?.fullName ?? 'Pet Guardian';
-
-    // Omit local file paths or large base64 data URIs so QR payload stays compact and scannable
-    final hasWebImg = pet.imageUrl != null &&
-        (pet.imageUrl!.startsWith('http://') || pet.imageUrl!.startsWith('https://')) &&
-        pet.imageUrl!.length < 250;
-    final cleanImg = hasWebImg ? pet.imageUrl! : '';
-
-    final queryParams = <String, String>{
-      'name': pet.name,
-      'phone': ownerPhone,
-      if (cleanOwnerName.isNotEmpty) 'owner': cleanOwnerName,
-      if (cleanLocation.isNotEmpty) 'location': cleanLocation,
-      if (todayStr.isNotEmpty) 'date': todayStr,
-      if (rewardAmount.isNotEmpty) 'reward': rewardAmount,
-      if (pet.species.isNotEmpty) 'species': pet.species,
-      if (pet.breedLine.isNotEmpty) 'breed': pet.breedLine,
-      if (cleanImg.isNotEmpty) 'img': cleanImg,
-    };
-    final qrPayload = Uri.parse('$baseUrl/missing/${pet.id}')
-        .replace(queryParameters: queryParams)
-        .toString();
+    // Opaque server-resolved ID only — avoid embedding owner PII in QR URLs.
+    final qrPayload = Uri.parse(
+      '$baseUrl/missing/${Uri.encodeComponent(pet.id)}',
+    ).toString();
     final palette = _palettes[_selectedPalette];
     final pBg = palette['bg'] as Color;
     final pBanner = palette['banner'] as Color;
@@ -403,7 +417,10 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
             children: [
               // ── PALETTE SELECTOR BAR ──────────────────────────────────
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
                   color: Colors.black87,
@@ -415,7 +432,11 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                   children: [
                     const Text(
                       'Theme: ',
-                      style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     for (int i = 0; i < _palettes.length; i++)
                       GestureDetector(
@@ -429,7 +450,9 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: _selectedPalette == i ? Colors.white : Colors.transparent,
+                              color: _selectedPalette == i
+                                  ? Colors.white
+                                  : Colors.transparent,
                               width: 2,
                             ),
                           ),
@@ -521,11 +544,13 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(15),
-                          child: pet.imageUrl != null && pet.imageUrl!.isNotEmpty
+                          child:
+                              pet.imageUrl != null && pet.imageUrl!.isNotEmpty
                               ? Image.network(
                                   pet.imageUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _buildFallbackAvatar(pet),
+                                  errorBuilder: (_, __, ___) =>
+                                      _buildFallbackAvatar(pet),
                                 )
                               : _buildFallbackAvatar(pet),
                         ),
@@ -542,12 +567,22 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                             children: [
                               Text(
                                 'LAST SEEN LOCATION: ',
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: pTextPrimary),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 11,
+                                  color: pTextPrimary,
+                                ),
                               ),
                               Expanded(
                                 child: Text(
-                                  lastSeenLocation.isNotEmpty ? lastSeenLocation : 'Neighborhood / Home Area',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: pTextPrimary.withValues(alpha: 0.85)),
+                                  lastSeenLocation.isNotEmpty
+                                      ? lastSeenLocation
+                                      : 'Neighborhood / Home Area',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: pTextPrimary.withValues(alpha: 0.85),
+                                  ),
                                 ),
                               ),
                             ],
@@ -563,11 +598,19 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                             children: [
                               Text(
                                 'MISSING SINCE: ',
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: pTextPrimary),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 11,
+                                  color: pTextPrimary,
+                                ),
                               ),
                               Text(
                                 todayStr,
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: pTextPrimary.withValues(alpha: 0.85)),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: pTextPrimary.withValues(alpha: 0.85),
+                                ),
                               ),
                             ],
                           ),
@@ -582,7 +625,10 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                           onTap: _openEditDialog,
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 16,
+                            ),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
                                 colors: [
@@ -594,10 +640,15 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFD97706), width: 2.2),
+                              border: Border.all(
+                                color: const Color(0xFFD97706),
+                                width: 2.2,
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFD97706).withValues(alpha: 0.25),
+                                  color: const Color(
+                                    0xFFD97706,
+                                  ).withValues(alpha: 0.25),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -609,7 +660,11 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 const Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.stars_rounded, color: Color(0xFFB45309), size: 18),
+                                    Icon(
+                                      Icons.stars_rounded,
+                                      color: Color(0xFFB45309),
+                                      size: 18,
+                                    ),
                                     SizedBox(width: 6),
                                     Text(
                                       '★ CASH REWARD OFFERED ★',
@@ -621,12 +676,18 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                       ),
                                     ),
                                     SizedBox(width: 6),
-                                    Icon(Icons.stars_rounded, color: Color(0xFFB45309), size: 18),
+                                    Icon(
+                                      Icons.stars_rounded,
+                                      color: Color(0xFFB45309),
+                                      size: 18,
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  rewardAmount.startsWith('₹') ? rewardAmount : '₹$rewardAmount',
+                                  rewardAmount.startsWith('₹')
+                                      ? rewardAmount
+                                      : '₹$rewardAmount',
                                   style: const TextStyle(
                                     color: Color(0xFF78350F),
                                     fontWeight: FontWeight.w900,
@@ -654,16 +715,26 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                           onTap: _openEditDialog,
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 14,
+                            ),
                             decoration: BoxDecoration(
                               color: pRewardBg,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: pRewardBorder, width: 1.2),
+                              border: Border.all(
+                                color: pRewardBorder,
+                                width: 1.2,
+                              ),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.add_circle_outline, size: 16, color: pAccent),
+                                Icon(
+                                  Icons.add_circle_outline,
+                                  size: 16,
+                                  color: pAccent,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   '+ Set Cash Reward (e.g. ₹5,000)',
@@ -699,13 +770,19 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Email: $ownerEmail',
-                                  style: TextStyle(fontSize: 9.5, color: pTextPrimary.withValues(alpha: 0.7)),
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: pTextPrimary.withValues(alpha: 0.7),
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'Generated via PetConnect AI Emergency Rescue Network • Scan QR to report sighting',
-                                  style: TextStyle(fontSize: 7.5, color: pTextPrimary.withValues(alpha: 0.6)),
+                                  style: TextStyle(
+                                    fontSize: 7.5,
+                                    color: pTextPrimary.withValues(alpha: 0.6),
+                                  ),
                                 ),
                               ],
                             ),
@@ -754,11 +831,20 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ? SizedBox(
                                     width: 16,
                                     height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: pBadgeText),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: pBadgeText,
+                                    ),
                                   )
                                 : const Icon(Icons.image_rounded, size: 18),
-                            label: Text(_isGeneratingImage ? 'Exporting...' : 'Share Image (PNG)'),
-                            onPressed: _isGeneratingImage ? null : () => _exportImage(pet),
+                            label: Text(
+                              _isGeneratingImage
+                                  ? 'Exporting...'
+                                  : 'Share Image (PNG)',
+                            ),
+                            onPressed: _isGeneratingImage
+                                ? null
+                                : () => _exportImage(pet),
                           ),
                         ),
                         AppSpacing.hGapSm,
@@ -771,27 +857,45 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ? const SizedBox(
                                     width: 16,
                                     height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
-                                : const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                            label: Text(_isGeneratingPdf ? 'Generating...' : 'Export PDF'),
+                                : const Icon(
+                                    Icons.picture_as_pdf_rounded,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              _isGeneratingPdf ? 'Generating...' : 'Export PDF',
+                            ),
                             onPressed: _isGeneratingPdf
                                 ? null
                                 : () async {
                                     setState(() => _isGeneratingPdf = true);
                                     _syncAlertToDatabase();
                                     try {
-                                      final imgBytes = await _fetchImageBytes(pet.imageUrl);
+                                      final imgBytes = await _fetchImageBytes(
+                                        pet.imageUrl,
+                                      );
 
                                       final doc = pw.Document(
                                         title: 'MISSING PET: ${pet.name}',
-                                        author: 'PetConnect AI Emergency Rescue',
+                                        author:
+                                            'PetConnect AI Emergency Rescue',
                                       );
 
-                                      final pdfBg = PdfColor.fromHex(palette['pdfBg'] as String);
-                                      final pdfBanner = PdfColor.fromHex(palette['pdfBanner'] as String);
-                                      final pdfBorder = PdfColor.fromHex(palette['pdfBorder'] as String);
-                                      final pdfText = PdfColor.fromHex(palette['pdfText'] as String);
+                                      final pdfBg = PdfColor.fromHex(
+                                        palette['pdfBg'] as String,
+                                      );
+                                      final pdfBanner = PdfColor.fromHex(
+                                        palette['pdfBanner'] as String,
+                                      );
+                                      final pdfBorder = PdfColor.fromHex(
+                                        palette['pdfBorder'] as String,
+                                      );
+                                      final pdfText = PdfColor.fromHex(
+                                        palette['pdfText'] as String,
+                                      );
 
                                       doc.addPage(
                                         pw.Page(
@@ -801,28 +905,48 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                             return pw.Container(
                                               decoration: pw.BoxDecoration(
                                                 color: pdfBg,
-                                                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(16)),
-                                                border: pw.Border.all(color: pdfBorder, width: 2),
+                                                borderRadius:
+                                                    const pw.BorderRadius.all(
+                                                      pw.Radius.circular(16),
+                                                    ),
+                                                border: pw.Border.all(
+                                                  color: pdfBorder,
+                                                  width: 2,
+                                                ),
                                               ),
-                                              padding: const pw.EdgeInsets.all(24),
+                                              padding: const pw.EdgeInsets.all(
+                                                24,
+                                              ),
                                               child: pw.Column(
-                                                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                                                crossAxisAlignment: pw
+                                                    .CrossAxisAlignment
+                                                    .center,
                                                 children: [
                                                   // ── TOP BANNER PILL ──
                                                   pw.Container(
                                                     width: double.infinity,
-                                                    padding: const pw.EdgeInsets.symmetric(vertical: 14),
+                                                    padding:
+                                                        const pw.EdgeInsets.symmetric(
+                                                          vertical: 14,
+                                                        ),
                                                     decoration: pw.BoxDecoration(
                                                       color: pdfBanner,
-                                                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(12)),
+                                                      borderRadius:
+                                                          const pw.BorderRadius.all(
+                                                            pw.Radius.circular(
+                                                              12,
+                                                            ),
+                                                          ),
                                                     ),
                                                     child: pw.Text(
                                                       'MISSING ${pet.species.toUpperCase()}',
-                                                      textAlign: pw.TextAlign.center,
+                                                      textAlign:
+                                                          pw.TextAlign.center,
                                                       style: const pw.TextStyle(
                                                         color: PdfColors.white,
                                                         fontSize: 32,
-                                                        fontWeight: pw.FontWeight.bold,
+                                                        fontWeight:
+                                                            pw.FontWeight.bold,
                                                         letterSpacing: 2.5,
                                                       ),
                                                     ),
@@ -834,17 +958,22 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                     pet.name.toUpperCase(),
                                                     style: pw.TextStyle(
                                                       fontSize: 36,
-                                                      fontWeight: pw.FontWeight.bold,
+                                                      fontWeight:
+                                                          pw.FontWeight.bold,
                                                       color: pdfBanner,
                                                       letterSpacing: 1.5,
                                                     ),
                                                   ),
                                                   pw.SizedBox(height: 2),
                                                   pw.Text(
-                                                    _cleanText(pet.breedLine.toLowerCase()),
+                                                    _cleanText(
+                                                      pet.breedLine
+                                                          .toLowerCase(),
+                                                    ),
                                                     style: pw.TextStyle(
                                                       fontSize: 16,
-                                                      fontWeight: pw.FontWeight.bold,
+                                                      fontWeight:
+                                                          pw.FontWeight.bold,
                                                       color: pdfText,
                                                     ),
                                                   ),
@@ -859,7 +988,9 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                         horizontalRadius: 16,
                                                         verticalRadius: 16,
                                                         child: pw.Image(
-                                                          pw.MemoryImage(imgBytes),
+                                                          pw.MemoryImage(
+                                                            imgBytes,
+                                                          ),
                                                           fit: pw.BoxFit.cover,
                                                         ),
                                                       ),
@@ -868,14 +999,29 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                     pw.Container(
                                                       height: 200,
                                                       width: 200,
-                                                      decoration: pw.BoxDecoration(
-                                                        color: PdfColor.fromHex('#E5E7EB'),
-                                                        shape: pw.BoxShape.circle,
-                                                      ),
+                                                      decoration:
+                                                          pw.BoxDecoration(
+                                                            color:
+                                                                PdfColor.fromHex(
+                                                                  '#E5E7EB',
+                                                                ),
+                                                            shape: pw
+                                                                .BoxShape
+                                                                .circle,
+                                                          ),
                                                       child: pw.Center(
                                                         child: pw.Text(
-                                                          pet.name.isNotEmpty ? pet.name[0].toUpperCase() : 'PET',
-                                                          style: pw.TextStyle(fontSize: 60, fontWeight: pw.FontWeight.bold, color: pdfBanner),
+                                                          pet.name.isNotEmpty
+                                                              ? pet.name[0]
+                                                                    .toUpperCase()
+                                                              : 'PET',
+                                                          style: pw.TextStyle(
+                                                            fontSize: 60,
+                                                            fontWeight: pw
+                                                                .FontWeight
+                                                                .bold,
+                                                            color: pdfBanner,
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
@@ -883,79 +1029,157 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
 
                                                   // ── DETAILS ROWS ──
                                                   pw.Row(
-                                                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                                    crossAxisAlignment: pw
+                                                        .CrossAxisAlignment
+                                                        .start,
                                                     children: [
                                                       pw.Text(
                                                         'LAST SEEN LOCATION: ',
-                                                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13, color: pdfText),
+                                                        style: pw.TextStyle(
+                                                          fontWeight: pw
+                                                              .FontWeight
+                                                              .bold,
+                                                          fontSize: 13,
+                                                          color: pdfText,
+                                                        ),
                                                       ),
                                                       pw.Expanded(
                                                         child: pw.Text(
-                                                          lastSeenLocation.isNotEmpty ? lastSeenLocation : 'Neighborhood / Home Area',
-                                                          style: pw.TextStyle(fontSize: 13, color: pdfText),
+                                                          lastSeenLocation
+                                                                  .isNotEmpty
+                                                              ? lastSeenLocation
+                                                              : 'Neighborhood / Home Area',
+                                                          style: pw.TextStyle(
+                                                            fontSize: 13,
+                                                            color: pdfText,
+                                                          ),
                                                         ),
                                                       ),
                                                     ],
                                                   ),
                                                   pw.SizedBox(height: 6),
-                                                  pw.Divider(color: pdfBorder, thickness: 1.0),
+                                                  pw.Divider(
+                                                    color: pdfBorder,
+                                                    thickness: 1.0,
+                                                  ),
                                                   pw.SizedBox(height: 6),
                                                   pw.Row(
                                                     children: [
                                                       pw.Text(
                                                         'MISSING SINCE: ',
-                                                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13, color: pdfText),
+                                                        style: pw.TextStyle(
+                                                          fontWeight: pw
+                                                              .FontWeight
+                                                              .bold,
+                                                          fontSize: 13,
+                                                          color: pdfText,
+                                                        ),
                                                       ),
                                                       pw.Text(
                                                         todayStr,
-                                                        style: pw.TextStyle(fontSize: 13, color: pdfText),
+                                                        style: pw.TextStyle(
+                                                          fontSize: 13,
+                                                          color: pdfText,
+                                                        ),
                                                       ),
                                                     ],
                                                   ),
                                                   pw.SizedBox(height: 6),
-                                                  pw.Divider(color: pdfBorder, thickness: 1.0),
+                                                  pw.Divider(
+                                                    color: pdfBorder,
+                                                    thickness: 1.0,
+                                                  ),
                                                   pw.SizedBox(height: 12),
 
                                                   // ── REWARD BOX ──
                                                   if (rewardAmount.isNotEmpty)
                                                     pw.Container(
                                                       width: double.infinity,
-                                                      padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                                                      padding:
+                                                          const pw.EdgeInsets.symmetric(
+                                                            vertical: 10,
+                                                            horizontal: 14,
+                                                          ),
                                                       decoration: pw.BoxDecoration(
-                                                        color: PdfColor.fromHex('#FEF3C7'),
-                                                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
-                                                        border: pw.Border.all(color: PdfColor.fromHex('#D97706'), width: 2.2),
+                                                        color: PdfColor.fromHex(
+                                                          '#FEF3C7',
+                                                        ),
+                                                        borderRadius:
+                                                            const pw.BorderRadius.all(
+                                                              pw.Radius.circular(
+                                                                10,
+                                                              ),
+                                                            ),
+                                                        border: pw.Border.all(
+                                                          color:
+                                                              PdfColor.fromHex(
+                                                                '#D97706',
+                                                              ),
+                                                          width: 2.2,
+                                                        ),
                                                       ),
                                                       child: pw.Column(
-                                                        mainAxisSize: pw.MainAxisSize.min,
-                                                        crossAxisAlignment: pw.CrossAxisAlignment.center,
+                                                        mainAxisSize:
+                                                            pw.MainAxisSize.min,
+                                                        crossAxisAlignment: pw
+                                                            .CrossAxisAlignment
+                                                            .center,
                                                         children: [
                                                           pw.Text(
                                                             '★ CASH REWARD OFFERED ★',
                                                             style: pw.TextStyle(
-                                                              color: PdfColor.fromHex('#B45309'),
-                                                              fontWeight: pw.FontWeight.bold,
+                                                              color:
+                                                                  PdfColor.fromHex(
+                                                                    '#B45309',
+                                                                  ),
+                                                              fontWeight: pw
+                                                                  .FontWeight
+                                                                  .bold,
                                                               fontSize: 13,
-                                                              letterSpacing: 1.5,
+                                                              letterSpacing:
+                                                                  1.5,
                                                             ),
                                                           ),
-                                                          pw.SizedBox(height: 4),
+                                                          pw.SizedBox(
+                                                            height: 4,
+                                                          ),
                                                           pw.Text(
-                                                            rewardAmount.startsWith('RS.') || rewardAmount.startsWith('INR') ? rewardAmount : 'RS. $rewardAmount',
+                                                            rewardAmount.startsWith(
+                                                                      'RS.',
+                                                                    ) ||
+                                                                    rewardAmount
+                                                                        .startsWith(
+                                                                          'INR',
+                                                                        )
+                                                                ? rewardAmount
+                                                                : 'RS. $rewardAmount',
                                                             style: pw.TextStyle(
-                                                              color: PdfColor.fromHex('#78350F'),
-                                                              fontWeight: pw.FontWeight.bold,
+                                                              color:
+                                                                  PdfColor.fromHex(
+                                                                    '#78350F',
+                                                                  ),
+                                                              fontWeight: pw
+                                                                  .FontWeight
+                                                                  .bold,
                                                               fontSize: 24,
-                                                              letterSpacing: 1.2,
+                                                              letterSpacing:
+                                                                  1.2,
                                                             ),
                                                           ),
-                                                          pw.SizedBox(height: 2),
+                                                          pw.SizedBox(
+                                                            height: 2,
+                                                          ),
                                                           pw.Text(
                                                             'Guaranteed for safe return or verified sighting • No questions asked',
                                                             style: pw.TextStyle(
-                                                              color: PdfColor.fromHex('#92400E'),
+                                                              color:
+                                                                  PdfColor.fromHex(
+                                                                    '#92400E',
+                                                                  ),
                                                               fontSize: 9.5,
-                                                              fontWeight: pw.FontWeight.bold,
+                                                              fontWeight: pw
+                                                                  .FontWeight
+                                                                  .bold,
                                                             ),
                                                           ),
                                                         ],
@@ -965,28 +1189,66 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
 
                                                   // ── EMERGENCY CONTACT & QR CODE ──
                                                   pw.Row(
-                                                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                                                    mainAxisAlignment: pw
+                                                        .MainAxisAlignment
+                                                        .spaceBetween,
+                                                    crossAxisAlignment: pw
+                                                        .CrossAxisAlignment
+                                                        .end,
                                                     children: [
                                                       pw.Expanded(
                                                         child: pw.Column(
-                                                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                                          crossAxisAlignment: pw
+                                                              .CrossAxisAlignment
+                                                              .start,
                                                           children: [
                                                             pw.Text(
                                                               'IF FOUND OR SIGHTED, PLEASE CALL IMMEDIATELY:',
-                                                              style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: pdfText),
+                                                              style: pw.TextStyle(
+                                                                fontSize: 10.5,
+                                                                fontWeight: pw
+                                                                    .FontWeight
+                                                                    .bold,
+                                                                color: pdfText,
+                                                              ),
                                                             ),
-                                                            pw.SizedBox(height: 4),
+                                                            pw.SizedBox(
+                                                              height: 4,
+                                                            ),
                                                             pw.Text(
                                                               ownerPhone,
-                                                              style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: pdfBanner),
+                                                              style: pw.TextStyle(
+                                                                fontSize: 26,
+                                                                fontWeight: pw
+                                                                    .FontWeight
+                                                                    .bold,
+                                                                color:
+                                                                    pdfBanner,
+                                                              ),
                                                             ),
-                                                            pw.SizedBox(height: 2),
-                                                            pw.Text('Email: $ownerEmail', style: pw.TextStyle(fontSize: 10, color: pdfText)),
-                                                            pw.SizedBox(height: 4),
+                                                            pw.SizedBox(
+                                                              height: 2,
+                                                            ),
+                                                            pw.Text(
+                                                              'Email: $ownerEmail',
+                                                              style:
+                                                                  pw.TextStyle(
+                                                                    fontSize:
+                                                                        10,
+                                                                    color:
+                                                                        pdfText,
+                                                                  ),
+                                                            ),
+                                                            pw.SizedBox(
+                                                              height: 4,
+                                                            ),
                                                             pw.Text(
                                                               'Generated via PetConnect AI Emergency Rescue Network * Scan QR code to notify owner immediately',
-                                                              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+                                                              style: const pw.TextStyle(
+                                                                fontSize: 7.5,
+                                                                color: PdfColors
+                                                                    .grey600,
+                                                              ),
                                                             ),
                                                           ],
                                                         ),
@@ -994,7 +1256,8 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                       pw.SizedBox(width: 14),
                                                       pw.BarcodeWidget(
                                                         data: qrPayload,
-                                                        barcode: pw.Barcode.qrCode(),
+                                                        barcode:
+                                                            pw.Barcode.qrCode(),
                                                         width: 85,
                                                         height: 85,
                                                       ),
@@ -1008,64 +1271,98 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                       );
 
                                       final pdfBytes = await doc.save();
-                                      final tempDir = await getTemporaryDirectory();
-                                      final sanitized = pet.name.replaceAll(RegExp(r'[^\w\s]+'), '').trim();
-                                      final file = File('${tempDir.path}/${sanitized}_Missing_Poster.pdf');
-                                      await file.writeAsBytes(pdfBytes, flush: true);
+                                      final tempDir =
+                                          await getTemporaryDirectory();
+                                      final sanitized = pet.name
+                                          .replaceAll(RegExp(r'[^\w\s]+'), '')
+                                          .trim();
+                                      final file = File(
+                                        '${tempDir.path}/${sanitized}_Missing_Poster.pdf',
+                                      );
+                                      await file.writeAsBytes(
+                                        pdfBytes,
+                                        flush: true,
+                                      );
 
                                       // ignore: deprecated_member_use
                                       await Share.shareXFiles(
-                                        [XFile(file.path, mimeType: 'application/pdf')],
-                                        text: '🚨 Missing Pet Poster (PDF) for ${pet.name}. Print or distribute immediately.',
-                                        subject: 'MISSING PET POSTER: ${pet.name}',
+                                        [
+                                          XFile(
+                                            file.path,
+                                            mimeType: 'application/pdf',
+                                          ),
+                                        ],
+                                        text:
+                                            '🚨 Missing Pet Poster (PDF) for ${pet.name}. Print or distribute immediately.',
+                                        subject:
+                                            'MISSING PET POSTER: ${pet.name}',
                                       );
                                     } catch (_) {
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Failed to generate poster PDF. Please try again.')),
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Failed to generate poster PDF. Please try again.',
+                                            ),
+                                          ),
                                         );
                                       }
                                     } finally {
-                                      if (mounted) setState(() => _isGeneratingPdf = false);
+                                      if (mounted) {
+                                        setState(
+                                          () => _isGeneratingPdf = false,
+                                        );
+                                      }
                                     }
                                   },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: pAccent,
-                              side: BorderSide(color: pAccent.withValues(alpha: 0.5), width: 1.5),
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                            label: const Text(
-                              'Test QR Code / Open Sighting Web Page',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                            ),
-                            onPressed: () => PetQrCodeView.showQrActionSheet(
-                              context,
-                              qrPayload,
-                              title: '🚨 Missing Pet Sighting Alert: ${pet.name}',
-                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: pAccent,
+                          side: BorderSide(
+                            color: pAccent.withValues(alpha: 0.5),
+                            width: 1.5,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: 18,
+                        ),
+                        label: const Text(
+                          'Test QR Code / Open Sighting Web Page',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                        onPressed: () => PetQrCodeView.showQrActionSheet(
+                          context,
+                          qrPayload,
+                          title: '🚨 Missing Pet Sighting Alert: ${pet.name}',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        );
-      }
+        ),
+      ),
+    );
+  }
 
   Widget _buildFallbackAvatar(Pet pet) {
     return Container(

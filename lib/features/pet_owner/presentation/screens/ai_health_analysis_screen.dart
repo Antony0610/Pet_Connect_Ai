@@ -59,7 +59,8 @@ class _AiHealthAnalysisScreenState
       final selectedPet = ref.read(selectedPetProvider);
 
       final result = await repo.analyzeSymptoms(
-        symptomDescription: 'Visual symptom photo upload for clinical evaluation.',
+        symptomDescription:
+            'Visual symptom photo upload for clinical evaluation.',
         petId: selectedPet?.id,
         imageBase64: base64Encode(bytes),
       );
@@ -75,7 +76,9 @@ class _AiHealthAnalysisScreenState
             setState(() {
               _analysisSummary = scan.analysisSummary;
               _urgencyLevel = scan.urgencyLevel;
-              _recommendations = scan.recommendations.map((e) => e.toString()).toList();
+              _recommendations = scan.recommendations
+                  .map((e) => e.toString())
+                  .toList();
               _hasAnalyzed = true;
             });
           }
@@ -176,14 +179,17 @@ class _AiHealthAnalysisScreenState
                             AppSpacing.vGapMd,
                             Text(
                               'AI is analyzing photo and clinical markers...',
-                              style: context.textTheme.labelMedium?.copyWith(color: scheme.primary),
+                              style: context.textTheme.labelMedium?.copyWith(
+                                color: scheme.primary,
+                              ),
                             ),
                           ] else ...[
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 AppButton.filled(
-                                  onPressed: () => _pickAndAnalyze(ImageSource.camera),
+                                  onPressed: () =>
+                                      _pickAndAnalyze(ImageSource.camera),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -195,7 +201,8 @@ class _AiHealthAnalysisScreenState
                                 ),
                                 AppSpacing.hGapSm,
                                 AppButton.outlined(
-                                  onPressed: () => _pickAndAnalyze(ImageSource.gallery),
+                                  onPressed: () =>
+                                      _pickAndAnalyze(ImageSource.gallery),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -220,14 +227,16 @@ class _AiHealthAnalysisScreenState
                   _buildGuidanceItem(
                     context,
                     title: 'Bright Lighting',
-                    subtitle: 'Ensure natural, indirect lighting so skin textures and lesions are visible without glare.',
+                    subtitle:
+                        'Ensure natural, indirect lighting so skin textures and lesions are visible without glare.',
                     icon: Icons.light_mode_outlined,
                   ),
                   AppSpacing.vGapSm,
                   _buildGuidanceItem(
                     context,
                     title: 'Clear Focus',
-                    subtitle: 'Hold the camera steady 6–12 inches away from the area of concern.',
+                    subtitle:
+                        'Hold the camera steady 6–12 inches away from the area of concern.',
                     icon: Icons.center_focus_strong,
                   ),
                 ] else ...[
@@ -252,25 +261,41 @@ class _AiHealthAnalysisScreenState
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: _urgencyColor(scheme, _urgencyLevel).withValues(alpha: 0.15),
+                                color: _urgencyColor(
+                                  scheme,
+                                  _urgencyLevel,
+                                ).withValues(alpha: 0.15),
                                 borderRadius: AppRadius.brPill,
                                 border: Border.all(
-                                  color: _urgencyColor(scheme, _urgencyLevel).withValues(alpha: 0.5),
+                                  color: _urgencyColor(
+                                    scheme,
+                                    _urgencyLevel,
+                                  ).withValues(alpha: 0.5),
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.shield_outlined, size: 14, color: _urgencyColor(scheme, _urgencyLevel)),
+                                  Icon(
+                                    Icons.shield_outlined,
+                                    size: 14,
+                                    color: _urgencyColor(scheme, _urgencyLevel),
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Urgency: $_urgencyLevel',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: _urgencyColor(scheme, _urgencyLevel),
+                                      color: _urgencyColor(
+                                        scheme,
+                                        _urgencyLevel,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -287,20 +312,26 @@ class _AiHealthAnalysisScreenState
                         AppSpacing.vGapMd,
                         Text(
                           'Clinical Observations',
-                          style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: context.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         AppSpacing.vGapXs,
                         Text(
                           _analysisSummary.isNotEmpty
                               ? _analysisSummary
-                              : 'AI visual scan completed. No acute life-threatening distress markers identified.',
-                          style: context.textTheme.bodyMedium?.copyWith(height: 1.4),
+                              : 'No clinical observations returned. Please retry or consult a licensed veterinarian directly.',
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            height: 1.4,
+                          ),
                         ),
                         if (_recommendations.isNotEmpty) ...[
                           AppSpacing.vGapMd,
                           Text(
                             'Actionable Recommendations:',
-                            style: context.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+                            style: context.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           AppSpacing.vGapXs,
                           ..._recommendations.map(
@@ -309,8 +340,18 @@ class _AiHealthAnalysisScreenState
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
-                                  Expanded(child: Text(r, style: context.textTheme.bodySmall)),
+                                  const Text(
+                                    '• ',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      r,
+                                      style: context.textTheme.bodySmall,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -333,7 +374,8 @@ class _AiHealthAnalysisScreenState
                       AppSpacing.hGapSm,
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: () => context.goNamed(RouteNames.ownerAiChat),
+                          onPressed: () =>
+                              context.goNamed(RouteNames.ownerAiChat),
                           icon: const Icon(Icons.chat),
                           label: const Text('Ask AI Chatbot'),
                         ),
@@ -380,11 +422,15 @@ class _AiHealthAnalysisScreenState
               children: [
                 Text(
                   title,
-                  style: context.textTheme.labelLarge?.copyWith(fontWeight: AppTypography.bold),
+                  style: context.textTheme.labelLarge?.copyWith(
+                    fontWeight: AppTypography.bold,
+                  ),
                 ),
                 Text(
                   subtitle,
-                  style: context.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

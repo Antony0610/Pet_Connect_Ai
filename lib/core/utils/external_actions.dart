@@ -18,7 +18,10 @@ class ExternalActions {
     final googleMapsUrl = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving',
     );
-    final geoUrl = Uri.parse('geo:$latitude,$longitude?q=$latitude,$longitude${label != null ? '($label)' : ''}');
+    final encodedLabel = label != null ? '(${Uri.encodeComponent(label)})' : '';
+    final geoUrl = Uri.parse(
+      'geo:$latitude,$longitude?q=$latitude,$longitude$encodedLabel',
+    );
 
     try {
       if (await canLaunchUrl(geoUrl)) {
@@ -36,7 +39,9 @@ class ExternalActions {
     if (context != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Coordinates: $latitude, $longitude (${label ?? 'Target Location'})'),
+          content: Text(
+            'Coordinates: $latitude, $longitude (${label ?? 'Target Location'})',
+          ),
           duration: const Duration(seconds: 4),
         ),
       );
@@ -44,9 +49,14 @@ class ExternalActions {
   }
 
   /// Opens native map searching for a given place or address.
-  static Future<void> openMapSearch(String query, {BuildContext? context}) async {
+  static Future<void> openMapSearch(
+    String query, {
+    BuildContext? context,
+  }) async {
     final encoded = Uri.encodeComponent(query);
-    final googleMapsUrl = Uri.parse('https://www.google.com/maps/search/?api=1&query=$encoded');
+    final googleMapsUrl = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$encoded',
+    );
     final geoUrl = Uri.parse('geo:0,0?q=$encoded');
 
     try {
@@ -78,8 +88,11 @@ class ExternalActions {
     double? weightKg,
     BuildContext? context,
   }) async {
-    final weightStr = weightKg != null ? '${weightKg.toStringAsFixed(1)} kg' : 'optimal weight';
-    final text = '🐾 PetConnect AI Health Milestone!\n\n'
+    final weightStr = weightKg != null
+        ? '${weightKg.toStringAsFixed(1)} kg'
+        : 'optimal weight';
+    final text =
+        '🐾 PetConnect AI Health Milestone!\n\n'
         '$petName ($species) is in $status health with a current weight of $weightStr.\n'
         'Continuously monitored and tracked with PetConnect AI Health Passport.\n\n'
         '#PetConnectAI #PetHealth #WellnessMilestone';
@@ -106,10 +119,12 @@ class ExternalActions {
     }
   }
 
-  /// Launches an external web URL or deep link.
+  /// Launches an external HTTP/HTTPS web URL.
   static Future<bool> openUrl(String urlString) async {
     final uri = Uri.tryParse(urlString);
-    if (uri == null) return false;
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return false;
+    }
     try {
       if (await canLaunchUrl(uri)) {
         return await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -147,5 +162,6 @@ class ExternalActions {
   }
 
   /// Alias for callPhoneNumber.
-  static Future<bool> callPhone(String phoneNumber) => callPhoneNumber(phoneNumber);
+  static Future<bool> callPhone(String phoneNumber) =>
+      callPhoneNumber(phoneNumber);
 }

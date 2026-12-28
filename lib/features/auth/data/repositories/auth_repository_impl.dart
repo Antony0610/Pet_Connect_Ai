@@ -10,33 +10,22 @@ import 'package:petconnect_ai/features/auth/domain/entities/user_profile.dart';
 import 'package:petconnect_ai/features/auth/domain/repositories/auth_repository.dart';
 
 /// Supabase-backed implementation of [AuthRepository].
+///
+/// SECURITY: Strictly delegates authentication to Supabase Auth. No hardcoded
+/// demo-account fallbacks or forged local sessions exist in production code.
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote);
+  const AuthRepositoryImpl(this._remote);
 
   final AuthRemoteDataSource _remote;
-  static AuthSession? _activeDemoSession;
-  static UserProfile? _activeDemoProfile;
-
-  static const Map<String, (String, String, AppPortal)> _demoAccounts = {
-    'owner@petconnect.ai': ('00000000-0000-0000-0000-000000000001', 'Alex Cooper (Pet Owner)', AppPortal.petOwner),
-    'vet@petconnect.ai': ('00000000-0000-0000-0000-000000000002', 'Dr. Emily Vance (DVM)', AppPortal.veterinarian),
-    'rescue@petconnect.ai': ('00000000-0000-0000-0000-000000000003', 'Alex Morgan (Rescue Lead)', AppPortal.volunteerRescue),
-    'admin@petconnect.ai': ('00000000-0000-0000-0000-000000000004', 'System Administrator', AppPortal.administrator),
-  };
 
   @override
   ResultFuture<AuthSession?> currentSession() async {
     try {
-      if (_activeDemoSession != null) {
-        return Right(_activeDemoSession);
-      }
       final model = _remote.getCurrentSession();
       return Right(model?.toEntity());
     } on AppException catch (e) {
-      if (_activeDemoSession != null) return Right(_activeDemoSession);
       return Left(FailureMapper.fromException(e));
     } catch (e) {
-      if (_activeDemoSession != null) return Right(_activeDemoSession);
       return Left(FailureMapper.fromUnknown(e));
     }
   }
@@ -46,36 +35,15 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    final lowerEmail = email.trim().toLowerCase();
-
     try {
       final model = await _remote.signInWithPassword(
-        email: email,
+        email: email.trim(),
         password: password,
       );
-      _activeDemoSession = null;
-      _activeDemoProfile = null;
       return Right(model.toEntity());
+    } on AppException catch (e) {
+      return Left(FailureMapper.fromException(e));
     } catch (e) {
-      // If remote auth fails and it's a known demo email, provide seamless local demo session
-      if (_demoAccounts.containsKey(lowerEmail)) {
-        final (id, name, portal) = _demoAccounts[lowerEmail]!;
-        final demoSession = AuthSession(userId: id, email: lowerEmail);
-        _activeDemoSession = demoSession;
-        _activeDemoProfile = UserProfile(
-          id: id,
-          email: lowerEmail,
-          fullName: name,
-          role: portal,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-        return Right(demoSession);
-      }
-
-      if (e is AppException) {
-        return Left(FailureMapper.fromException(e));
-      }
       return Left(FailureMapper.fromUnknown(e));
     }
   }
@@ -90,11 +58,11 @@ class AuthRepositoryImpl implements AuthRepository {
   }) async {
     try {
       await _remote.signUp(
-        email: email,
+        email: email.trim(),
         password: password,
-        fullName: fullName,
+        fullName: fullName.trim(),
         role: role,
-        phone: phone,
+        phone: phone?.trim(),
       );
       return const Right(null);
     } on AppException catch (e) {
@@ -110,7 +78,10 @@ class AuthRepositoryImpl implements AuthRepository {
     required String token,
   }) async {
     try {
-      final model = await _remote.verifyEmailOtp(email: email, token: token);
+      final model = await _remote.verifyEmailOtp(
+        email: email.trim(),
+        token: token.trim(),
+      );
       return Right(model.toEntity());
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));
@@ -122,7 +93,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   ResultVoid resendEmailOtp({required String email}) async {
     try {
-      await _remote.resendEmailOtp(email: email);
+      await _remote.resendEmailOtp(email: email.trim());
       return const Right(null);
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));
@@ -133,8 +104,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   ResultVoid signOut() async {
-    _activeDemoSession = null;
-    _activeDemoProfile = null;
     try {
       await _remote.signOut();
       return const Right(null);
@@ -148,7 +117,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   ResultVoid resetPasswordForEmail({required String email}) async {
     try {
-      await _remote.resetPasswordForEmail(email: email);
+      await _remote.resetPasswordForEmail(email: email.trim());
       return const Right(null);
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));
@@ -159,31 +128,18 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   ResultFuture<UserProfile?> getUserProfile({required String userId}) async {
-    if (_activeDemoProfile != null && _activeDemoProfile!.id == userId) {
-      return Right(_activeDemoProfile);
-    }
-
     try {
       final model = await _remote.getUserProfile(userId: userId);
-      if (model != null) return Right(model.toEntity());
-
-      if (_activeDemoProfile != null) return Right(_activeDemoProfile);
-      return const Right(null);
+      return Right(model?.toEntity());
     } on AppException catch (e) {
-      if (_activeDemoProfile != null) return Right(_activeDemoProfile);
       return Left(FailureMapper.fromException(e));
     } catch (e) {
-      if (_activeDemoProfile != null) return Right(_activeDemoProfile);
       return Left(FailureMapper.fromUnknown(e));
     }
   }
 
   @override
   ResultVoid upsertUserProfile(UserProfile profile) async {
-    if (_activeDemoProfile != null && _activeDemoProfile!.id == profile.id) {
-      _activeDemoProfile = profile;
-    }
-
     try {
       await _remote.upsertUserProfile(UserProfileModel.fromEntity(profile));
       return const Right(null);

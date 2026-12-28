@@ -9,7 +9,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { APP_APK_URL, APP_VERSION } from '../lib/constants';
 import { AdoptionListing } from '../types';
-import { TelemetryPreview } from '../components/TelemetryPreview';
+import { CompanionTagPreview } from '../components/CompanionTagPreview';
 import {
   useInViewReveal,
   usePointerSheen,
@@ -51,9 +51,9 @@ const CAPABILITIES = [
   },
   {
     index: '04',
-    title: 'Smart Collar Telemetry',
+    title: 'Smart Collar & Lost Radar',
     summary:
-      'Planned wearable pipeline targeting activity, rest, and geofence recovery via Seeed XIAO ESP32-C6 & LTE fallback. Currently in active R&D.',
+      'Planned wearable pipeline targeting motion, rest, and geofence recovery via Seeed XIAO ESP32-C6 & LTE fallback. Currently in active R&D.',
     route: 'missing',
     cta: 'Lost Radar',
     tag: 'R&D',
@@ -93,7 +93,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               .limit(3),
             supabase
               .from('adoption_listings')
-              .select('*', { count: 'exact', head: true }),
+              .select('*', { count: 'exact', head: true })
+              .eq('status', 'active'),
             supabase.from('pets').select('*', { count: 'exact', head: true }),
             supabase
               .from('vaccinations')
@@ -107,9 +108,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         }
 
         setDbStats({
-          adoptions: adoptCountRes.count ?? 0,
-          registeredPets: petCountRes.count ?? 0,
-          vaccines: vacCountRes.count ?? 0,
+          adoptions: adoptCountRes.error ? null : (adoptCountRes.count ?? 0),
+          registeredPets: petCountRes.error ? null : (petCountRes.count ?? 0),
+          vaccines: vacCountRes.error ? null : (vacCountRes.count ?? 0),
         });
       } catch (err) {
         console.warn('Unable to fetch live portal summary metrics:', err);
@@ -209,7 +210,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               animationDelay: '120ms',
             }}
           >
-            Medical emergency passes, verifiable vaccination certificates, live shelter adoptions, and next-generation collar telemetry — unified in one calm clinical workspace.
+            Medical emergency passes, verifiable vaccination certificates, live shelter adoptions, and lost-pet recovery — unified in one calm companion workspace.
           </p>
 
           <div
@@ -258,8 +259,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        {/* Interactive Smart Collar Preview Card */}
-        <TelemetryPreview onOpenQrSimulator={onOpenQrSimulator} />
+        {/* Interactive Companion Tag & Lost Radar Preview Card */}
+        <CompanionTagPreview onOpenQrSimulator={onOpenQrSimulator} />
       </section>
 
       {/* Featured Real Adoptions Spotlight */}
@@ -331,30 +332,43 @@ export const HomePage: React.FC<HomePageProps> = ({
                     backgroundColor: 'var(--bg-inset)',
                   }}
                 >
-                  <img
-                    src={
-                      pet.image_url ||
-                      (pet.images && pet.images[0]) ||
-                      'https://images.unsplash.com/photo-1552053831-71594a27632d?w=300'
-                    }
-                    alt={pet.name}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      transition: 'transform 0.55s var(--ease-editorial)',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'scale(1.07)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'scale(1)';
-                    }}
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1552053831-71594a27632d?w=300';
-                    }}
-                  />
+                  {pet.image_url || (pet.images && pet.images[0]) ? (
+                    <img
+                      src={pet.image_url || pet.images![0]}
+                      alt={pet.name}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        transition: 'transform 0.55s var(--ease-editorial)',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'scale(1.07)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'scale(1)';
+                      }}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.6rem',
+                        fontWeight: 600,
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      {(pet.name || '?').slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div

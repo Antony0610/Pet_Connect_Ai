@@ -25,7 +25,9 @@ class _TodaysAppointmentsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final appointmentsAsync = ref.watch(appointmentsProvider(const {}));
+    final appointmentsAsync = ref.watch(
+      appointmentsProvider((vetId: null, clinicId: null)),
+    );
     final appointments = appointmentsAsync.valueOrNull ?? [];
 
     final today = DateTime.now();

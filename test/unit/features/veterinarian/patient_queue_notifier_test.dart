@@ -13,32 +13,38 @@ void main() {
       expect(notifier.state, isEmpty);
     });
 
-    test('Advances patient through clinical triage workflow correctly', () async {
-      await notifier.addPatient(
-        name: 'Buddy',
-        breedAge: 'Labrador • 3y',
-        species: 'Canine',
-        priority: TriagePriority.routine,
-        reason: 'Annual checkup',
-        ownerName: 'Test Owner',
-        ownerPhone: '',
-      );
+    test(
+      'Advances patient through clinical triage workflow correctly',
+      () async {
+        await notifier.addPatient(
+          name: 'Buddy',
+          breedAge: 'Labrador • 3y',
+          species: 'Canine',
+          priority: TriagePriority.routine,
+          reason: 'Annual checkup',
+          ownerName: 'Test Owner',
+          ownerPhone: '',
+        );
 
-      final addedId = notifier.state.single.id;
-      expect(notifier.state.single.status, equals(TriageStatus.waiting));
-      // Never fabricates vitals when not provided
-      expect(notifier.state.single.temperatureC, isNull);
-      expect(notifier.state.single.heartRateBpm, isNull);
+        final addedId = notifier.state.single.id;
+        expect(notifier.state.single.status, equals(TriageStatus.waiting));
+        // Never fabricates vitals when not provided
+        expect(notifier.state.single.temperatureC, isNull);
+        expect(notifier.state.single.heartRateBpm, isNull);
 
-      await notifier.advanceStatus(addedId);
-      expect(notifier.state.single.status, equals(TriageStatus.inTriage));
+        await notifier.advanceStatus(addedId);
+        expect(notifier.state.single.status, equals(TriageStatus.inTriage));
 
-      await notifier.advanceStatus(addedId);
-      expect(notifier.state.single.status, equals(TriageStatus.inConsultation));
+        await notifier.advanceStatus(addedId);
+        expect(
+          notifier.state.single.status,
+          equals(TriageStatus.inConsultation),
+        );
 
-      await notifier.advanceStatus(addedId);
-      expect(notifier.state.single.status, equals(TriageStatus.discharged));
-    });
+        await notifier.advanceStatus(addedId);
+        expect(notifier.state.single.status, equals(TriageStatus.discharged));
+      },
+    );
 
     test('Inserts critical emergency patient at head of queue', () async {
       await notifier.addPatient(

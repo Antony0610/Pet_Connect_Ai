@@ -32,7 +32,7 @@ abstract final class RoutePaths {
   static const String ownerPetSettings = '/owner/pets/:petId/settings';
   static const String ownerPetDelete = '/owner/pets/:petId/delete';
   static const String ownerPetGallery = '/owner/pets/:petId/gallery';
-  static const String ownerPetSharing = '/owner/pets/sharing';
+  static const String ownerPetSharing = '/owner/pets/:petId/sharing';
   static const String ownerLostDashboard = '/owner/lost-dashboard';
   static const String ownerHealth = '/owner/health';
   static const String ownerHealthMedical = '/owner/health/medical';

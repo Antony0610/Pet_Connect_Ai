@@ -1,16 +1,26 @@
 import React, { useState } from 'react';
-import { Radio, BatteryCharging, ShieldCheck, AlertTriangle } from 'lucide-react';
+import {
+  QrCode,
+  ShieldCheck,
+  Radio,
+  MapPin,
+  Cpu,
+  AlertTriangle,
+  Sparkles,
+} from 'lucide-react';
 import { usePointerSheen } from '../hooks/useMotion';
 
-interface TelemetryPreviewProps {
+interface CompanionTagPreviewProps {
   onOpenQrSimulator: () => void;
 }
 
 /**
- * Interactive centerpiece preview card showing the planned Smart Collar
- * clinical telemetry aesthetic. Explicitly labeled as a hardware R&D preview.
+ * Interactive preview card showcasing authentic PetConnect features:
+ * - Safe Zone: Emergency QR Health Pass, microchip ID & vaccine registry badge.
+ * - Lost Alert: Community Lost Pet Radar wave & sighting relay flow.
+ * Explicitly labeled as an interactive preview (simulated state, no fake vitals).
  */
-export const TelemetryPreview: React.FC<TelemetryPreviewProps> = ({
+export const CompanionTagPreview: React.FC<CompanionTagPreviewProps> = ({
   onOpenQrSimulator,
 }) => {
   const [lostMode, setLostMode] = useState(false);
@@ -42,21 +52,19 @@ export const TelemetryPreview: React.FC<TelemetryPreviewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span className={`live-beacon ${lostMode ? 'danger' : ''}`} />
           <span className="eyebrow-mono" style={{ color: accent }}>
-            {lostMode ? 'LOST MODE ACTIVE' : 'HARDWARE R&D PREVIEW'}
+            {lostMode ? 'LOST RADAR PREVIEW' : 'INTERACTIVE TAG PREVIEW'}
           </span>
         </div>
 
-        <span
-          className={`pill-badge ${lostMode ? 'danger' : 'success'}`}
-        >
-          TAG-001
+        <span className={`pill-badge ${lostMode ? 'danger' : 'amber'}`}>
+          SIMULATED
         </span>
       </div>
 
       {/* Mode Switcher */}
       <div
         role="tablist"
-        aria-label="Collar preview state"
+        aria-label="Companion tag preview mode"
         style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
@@ -115,22 +123,26 @@ export const TelemetryPreview: React.FC<TelemetryPreviewProps> = ({
         </button>
       </div>
 
-      {/* Animated SVG Pulse Trace */}
+      {/* Authentic PetConnect Animation Stage */}
       <div
         style={{
-          padding: '18px 16px',
+          padding: '22px 16px',
           borderRadius: 'var(--radius-md)',
           backgroundColor: accentSoft,
           marginBottom: '20px',
           transition: 'background-color 0.3s ease',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '14px',
         }}
       >
         <div
           style={{
+            width: '100%',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginBottom: '10px',
           }}
         >
           <span
@@ -142,30 +154,106 @@ export const TelemetryPreview: React.FC<TelemetryPreviewProps> = ({
               color: accent,
             }}
           >
-            {lostMode ? 'GPS BEACON INTERVAL · 5S' : 'RESTING PULSE TRACE · BLE 5.3'}
+            {lostMode ? 'COMMUNITY SIGHTING RADAR' : 'EMERGENCY QR HEALTH PASS'}
           </span>
-          <Radio size={14} color={accent} />
+          {lostMode ? <Radio size={14} color={accent} /> : <QrCode size={14} color={accent} />}
         </div>
 
-        <svg
-          viewBox="0 0 360 64"
-          width="100%"
-          height="64"
-          fill="none"
-          aria-hidden="true"
+        {/* Visual Emblem: Collar QR Shield (Safe) or Concentric Lost-Pet Radar (Lost) */}
+        <div
+          style={{
+            position: 'relative',
+            width: '108px',
+            height: '108px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <path
-            d="M0 36 H52 L66 36 L76 16 L88 54 L98 28 L108 36 H178 L192 36 L202 10 L214 56 L224 24 L234 36 H304 L318 36 L328 18 L340 50 L350 36 H360"
-            stroke={accent}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="telemetry-line"
-          />
-        </svg>
+          {lostMode ? (
+            <>
+              <span className="radar-ring" />
+              <span className="radar-ring radar-ring-delay-1" />
+              <span className="radar-ring radar-ring-delay-2" />
+              <div
+                style={{
+                  position: 'relative',
+                  zIndex: 2,
+                  width: '52px',
+                  height: '52px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--danger)',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 8px 24px rgba(194, 81, 45, 0.35)',
+                }}
+              >
+                <MapPin size={22} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div
+                className="collar-orbit"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '50%',
+                  border: '1.5px dashed rgba(15, 76, 58, 0.32)',
+                }}
+              />
+              <img
+                src="/brand-logo.png"
+                alt="PetConnect Companion Emblem"
+                width={68}
+                height={68}
+                style={{
+                  width: '68px',
+                  height: '68px',
+                  borderRadius: '20px',
+                  objectFit: 'cover',
+                  boxShadow: '0 10px 26px rgba(15, 76, 58, 0.25)',
+                  border: '2px solid var(--bg-surface)',
+                  position: 'relative',
+                  zIndex: 2,
+                }}
+              />
+              <span
+                className="sparkle-twinkle"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: '8px',
+                  right: '8px',
+                  color: 'var(--accent-amber)',
+                  zIndex: 3,
+                }}
+              >
+                <Sparkles size={16} />
+              </span>
+            </>
+          )}
+        </div>
+
+        <div
+          style={{
+            fontSize: '0.8rem',
+            fontWeight: 500,
+            color: 'var(--text-secondary)',
+            textAlign: 'center',
+            maxWidth: '280px',
+          }}
+        >
+          {lostMode
+            ? 'Neighbors & rescuers scan the collar tag or drop a sighting pin to relay directly to the guardian.'
+            : 'One scan surfaces drug allergies, chronic conditions, vaccine status, and guardian contact actions.'}
+        </div>
       </div>
 
-      {/* Tabular Readout Strip */}
+      {/* Authentic Feature Readout Strip */}
       <div
         style={{
           display: 'grid',
@@ -177,50 +265,50 @@ export const TelemetryPreview: React.FC<TelemetryPreviewProps> = ({
         }}
       >
         <div>
-          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>STATE</div>
+          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>PASS</div>
           <div
             className="tabular"
             style={{
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
-              fontSize: '0.95rem',
+              fontSize: '0.9rem',
               marginTop: '4px',
               color: accent,
             }}
           >
-            {lostMode ? 'ALERT' : 'NOMINAL'}
+            {lostMode ? 'ALERT' : 'ACTIVE'}
           </div>
         </div>
         <div>
-          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>LINK</div>
+          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>IDENTITY</div>
           <div
             className="tabular"
             style={{
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
-              fontSize: '0.95rem',
+              fontSize: '0.9rem',
               marginTop: '4px',
             }}
           >
-            {lostMode ? '4G LTE' : 'BLE 5.3'}
+            {lostMode ? 'RADAR' : 'QR + ID'}
           </div>
         </div>
         <div>
-          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>POWER</div>
+          <div className="eyebrow-mono" style={{ fontSize: '0.64rem' }}>HARDWARE</div>
           <div
             className="tabular"
             style={{
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
-              fontSize: '0.95rem',
+              fontSize: '0.9rem',
               marginTop: '4px',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
             }}
           >
-            <BatteryCharging size={14} color={accent} />
-            <span>92%</span>
+            <Cpu size={14} color={accent} />
+            <span>R&amp;D</span>
           </div>
         </div>
       </div>

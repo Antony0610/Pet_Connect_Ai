@@ -57,18 +57,25 @@ class _ActivateLostModeScreenState extends ConsumerState<ActivateLostModeScreen>
         description: _descriptionCtrl.text.trim(),
       );
 
-      result.fold(
-        (failure) {
-          if (mounted) {
-            context.showSnackbar('Emergency Alert note: ${failure.message}');
-          }
-        },
+      final failed = result.fold<String?>(
+        (failure) => failure.message,
         (_) {
           ref.invalidate(activeLostAlertProvider(pet.id));
+          return null;
         },
       );
 
       if (!mounted) return;
+      if (failed != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not activate Lost Mode: $failed'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).pop();
       unawaited(context.push(RoutePaths.ownerLostDashboard));
       ScaffoldMessenger.of(context).showSnackBar(

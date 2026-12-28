@@ -123,7 +123,9 @@ class PharmacyInventoryNotifier
   }
 
   /// Adjusts stock count for a given inventory item and persists to Supabase.
+  /// Rolls back local state if the database write fails.
   Future<void> updateStock(String itemId, int newQuantity) async {
+    final previous = state;
     final clamped = newQuantity.clamp(0, 99999);
     state = [
       for (final item in state)
@@ -137,16 +139,18 @@ class PharmacyInventoryNotifier
             .from('pharmacy_inventory')
             .update({'stock_quantity': clamped})
             .eq('id', itemId);
-      } catch (_) {}
+      } catch (e) {
+        state = previous;
+        rethrow;
+      }
     }
   }
 
   /// Adjusts stock count relative to current level (+/- delta).
   Future<void> adjustStock(String itemId, int delta) async {
-    try {
-      final item = state.firstWhere((i) => i.id == itemId);
-      await updateStock(itemId, item.stockQuantity + delta);
-    } catch (_) {}
+    final item = state.where((i) => i.id == itemId).firstOrNull;
+    if (item == null) return;
+    await updateStock(itemId, item.stockQuantity + delta);
   }
 
   /// Reorders stock for a given SKU.
@@ -156,10 +160,8 @@ class PharmacyInventoryNotifier
 
   /// Increments stock count by an amount (e.g. shipment received).
   Future<void> receiveShipment(String itemId, int addedQuantity) async {
-    final item = state.firstWhere(
-      (i) => i.id == itemId,
-      orElse: () => state.first,
-    );
+    final item = state.where((i) => i.id == itemId).firstOrNull;
+    if (item == null) return;
     final newQty = item.stockQuantity + addedQuantity;
     await updateStock(itemId, newQty);
   }
@@ -181,29 +183,27 @@ class PharmacyInventoryNotifier
     String? createdId;
     final client = _client;
     if (client != null) {
-      try {
-        final insertRes = await client
-            .from('pharmacy_inventory')
-            .insert({
-              'name': name,
-              'category': category,
-              'sku': sku,
-              'stock_quantity': effectiveStock,
-              'unit': unit,
-              'min_threshold': minThreshold,
-              'is_critical': isCritical,
-              'batch_number': batchNumber,
-              if (expirationDate != null)
-                'expiration_date': expirationDate
-                    .toIso8601String()
-                    .split('T')
-                    .first,
-            })
-            .select()
-            .single();
+      final insertRes = await client
+          .from('pharmacy_inventory')
+          .insert({
+            'item_name': name,
+            'category': category,
+            'sku': sku,
+            'stock_quantity': effectiveStock,
+            'unit': unit,
+            'min_threshold': minThreshold,
+            'is_critical': isCritical,
+            'batch_number': batchNumber,
+            if (expirationDate != null)
+              'expiration_date': expirationDate
+                  .toIso8601String()
+                  .split('T')
+                  .first,
+          })
+          .select()
+          .single();
 
-        createdId = insertRes['id'] as String?;
-      } catch (_) {}
+      createdId = insertRes['id'] as String?;
     }
 
     final id = createdId ?? 'inv_${DateTime.now().millisecondsSinceEpoch}';
@@ -225,13 +225,18 @@ class PharmacyInventoryNotifier
   }
 
   /// Removes a medication or supply item from inventory.
+  /// Rolls back local state if the database delete fails.
   Future<void> removeItem(String itemId) async {
+    final previous = state;
     state = state.where((item) => item.id != itemId).toList();
     final client = _client;
     if (client != null) {
       try {
         await client.from('pharmacy_inventory').delete().eq('id', itemId);
-      } catch (_) {}
+      } catch (e) {
+        state = previous;
+        rethrow;
+      }
     }
   }
 }
@@ -241,7 +246,13 @@ final pharmacyInventoryProvider =
     StateNotifierProvider<
       PharmacyInventoryNotifier,
       List<PharmacyInventoryEntry>
-    >((ref) => PharmacyInventoryNotifier(ref.watch(supabaseClientProvider)));
+    >((ref) {
+      // Recreate and reset inventory on account switch / sign-out.
+      ref.watch(
+        authStateChangesProvider.select((s) => s.valueOrNull?.session?.user.id),
+      );
+      return PharmacyInventoryNotifier(ref.watch(supabaseClientProvider));
+    });
 
 /// Alias for backward compatibility with inventory screens.
 final pharmacyInventoryStateProvider = pharmacyInventoryProvider;

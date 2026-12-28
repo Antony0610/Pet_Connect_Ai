@@ -47,14 +47,15 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
     final matchingCollars = collars.where((c) => c.petId == selectedPet?.id);
     final CollarDevice? collar = matchingCollars.isNotEmpty
         ? matchingCollars.first
-        : (collars.isNotEmpty ? collars.first : null);
+        : null;
 
     final gpsStreamAsync = collar != null
         ? ref.watch(liveGpsLocationStreamProvider(collar.id))
         : null;
+    final latestGps = gpsStreamAsync?.valueOrNull;
 
-    final double lat = gpsStreamAsync?.valueOrNull?.latitude ?? defaultLat;
-    final double lng = gpsStreamAsync?.valueOrNull?.longitude ?? defaultLng;
+    final double lat = latestGps?.latitude ?? defaultLat;
+    final double lng = latestGps?.longitude ?? defaultLng;
 
     final locationText = collar != null
         ? (gpsStreamAsync?.when(
@@ -146,7 +147,12 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                   ),
                   AppSpacing.vGapMd,
                   if (collar != null) ...[
-                    _SafeZoneBanner(petName: petName),
+                    _TelemetryStatusBanner(
+                      petName: petName,
+                      hasLiveFix: latestGps != null,
+                      isOffline: latestGps?.isOfflineTelemetry ?? false,
+                      recordedAt: latestGps?.gpsTimestamp,
+                    ),
                     AppSpacing.vGapLg,
                     Text(
                       'Location Details',
@@ -155,7 +161,17 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                       ),
                     ),
                     AppSpacing.vGapSm,
-                    _DetailGrid(isWide: isWide),
+                    _DetailGrid(
+                      isWide: isWide,
+                      connectivity: collar.connectivityType,
+                      battery: '${collar.batteryPercentage}%',
+                      status: latestGps == null
+                          ? 'Awaiting Fix'
+                          : (latestGps.isOfflineTelemetry ? 'Buffered' : 'Live GPS'),
+                      lastSync: latestGps != null
+                          ? '${latestGps.gpsTimestamp.hour.toString().padLeft(2, '0')}:${latestGps.gpsTimestamp.minute.toString().padLeft(2, '0')}'
+                          : 'No fix yet',
+                    ),
                     AppSpacing.vGapLg,
                     Row(
                       children: [
@@ -232,28 +248,53 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
 }
 
 // __CONT_1__
-/// A reassuring banner confirming pet is inside a defined safe zone.
-class _SafeZoneBanner extends StatelessWidget {
-  const _SafeZoneBanner({this.petName = 'Buddy'});
+/// Honest telemetry status banner reflecting whether a real GPS fix exists.
+class _TelemetryStatusBanner extends StatelessWidget {
+  const _TelemetryStatusBanner({
+    required this.petName,
+    required this.hasLiveFix,
+    required this.isOffline,
+    this.recordedAt,
+  });
 
   final String petName;
+  final bool hasLiveFix;
+  final bool isOffline;
+  final DateTime? recordedAt;
 
   @override
   Widget build(BuildContext context) {
     final palette = PortalPalettes.of(AppPortal.petOwner);
+    final scheme = context.colorScheme;
     final brightness = context.theme.brightness;
+
+    final bgColor = hasLiveFix && !isOffline
+        ? palette.accentContainer(brightness)
+        : scheme.surfaceContainerHigh;
+    final fgColor = hasLiveFix && !isOffline
+        ? palette.onAccentContainer(brightness)
+        : scheme.onSurface;
+
+    final title = hasLiveFix
+        ? (isOffline
+            ? 'Showing buffered GPS location for $petName'
+            : 'Live GPS fix received for $petName')
+        : 'Waiting for first GPS fix from $petName\'s collar';
+    final subtitle = recordedAt != null
+        ? 'Recorded at ${recordedAt!.hour.toString().padLeft(2, '0')}:${recordedAt!.minute.toString().padLeft(2, '0')} · Move outdoors for best accuracy'
+        : 'No coordinates reported yet. Map centers on your profile location.';
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: palette.accentContainer(brightness),
+        color: bgColor,
         borderRadius: AppRadius.brCard,
       ),
       child: Row(
         children: [
           Icon(
-            Icons.verified_user_rounded,
-            color: palette.onAccentContainer(brightness),
+            hasLiveFix ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
+            color: fgColor,
             size: AppIconSizes.md,
           ),
           AppSpacing.hGapSm,
@@ -262,17 +303,15 @@ class _SafeZoneBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Inside "Home Base" safe zone ($petName is safe)',
+                  title,
                   style: context.textTheme.labelLarge?.copyWith(
-                    color: palette.onAccentContainer(brightness),
+                    color: fgColor,
                     fontWeight: AppTypography.semiBold,
                   ),
                 ),
                 Text(
-                  'Updated just now · GPS accuracy ±4 m',
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: palette.onAccentContainer(brightness),
-                  ),
+                  subtitle,
+                  style: context.textTheme.bodySmall?.copyWith(color: fgColor),
                 ),
               ],
             ),
@@ -292,20 +331,29 @@ class _Detail {
   final String value;
 }
 
-/// A responsive grid of current-location details (place, distance, speed,
-/// last update) rendered as collar stat tiles.
+/// A responsive grid of real collar telemetry details.
 class _DetailGrid extends StatelessWidget {
-  const _DetailGrid({required this.isWide});
+  const _DetailGrid({
+    required this.isWide,
+    required this.connectivity,
+    required this.battery,
+    required this.status,
+    required this.lastSync,
+  });
 
   final bool isWide;
+  final String connectivity;
+  final String battery;
+  final String status;
+  final String lastSync;
 
   @override
   Widget build(BuildContext context) {
-    const details = [
-      _Detail(Icons.place_rounded, 'Current Zone', 'Home Base'),
-      _Detail(Icons.social_distance_rounded, 'Distance', 'Nearby (Safe)'),
-      _Detail(Icons.speed_rounded, 'Status', 'Resting'),
-      _Detail(Icons.schedule_rounded, 'Last Sync', 'Live GPS'),
+    final details = [
+      _Detail(Icons.router_rounded, 'Link', connectivity),
+      _Detail(Icons.battery_charging_full_rounded, 'Battery', battery),
+      _Detail(Icons.satellite_alt_rounded, 'Fix Status', status),
+      _Detail(Icons.schedule_rounded, 'Last Fix', lastSync),
     ];
 
     return GridView.count(

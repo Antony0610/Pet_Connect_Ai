@@ -72,11 +72,10 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
       return Right(_mergePosts(remotePosts, category));
     } catch (e) {
-      // If network times out or fails, return cached posts or local drafts
       if (cached != null) {
         return Right(_mergePosts(cached, category));
       }
-      return Right(_localPosts);
+      return Left(ServerFailure('Failed to load community posts: $e'));
     }
   }
 
@@ -93,59 +92,33 @@ class CommunityRepositoryImpl implements CommunityRepository {
   }) async {
     try {
       final authUser = _supabase.auth.currentUser;
-      final safeUserId = authUser?.id ?? 
-          (RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(userId) 
-              ? userId 
-              : '00000000-0000-0000-0000-000000000001');
-
-      final newPost = CommunityPost(
-        id: 'post-local-${DateTime.now().millisecondsSinceEpoch}',
-        userId: safeUserId,
-        petId: petId,
-        category: category,
-        title: title,
-        content: content,
-        imageUrl: imageUrl,
-        location: location,
-        tags: tags,
-        likesCount: 0,
-        createdAt: DateTime.now(),
-        authorName: authUser?.userMetadata?['full_name'] as String? ?? 'Pet Owner',
-      );
-
-      // Prepend to local memory for instant zero-latency display
-      _localPosts.insert(0, newPost);
-
-      try {
-        final payload = {
-          'user_id': safeUserId,
-          'pet_id': petId,
-          'category': category,
-          'title': title,
-          'content': content,
-          'image_url': imageUrl,
-          'location': location,
-          'tags': tags,
-          'likes_count': 0,
-        };
-
-        final data = await _supabase
-            .from('community_posts')
-            .insert(payload)
-            .select('*, profiles(full_name, avatar_url, email)')
-            .single();
-
-        final remotePost = CommunityPost.fromJson(data);
-        // Replace temporary local post with confirmed remote post
-        final idx = _localPosts.indexWhere((p) => p.id == newPost.id);
-        if (idx != -1) {
-          _localPosts[idx] = remotePost;
-        }
-        return Right(remotePost);
-      } catch (_) {
-        // Return local post if remote insert fails or is offline
-        return Right(newPost);
+      if (authUser == null) {
+        return const Left(AuthFailure('Sign in required to publish a post.'));
       }
+      final safeUserId = authUser.id;
+
+      final payload = {
+        'user_id': safeUserId,
+        'pet_id': petId,
+        'category': category,
+        'title': title,
+        'content': content,
+        'image_url': imageUrl,
+        'location': location,
+        'tags': tags,
+        'likes_count': 0,
+      };
+
+      final data = await _supabase
+          .from('community_posts')
+          .insert(payload)
+          .select('*, profiles(full_name, avatar_url, email)')
+          .single();
+
+      final remotePost = CommunityPost.fromJson(data);
+      _cachedRemotePosts.clear();
+      _cacheTimestamps.clear();
+      return Right(remotePost);
     } catch (e) {
       return Left(ServerFailure('Failed to create community post: $e'));
     }
@@ -154,23 +127,9 @@ class CommunityRepositoryImpl implements CommunityRepository {
   @override
   ResultFuture<void> likePost(String postId) async {
     try {
-      final idx = _localPosts.indexWhere((p) => p.id == postId);
-      if (idx != -1) {
-        final p = _localPosts[idx];
-        _localPosts[idx] = p.copyWith(likesCount: p.likesCount + 1);
-      }
-      try {
-        await _supabase.rpc<void>('increment_post_likes', params: {'post_id': postId});
-      } catch (_) {
-        // Direct update fallback if RPC encounters network issue
-        try {
-          await _supabase.from('community_posts').update({
-            'likes_count': ((_localPosts.where((p) => p.id == postId).firstOrNull?.likesCount) ?? 1)
-          }).eq('id', postId);
-        } catch (_) {}
-      }
+      await _supabase.rpc<void>('increment_post_likes', params: {'post_id': postId});
 
-      // Send in-app & live notification to post creator
+      // Best-effort notification to post creator
       try {
         final postData = await _supabase
             .from('community_posts')
@@ -219,41 +178,22 @@ class CommunityRepositoryImpl implements CommunityRepository {
     List<String> tags = const [],
   }) async {
     try {
-      final idx = _localPosts.indexWhere((p) => p.id == postId);
-      CommunityPost? updated;
-      if (idx != -1) {
-        final current = _localPosts[idx];
-        final newPost = current.copyWith(
-          title: title,
-          content: content,
-          category: category,
-          location: location,
-          tags: tags,
-        );
-        _localPosts[idx] = newPost;
-        updated = newPost;
-      }
-
-      try {
-        final data = await _supabase
-            .from('community_posts')
-            .update({
-              'title': title,
-              'content': content,
-              'category': category,
-              'location': location,
-              'tags': tags,
-            })
-            .eq('id', postId)
-            .select('*')
-            .single();
-        final remote = CommunityPost.fromJson(data);
-        if (idx != -1) _localPosts[idx] = remote;
-        return Right(remote);
-      } catch (_) {
-        if (updated != null) return Right(updated);
-        throw Exception('Post not found');
-      }
+      final data = await _supabase
+          .from('community_posts')
+          .update({
+            'title': title,
+            'content': content,
+            'category': category,
+            'location': location,
+            'tags': tags,
+          })
+          .eq('id', postId)
+          .select('*')
+          .single();
+      final remote = CommunityPost.fromJson(data);
+      _cachedRemotePosts.clear();
+      _cacheTimestamps.clear();
+      return Right(remote);
     } catch (e) {
       return Left(ServerFailure('Failed to update post: $e'));
     }
@@ -262,10 +202,10 @@ class CommunityRepositoryImpl implements CommunityRepository {
   @override
   ResultFuture<void> deletePost(String postId) async {
     try {
+      await _supabase.from('community_posts').delete().eq('id', postId);
       _localPosts.removeWhere((p) => p.id == postId);
-      try {
-        await _supabase.from('community_posts').delete().eq('id', postId);
-      } catch (_) {}
+      _cachedRemotePosts.clear();
+      _cacheTimestamps.clear();
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure('Failed to delete post: $e'));
@@ -306,8 +246,9 @@ class CommunityRepositoryImpl implements CommunityRepository {
       _localCommentsByPost[postId] = resolved;
       return Right(resolved);
     } catch (e) {
-      final cached = _localCommentsByPost[postId] ?? const [];
-      return Right(cached);
+      final cached = _localCommentsByPost[postId];
+      if (cached != null) return Right(cached);
+      return Left(ServerFailure('Failed to load comments: $e'));
     }
   }
 
@@ -320,106 +261,88 @@ class CommunityRepositoryImpl implements CommunityRepository {
   }) async {
     try {
       final authUser = _supabase.auth.currentUser;
-      final safeUserId = authUser?.id ??
-          (RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(userId)
-              ? userId
-              : '00000000-0000-0000-0000-000000000001');
-
-      final newComment = CommunityPostComment(
-        id: 'comment-local-${DateTime.now().millisecondsSinceEpoch}',
-        postId: postId,
-        userId: safeUserId,
-        parentCommentId: parentCommentId,
-        content: content,
-        likesCount: 0,
-        createdAt: DateTime.now(),
-        authorName: authUser?.userMetadata?['full_name'] as String? ?? 'Pet Owner',
-        authorAvatarUrl: authUser?.userMetadata?['avatar_url'] as String?,
-      );
-
-      try {
-        final payload = {
-          'post_id': postId,
-          'user_id': safeUserId,
-          'content': content,
-          if (parentCommentId != null && parentCommentId.isNotEmpty) 'parent_comment_id': parentCommentId,
-          'likes_count': 0,
-        };
-
-        final data = await _supabase
-            .from('community_post_comments')
-            .insert(payload)
-            .select('*, profiles(full_name, avatar_url, email)')
-            .single();
-
-        final remoteComment = CommunityPostComment.fromJson(data);
-
-        // Notify post creator & parent commenter
-        try {
-          final authorName = authUser?.userMetadata?['full_name'] as String? ?? 'Community Member';
-
-          // 1. If this is a reply to another comment, notify the parent commenter
-          if (parentCommentId != null && parentCommentId.isNotEmpty) {
-            try {
-              final parentComment = await _supabase
-                  .from('community_post_comments')
-                  .select('user_id, content')
-                  .eq('id', parentCommentId)
-                  .maybeSingle();
-
-              if (parentComment != null) {
-                final parentOwnerId = parentComment['user_id'] as String?;
-                if (parentOwnerId != null && parentOwnerId.isNotEmpty && parentOwnerId != safeUserId) {
-                  await _supabase.from('user_notifications').insert({
-                    'user_id': parentOwnerId,
-                    'title': 'New Reply to your comment! 💬',
-                    'body': '$authorName replied: "$content"',
-                    'notification_type': 'comment_reply',
-                    'is_read': false,
-                    'payload': {
-                      'post_id': postId,
-                      'comment_id': remoteComment.id,
-                      'parent_comment_id': parentCommentId,
-                      'action_type': 'comment_reply',
-                    },
-                  });
-                }
-              }
-            } catch (_) {}
-          }
-
-          // 2. Notify post author
-          final postData = await _supabase
-              .from('community_posts')
-              .select('user_id, title')
-              .eq('id', postId)
-              .maybeSingle();
-
-          if (postData != null) {
-            final postOwnerId = postData['user_id'] as String?;
-            final postTitle = postData['title'] as String? ?? 'your post';
-
-            if (postOwnerId != null && postOwnerId.isNotEmpty && postOwnerId != safeUserId) {
-              await _supabase.from('user_notifications').insert({
-                'user_id': postOwnerId,
-                'title': 'New Comment on your post! 💬',
-                'body': '$authorName commented on "$postTitle": "$content"',
-                'notification_type': 'community_comment',
-                'is_read': false,
-                'payload': {
-                  'post_id': postId,
-                  'comment_id': remoteComment.id,
-                  'action_type': 'post_comment',
-                },
-              });
-            }
-          }
-        } catch (_) {}
-
-        return Right(remoteComment);
-      } catch (_) {
-        return Right(newComment);
+      if (authUser == null) {
+        return const Left(AuthFailure('Sign in required to post a comment.'));
       }
+      final safeUserId = authUser.id;
+
+      final payload = {
+        'post_id': postId,
+        'user_id': safeUserId,
+        'content': content,
+        if (parentCommentId != null && parentCommentId.isNotEmpty) 'parent_comment_id': parentCommentId,
+        'likes_count': 0,
+      };
+
+      final data = await _supabase
+          .from('community_post_comments')
+          .insert(payload)
+          .select('*, profiles(full_name, avatar_url, email)')
+          .single();
+
+      final remoteComment = CommunityPostComment.fromJson(data);
+
+      // Best-effort notifications to post creator & parent commenter
+      try {
+        final authorName = authUser.userMetadata?['full_name'] as String? ?? 'Community Member';
+
+        if (parentCommentId != null && parentCommentId.isNotEmpty) {
+          try {
+            final parentComment = await _supabase
+                .from('community_post_comments')
+                .select('user_id, content')
+                .eq('id', parentCommentId)
+                .maybeSingle();
+
+            if (parentComment != null) {
+              final parentOwnerId = parentComment['user_id'] as String?;
+              if (parentOwnerId != null && parentOwnerId.isNotEmpty && parentOwnerId != safeUserId) {
+                await _supabase.from('user_notifications').insert({
+                  'user_id': parentOwnerId,
+                  'title': 'New Reply to your comment! 💬',
+                  'body': '$authorName replied: "$content"',
+                  'notification_type': 'comment_reply',
+                  'is_read': false,
+                  'payload': {
+                    'post_id': postId,
+                    'comment_id': remoteComment.id,
+                    'parent_comment_id': parentCommentId,
+                    'action_type': 'comment_reply',
+                  },
+                });
+              }
+            }
+          } catch (_) {}
+        }
+
+        final postData = await _supabase
+            .from('community_posts')
+            .select('user_id, title')
+            .eq('id', postId)
+            .maybeSingle();
+
+        if (postData != null) {
+          final postOwnerId = postData['user_id'] as String?;
+          final postTitle = postData['title'] as String? ?? 'your post';
+
+          if (postOwnerId != null && postOwnerId.isNotEmpty && postOwnerId != safeUserId) {
+            await _supabase.from('user_notifications').insert({
+              'user_id': postOwnerId,
+              'title': 'New Comment on your post! 💬',
+              'body': '$authorName commented on "$postTitle": "$content"',
+              'notification_type': 'community_comment',
+              'is_read': false,
+              'payload': {
+                'post_id': postId,
+                'comment_id': remoteComment.id,
+                'action_type': 'post_comment',
+              },
+            });
+          }
+        }
+      } catch (_) {}
+
+      return Right(remoteComment);
     } catch (e) {
       return Left(ServerFailure('Failed to add comment: $e'));
     }
@@ -428,19 +351,19 @@ class CommunityRepositoryImpl implements CommunityRepository {
   @override
   ResultFuture<void> likeComment(String commentId) async {
     try {
-      try {
-        final current = await _supabase
-            .from('community_post_comments')
-            .select('user_id, post_id, content, likes_count')
-            .eq('id', commentId)
-            .single();
-        final count = (current['likes_count'] as num?)?.toInt() ?? 0;
-        await _supabase
-            .from('community_post_comments')
-            .update({'likes_count': count + 1})
-            .eq('id', commentId);
+      final current = await _supabase
+          .from('community_post_comments')
+          .select('user_id, post_id, content, likes_count')
+          .eq('id', commentId)
+          .single();
+      final count = (current['likes_count'] as num?)?.toInt() ?? 0;
+      await _supabase
+          .from('community_post_comments')
+          .update({'likes_count': count + 1})
+          .eq('id', commentId);
 
-        // Send notification to comment creator
+      // Best-effort notification to comment creator
+      try {
         final commentOwnerId = current['user_id'] as String?;
         final postId = current['post_id'] as String?;
         final commentSnippet = current['content'] as String? ?? 'your comment';

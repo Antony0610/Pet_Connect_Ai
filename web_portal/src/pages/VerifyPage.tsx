@@ -50,18 +50,6 @@ const DEMO_CERTIFICATE: CertificateData = {
   isDemo: true,
 };
 
-async function computeSha256Hex(payload: string): Promise<string> {
-  try {
-    const encoded = new TextEncoder().encode(payload);
-    const buffer = await crypto.subtle.digest('SHA-256', encoded);
-    return Array.from(new Uint8Array(buffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  } catch {
-    return 'unavailable';
-  }
-}
-
 export const VerifyPage: React.FC<VerifyPageProps> = () => {
   const [queryCode, setQueryCode] = useState('');
   const [cert, setCert] = useState<CertificateData | null>(null);
@@ -101,19 +89,12 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
         ? String(rpcData.next_due_date).split('T')[0]
         : 'Not specified';
 
-      const canonical = JSON.stringify({
-        id: cleanId,
-        pet_name: rpcData.pet_name ?? '',
-        vaccine_name: rpcData.vaccine_name ?? '',
-        batch_number: rpcData.batch_number ?? '',
-        administered_date: administeredDate,
-        next_due_date: validUntil,
-        administered_by: rpcData.administered_by ?? '',
-      });
+      // Rely strictly on the server-computed digest to avoid canonicalization mismatch.
       const digest =
-        typeof rpcData.verification_hash === 'string' && rpcData.verification_hash.length > 0
+        typeof rpcData.verification_hash === 'string' &&
+          rpcData.verification_hash.length > 0
           ? rpcData.verification_hash
-          : await computeSha256Hex(canonical);
+          : 'Not provided by registry';
 
       setCert({
         certificateId: `PC-VAC-${cleanId.slice(0, 8).toUpperCase()}`,

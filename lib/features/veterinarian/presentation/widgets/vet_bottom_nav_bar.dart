@@ -116,11 +116,7 @@ class VetBottomNavBar extends StatelessWidget {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         if (tab == currentTab) return;
-                        if (tab == VetTab.dashboard) {
-                          context.go(tab.routePath);
-                        } else {
-                          context.push(tab.routePath);
-                        }
+                        context.go(tab.routePath);
                       },
                     ),
                 ],

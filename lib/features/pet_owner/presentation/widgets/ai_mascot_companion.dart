@@ -1,82 +1,123 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
+import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/mascot_provider.dart';
 
 /// Available 3D AI Mascot Companion styles.
 enum AiMascotStyle {
-  classic, // 3D Aero Bot (Classic)
-  cat,     // 3D Cyber Neko (Cat Bot)
-  dog,     // 3D Cyber Pup (Dog Bot)
-  astral,  // 3D Astral Bot (Space Chibi)
+  classic, // Aero (3D Companion Bot)
+  cat, // Neko (3D Cat Bot)
+  dog, // Pup (3D Dog Bot)
+  astral, // Astral (3D Space Chibi)
 }
 
 extension AiMascotStyleExt on AiMascotStyle {
   String get assetPath => switch (this) {
-        AiMascotStyle.classic => 'assets/images/ai_mascot_classic.jpg',
-        AiMascotStyle.cat => 'assets/images/ai_mascot_cat.jpg',
-        AiMascotStyle.dog => 'assets/images/ai_mascot_dog.jpg',
-        AiMascotStyle.astral => 'assets/images/ai_mascot_astral.jpg',
-      };
+    AiMascotStyle.classic => 'assets/images/ai_mascot_classic.jpg',
+    AiMascotStyle.cat => 'assets/images/ai_mascot_cat.jpg',
+    AiMascotStyle.dog => 'assets/images/ai_mascot_dog.jpg',
+    AiMascotStyle.astral => 'assets/images/ai_mascot_astral.jpg',
+  };
+
+  String get shortName => switch (this) {
+    AiMascotStyle.classic => 'Aero',
+    AiMascotStyle.cat => 'Neko',
+    AiMascotStyle.dog => 'Pup',
+    AiMascotStyle.astral => 'Astral',
+  };
 
   String get displayName => switch (this) {
-        AiMascotStyle.classic => 'Aero Bot (Classic)',
-        AiMascotStyle.cat => 'Cyber Neko (Cat Bot)',
-        AiMascotStyle.dog => 'Cyber Pup (Dog Bot)',
-        AiMascotStyle.astral => 'Astral Bot (Space Chibi)',
-      };
+    AiMascotStyle.classic => 'Aero Bot',
+    AiMascotStyle.cat => 'Neko Companion',
+    AiMascotStyle.dog => 'Pup Companion',
+    AiMascotStyle.astral => 'Astral Explorer',
+  };
+
+  String get roleTag => switch (this) {
+    AiMascotStyle.classic => 'CLASSIC 3D',
+    AiMascotStyle.cat => 'FELINE 3D',
+    AiMascotStyle.dog => 'CANINE 3D',
+    AiMascotStyle.astral => 'COSMIC 3D',
+  };
 
   String get tagline => switch (this) {
-        AiMascotStyle.classic => 'Sleek 3D Aerodynamic AI Companion',
-        AiMascotStyle.cat => 'Adorable 3D Robotic Cat with Holographic Ears',
-        AiMascotStyle.dog => 'Playful 3D Cyber Puppy with Golden Shield',
-        AiMascotStyle.astral => 'Cosmic 3D Space Chibi with Celestial Halo',
-      };
+    AiMascotStyle.classic => 'Calm everyday care & wellness guide',
+    AiMascotStyle.cat => 'Gentle feline-friendly assistant',
+    AiMascotStyle.dog => 'Playful guide for routines & training',
+    AiMascotStyle.astral => 'Curious helper for deep pet questions',
+  };
 
-  Color get glowColor => switch (this) {
-        AiMascotStyle.classic => const Color(0xFF06B6D4), // Cyan
-        AiMascotStyle.cat => const Color(0xFFEC4899),     // Neon Pink
-        AiMascotStyle.dog => const Color(0xFFF59E0B),     // Amber Gold
-        AiMascotStyle.astral => const Color(0xFF8B5CF6),  // Cosmic Violet
-      };
+  /// Harmonized Clinical Herbarium accent for [brightness].
+  Color accentFor(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return switch (this) {
+      AiMascotStyle.classic =>
+        isDark ? const Color(0xFF5CC4A0) : const Color(0xFF0F4C3A),
+      AiMascotStyle.cat =>
+        isDark ? const Color(0xFFE69982) : const Color(0xFFB85D43),
+      AiMascotStyle.dog =>
+        isDark ? const Color(0xFFE0BA68) : const Color(0xFF9A6F22),
+      AiMascotStyle.astral =>
+        isDark ? const Color(0xFF74B3EB) : const Color(0xFF1E4E79),
+    };
+  }
+
+  /// Tonal container surface paired with [accentFor].
+  Color containerFor(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return switch (this) {
+      AiMascotStyle.classic =>
+        isDark ? const Color(0xFF132B23) : const Color(0xFFDCEBE4),
+      AiMascotStyle.cat =>
+        isDark ? const Color(0xFF341F19) : const Color(0xFFF6E3DC),
+      AiMascotStyle.dog =>
+        isDark ? const Color(0xFF33270F) : const Color(0xFFF3E7C9),
+      AiMascotStyle.astral =>
+        isDark ? const Color(0xFF152536) : const Color(0xFFD8E6F2),
+    };
+  }
 
   List<String> get greetings => switch (this) {
-        AiMascotStyle.classic => [
-            'Hi! Aero AI here ⚡',
-            'Ready to assist your pet! 🤖',
-            'Symptom scan ready! 🩺',
-            'Ask me anything! 💡',
-          ],
-        AiMascotStyle.cat => [
-            'Nya~ Hi friend! 🐾',
-            'Waving paws to you! 🐱',
-            'Purr-fect day ahead! 💖',
-            'Meow! Need health tips? ✨',
-          ],
-        AiMascotStyle.dog => [
-            'Woof! Hi there! 🐶',
-            'Ready for an AI checkup! 🦴',
-            'Always happy to help! 🐾',
-            'Good dog vibes today! 🌟',
-          ],
-        AiMascotStyle.astral => [
-            'Greetings Explorer! ✨',
-            'Cosmic sensors active! 🔮',
-            'Scanning pet vitals! 🚀',
-            'Starry health alert! 🌌',
-          ],
-      };
+    AiMascotStyle.classic => [
+      'Hi! Need pet care tips?',
+      'Ask about vaccines or diet.',
+      'Ready to help your companion!',
+    ],
+    AiMascotStyle.cat => [
+      'Hello! Ready to help.',
+      'Purr-fect day for a check-in.',
+      'Any care questions today?',
+    ],
+    AiMascotStyle.dog => [
+      'Woof! Ready to assist.',
+      'Let’s plan today’s walk.',
+      'Happy to help anytime!',
+    ],
+    AiMascotStyle.astral => [
+      'Greetings! What’s new?',
+      'Let’s explore care insights.',
+      'Ask me anything about pets.',
+    ],
+  };
 
   IconData get emoteIcon => switch (this) {
-        AiMascotStyle.classic => Icons.waving_hand_rounded,
-        AiMascotStyle.cat => Icons.pets_rounded,
-        AiMascotStyle.dog => Icons.celebration_rounded,
-        AiMascotStyle.astral => Icons.auto_awesome_rounded,
-      };
+    AiMascotStyle.classic => Icons.auto_awesome_rounded,
+    AiMascotStyle.cat => Icons.pets_rounded,
+    AiMascotStyle.dog => Icons.favorite_rounded,
+    AiMascotStyle.astral => Icons.explore_rounded,
+  };
 }
 
-/// Global stream/notifier so both the FAB, AI Hub, and Top AppBar update synchronously.
+/// Lightweight compatibility notifier kept in sync with [mascotStyleProvider]
+/// for stateless child bubbles that don't hold a [WidgetRef].
 class MascotChangeNotifier extends ChangeNotifier {
   static final MascotChangeNotifier instance = MascotChangeNotifier._();
   MascotChangeNotifier._();
@@ -89,667 +130,826 @@ class MascotChangeNotifier extends ChangeNotifier {
   }
 }
 
-/// Opens the bottom sheet modal to choose from the 4 3D character avatars.
-void showAiMascotSwitcherModal(
+/// Theme-synced Clinical Herbarium bottom sheet for previewing & switching
+/// between the 4 interactive 3D AI companions.
+Future<void> showAiMascotSwitcherModal(
   BuildContext context, {
   required AiMascotStyle currentStyle,
   required ValueChanged<AiMascotStyle> onSelect,
 }) {
   HapticFeedback.mediumImpact();
-  showModalBottomSheet<void>(
+  return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF0F172A),
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (ctx) {
-      return StatefulBuilder(
-        builder: (context, setModalState) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Choose 3D AI Mascot Companion',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Freestanding companion with live articulated arm & visor emotes',
-                            style: TextStyle(color: Colors.white60, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  GridView.count(
-                    shrinkWrap: true,
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 0.88,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: AiMascotStyle.values.map((style) {
-                      final isSelected = currentStyle == style;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () {
-                          onSelect(style);
-                          setModalState(() {});
-                          Navigator.pop(ctx);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? style.glowColor.withValues(alpha: 0.18)
-                                : const Color(0xFF1E293B),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected
-                                  ? style.glowColor
-                                  : Colors.white.withValues(alpha: 0.1),
-                              width: isSelected ? 2.2 : 1.0,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: style.glowColor.withValues(alpha: 0.35),
-                                      blurRadius: 14,
-                                      spreadRadius: 1,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 72,
-                                height: 72,
-                                child: FreestandingBotCharacter(
-                                  size: 64,
-                                  style: style,
-                                  glowColor: style.glowColor,
-                                  waveRotation: 0.25,
-                                  glowValue: 0.8,
-                                  emote: '^ ‿ ^',
-                                  isCompact: true,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                style.displayName,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isSelected ? Colors.white : Colors.white70,
-                                  fontSize: 13,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                style.tagline,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
-            ),
-          );
-        },
-      );
-    },
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) =>
+        _MascotSwitcherSheet(initialStyle: currentStyle, onApply: onSelect),
   );
 }
 
-/// **FreestandingBotCharacter**: The freestanding 3D vector-rendered robot model.
-///
-/// Renders an uncontained, freestanding character featuring:
-/// 1. Antenna / cybernetic ears (style specific).
-/// 2. Metallic 3D specularity head chassis with ambient shadow.
-/// 3. Curved OLED visor with glossy glass reflection and animated digital eyes (`^ ‿ ^`, `★ ‿ ★`, `♥ ‿ ♥`, etc.).
-/// 4. Mechanical torso with glowing pulse reactor core.
-/// 5. Left resting arm.
-/// 6. **Articulated Right Robotic Arm**: Directly attached to the robot's shoulder socket, waving smoothly in an arc.
-/// 7. Online status telemetry beacon.
-class FreestandingBotCharacter extends StatelessWidget {
-  const FreestandingBotCharacter({
-    required this.size,
-    required this.style,
-    required this.glowColor,
-    required this.waveRotation,
-    required this.glowValue,
-    required this.emote,
-    this.isCompact = false,
-    super.key,
+class _MascotSwitcherSheet extends StatefulWidget {
+  const _MascotSwitcherSheet({
+    required this.initialStyle,
+    required this.onApply,
   });
 
-  final double size;
-  final AiMascotStyle style;
-  final Color glowColor;
-  final double waveRotation;
-  final double glowValue;
-  final String emote;
-  final bool isCompact;
+  final AiMascotStyle initialStyle;
+  final ValueChanged<AiMascotStyle> onApply;
+
+  @override
+  State<_MascotSwitcherSheet> createState() => _MascotSwitcherSheetState();
+}
+
+class _MascotSwitcherSheetState extends State<_MascotSwitcherSheet> {
+  late AiMascotStyle _draftStyle = widget.initialStyle;
 
   @override
   Widget build(BuildContext context) {
-    // Proportional dimensions based on size
-    final w = size;
-    final h = size * 1.12;
+    final scheme = context.colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final draftAccent = _draftStyle.accentFor(brightness);
+    final draftContainer = _draftStyle.containerFor(brightness);
 
-    final headW = w * 0.72;
-    final headH = h * 0.48;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxxl),
+        ),
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 28,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm + 4,
+        AppSpacing.lg,
+        context.viewPadding.bottom + AppSpacing.lg,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Drag handle
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant.withValues(alpha: 0.7),
+                  borderRadius: AppRadius.brPill,
+                ),
+              ),
+            ),
+            AppSpacing.vGapMd,
 
-    final visorW = headW * 0.76;
-    final visorH = headH * 0.54;
-
-    final bodyW = w * 0.48;
-    final bodyH = h * 0.28;
-
-    return SizedBox(
-      width: w,
-      height: h,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          // ── 1. Top Antenna / Ears based on Style ────────────────────
-          if (style == AiMascotStyle.classic) ...[
-            // Aero Classic Antenna
-            Positioned(
-              top: 0,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: size * 0.12,
-                    height: size * 0.12,
-                    decoration: BoxDecoration(
-                      color: glowColor,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: glowColor.withValues(alpha: 0.95),
-                          blurRadius: 10,
-                          spreadRadius: 2,
+            // Header matching PetEmergencyQrModal / Clinical Herbarium sheets
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
-                      ],
+                        decoration: BoxDecoration(
+                          color: draftContainer,
+                          borderRadius: AppRadius.brPill,
+                        ),
+                        child: Text(
+                          'AI COMPANION STUDIO',
+                          style: AppTypography.mono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: draftAccent,
+                          ),
+                        ),
+                      ),
+                      AppSpacing.vGapSm,
+                      Text(
+                        'Choose your 3D guide',
+                        style: context.textTheme.headlineSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: AppTypography.semiBold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Drag the preview to tilt in 3D. Syncs across Home, AI Hub & Chat.',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  tooltip: 'Close',
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            AppSpacing.vGapMd,
+
+            // Interactive 3D Preview Stage
+            AnimatedContainer(
+              duration: AppDurations.medium2,
+              curve: AppDurations.standard,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.lg,
+              ),
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.25),
+                  radius: 1.0,
+                  colors: [
+                    draftContainer.withValues(alpha: 0.9),
+                    scheme.surfaceContainerLow,
+                  ],
+                ),
+                borderRadius: AppRadius.brSection,
+                border: Border.all(color: draftAccent.withValues(alpha: 0.28)),
+              ),
+              child: Column(
+                children: [
+                  MascotOrb3D(
+                    style: _draftStyle,
+                    size: 112,
+                    interactiveTilt: true,
+                    showShadow: true,
+                    showOrbitRing: true,
+                  ),
+                  AppSpacing.vGapSm,
+                  Text(
+                    _draftStyle.displayName,
+                    style: context.textTheme.titleMedium?.copyWith(
+                      fontWeight: AppTypography.bold,
+                      color: scheme.onSurface,
                     ),
                   ),
-                  Container(
-                    width: 2.5,
-                    height: h * 0.10,
-                    color: Colors.white,
+                  const SizedBox(height: 2),
+                  Text(
+                    '"${_draftStyle.greetings.first}"',
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: draftAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
             ),
-          ] else if (style == AiMascotStyle.cat) ...[
-            // Cyber Neko - Left Holographic Ear
-            Positioned(
-              top: h * 0.04,
-              left: w * 0.18,
-              child: Transform.rotate(
-                angle: -0.32,
-                child: Container(
-                  width: size * 0.22,
-                  height: size * 0.22,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(10),
-                      topRight: Radius.circular(3),
-                      bottomLeft: Radius.circular(3),
-                    ),
-                    border: Border.all(color: glowColor, width: 1.6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: size * 0.09,
-                      height: size * 0.09,
-                      decoration: BoxDecoration(
-                        color: glowColor,
-                        shape: BoxShape.circle,
-                      ),
+            AppSpacing.vGapMd,
+
+            // 2×2 Companion Selection Grid
+            GridView.count(
+              shrinkWrap: true,
+              crossAxisCount: 2,
+              mainAxisSpacing: AppSpacing.sm + 2,
+              crossAxisSpacing: AppSpacing.sm + 2,
+              childAspectRatio: 0.94,
+              physics: const NeverScrollableScrollPhysics(),
+              children: AiMascotStyle.values.map((style) {
+                final isSelected = _draftStyle == style;
+                final accent = style.accentFor(brightness);
+                final container = style.containerFor(brightness);
+
+                return Material(
+                  color: isSelected
+                      ? container.withValues(alpha: 0.65)
+                      : scheme.surfaceContainerLowest,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.brLg,
+                    side: BorderSide(
+                      color: isSelected
+                          ? accent
+                          : scheme.outlineVariant.withValues(alpha: 0.45),
+                      width: isSelected ? 1.8 : 1.0,
                     ),
                   ),
-                ),
-              ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _draftStyle = style);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                      child: Stack(
+                        children: [
+                          if (isSelected)
+                            Positioned(
+                              top: 0,
+                              right: 0,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: scheme.surface,
+                                ),
+                              ),
+                            ),
+                          Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                MascotOrb3D(
+                                  style: style,
+                                  size: 62,
+                                  interactiveTilt: false,
+                                  showShadow: false,
+                                  showOrbitRing: isSelected,
+                                  animateAmbient: isSelected,
+                                ),
+                                AppSpacing.vGapSm,
+                                Text(
+                                  style.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: context.textTheme.labelLarge?.copyWith(
+                                    fontWeight: isSelected
+                                        ? AppTypography.bold
+                                        : AppTypography.semiBold,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  style.tagline,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
-            // Cyber Neko - Right Holographic Ear
-            Positioned(
-              top: h * 0.04,
-              right: w * 0.18,
-              child: Transform.rotate(
-                angle: 0.32,
-                child: Container(
-                  width: size * 0.22,
-                  height: size * 0.22,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(3),
-                      topRight: Radius.circular(10),
-                      bottomRight: Radius.circular(3),
-                    ),
-                    border: Border.all(color: glowColor, width: 1.6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: size * 0.09,
-                      height: size * 0.09,
-                      decoration: BoxDecoration(
-                        color: glowColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ] else if (style == AiMascotStyle.dog) ...[
-            // Cyber Pup - Left Lop Ear
-            Positioned(
-              top: h * 0.10,
-              left: w * 0.06,
-              child: Transform.rotate(
-                angle: -0.40,
-                child: Container(
-                  width: size * 0.18,
-                  height: size * 0.30,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: glowColor, width: 1.6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.35),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // Cyber Pup - Right Lop Ear
-            Positioned(
-              top: h * 0.10,
-              right: w * 0.06,
-              child: Transform.rotate(
-                angle: 0.40,
-                child: Container(
-                  width: size * 0.18,
-                  height: size * 0.30,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: glowColor, width: 1.6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.35),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ] else if (style == AiMascotStyle.astral) ...[
-            // Astral Space Chibi - Cosmic Ring Halo
-            Positioned(
-              top: h * 0.02,
-              child: Container(
-                width: w * 0.85,
-                height: h * 0.20,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: glowColor.withValues(alpha: 0.85),
-                    width: 2.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: glowColor.withValues(alpha: 0.7),
-                      blurRadius: 10,
-                      spreadRadius: 1.5,
-                    ),
-                  ],
+            AppSpacing.vGapLg,
+
+            // Primary Apply Action
+            FilledButton.icon(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                widget.onApply(_draftStyle);
+                Navigator.of(context).pop();
+              },
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: Text('Use ${_draftStyle.displayName}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: draftAccent,
+                foregroundColor: brightness == Brightness.dark
+                    ? scheme.surface
+                    : Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.brMd,
                 ),
               ),
             ),
           ],
-
-          // ── 2. Mechanical Torso & Chest Power Core ───────────────────
-          Positioned(
-            top: h * 0.48,
-            child: Container(
-              width: bodyW,
-              height: bodyH,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    const Color(0xFFF1F5F9),
-                    const Color(0xFFE2E8F0),
-                    glowColor.withValues(alpha: 0.3),
-                  ],
-                ),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(bodyW * 0.36),
-                ),
-                border: Border.all(
-                  color: glowColor.withValues(alpha: 0.65),
-                  width: 1.4,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Center(
-                // Glowing Pulse Reactor Core
-                child: Container(
-                  width: bodyW * 0.34,
-                  height: bodyW * 0.34,
-                  decoration: BoxDecoration(
-                    color: glowColor.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: glowColor, width: 1.4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.85 * glowValue),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: bodyW * 0.14,
-                      height: bodyW * 0.14,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── 3. Left Resting Arm ──────────────────────────────────────
-          Positioned(
-            top: h * 0.50,
-            left: w * 0.14,
-            child: Transform.rotate(
-              angle: -0.22,
-              child: Container(
-                width: size * 0.12,
-                height: h * 0.22,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(size * 0.06),
-                  border: Border.all(
-                    color: glowColor.withValues(alpha: 0.55),
-                    width: 1.0,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── 4. ARTICULATED WAVING ARM & ROBOTIC HAND (Right Shoulder) ─
-          // Connected directly to the bot's right shoulder joint!
-          Positioned(
-            top: h * 0.24,
-            right: w * 0.02,
-            child: Transform.rotate(
-              angle: waveRotation,
-              alignment: Alignment.bottomLeft,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Robotic Hand / Cybernetic Paw
-                  Container(
-                    width: size * 0.24,
-                    height: size * 0.24,
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [
-                          Colors.white,
-                          glowColor.withValues(alpha: 0.25),
-                        ],
-                      ),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: glowColor, width: 2.0),
-                      boxShadow: [
-                        BoxShadow(
-                          color: glowColor.withValues(alpha: 0.9 * glowValue),
-                          blurRadius: 10,
-                          spreadRadius: 1.5,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        style.emoteIcon,
-                        size: size * 0.13,
-                        color: glowColor,
-                      ),
-                    ),
-                  ),
-                  // Upper Arm Link to Shoulder Joint
-                  Container(
-                    width: size * 0.08,
-                    height: h * 0.18,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(size * 0.04),
-                      border: Border.all(
-                        color: glowColor.withValues(alpha: 0.65),
-                        width: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── 5. Main Robot Head Chassis (Specular Metallic Gradient) ───
-          Positioned(
-            top: h * 0.12,
-            child: Container(
-              width: headW,
-              height: headH,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    const Color(0xFFFFFFFF),
-                    const Color(0xFFF8FAFC),
-                    const Color(0xFFE2E8F0),
-                    glowColor.withValues(alpha: 0.38),
-                  ],
-                  stops: const [0.0, 0.35, 0.75, 1.0],
-                ),
-                borderRadius: BorderRadius.circular(headW * 0.38),
-                boxShadow: [
-                  BoxShadow(
-                    color: glowColor.withValues(alpha: glowValue * 0.5),
-                    blurRadius: 18,
-                    spreadRadius: 1.5,
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-                border: Border.all(
-                  color: glowColor.withValues(alpha: 0.85),
-                  width: 1.6,
-                ),
-              ),
-              child: Center(
-                // ── 6. Glowing OLED Digital Visor ──────────────────────
-                child: Container(
-                  width: visorW,
-                  height: visorH,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0B1120),
-                    borderRadius: BorderRadius.circular(visorH * 0.48),
-                    border: Border.all(
-                      color: glowColor.withValues(alpha: 0.75),
-                      width: 1.3,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: 0.35),
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Curved Gloss Reflection
-                      Positioned(
-                        top: 2,
-                        left: 6,
-                        right: 6,
-                        height: 5,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.20),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      // Animated Digital Cyber Eyes Emote
-                      Center(
-                        child: Text(
-                          emote,
-                          style: TextStyle(
-                            color: glowColor,
-                            fontSize: isCompact ? 10 : 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            shadows: [
-                              Shadow(color: glowColor, blurRadius: 8),
-                              Shadow(color: Colors.white.withValues(alpha: 0.9), blurRadius: 3),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── 7. Mini Online Telemetry Beacon ──────────────────────────
-          Positioned(
-            bottom: 4,
-            right: w * 0.16,
-            child: Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.4),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.85),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// **AiMascotCompanion**: Interactive 3D Mascot Character with live floating physics,
-/// continuous articulated arm waving, digital visor emotes, and 4-character switcher.
-class AiMascotCompanion extends StatefulWidget {
+/// **MascotOrb3D** — renders the high-craft 3D companion artwork inside a
+/// curved glass medallion with buttery-smooth perspective motion:
+/// - Dual-harmonic floating + subtle breathing scale
+/// - Ambient 3D `Matrix4` pitch/yaw sway
+/// - Optional live pan/hover 3D tilt parallax that springs smoothly back
+/// - Specular lens highlight shifting opposite the tilt angle
+/// - Dynamic ground shadow scaling inversely with float elevation
+/// - Botanical rotating collar arc + orbiting 4-point AI sparkle star
+/// - 3D Y-axis flip + cross-fade morph via [AnimatedSwitcher] on style change
+class MascotOrb3D extends StatefulWidget {
+  const MascotOrb3D({
+    required this.style,
+    required this.size,
+    this.interactiveTilt = true,
+    this.showShadow = true,
+    this.showOrbitRing = true,
+    this.animateAmbient = true,
+    this.burstTrigger = 0,
+    super.key,
+  });
+
+  final AiMascotStyle style;
+  final double size;
+  final bool interactiveTilt;
+  final bool showShadow;
+  final bool showOrbitRing;
+  final bool animateAmbient;
+  final int burstTrigger;
+
+  @override
+  State<MascotOrb3D> createState() => _MascotOrb3DState();
+}
+
+class _MascotOrb3DState extends State<MascotOrb3D>
+    with TickerProviderStateMixin {
+  late final AnimationController _floatCtrl;
+  late final AnimationController _orbitCtrl;
+  late final AnimationController _tapCtrl;
+  late final AnimationController _tiltResetCtrl;
+
+  Offset _dragTilt = Offset.zero;
+  Offset _resetFrom = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _floatCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    );
+    _orbitCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 9000),
+    );
+    _tapCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 620),
+    );
+    _tiltResetCtrl =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 520),
+        )..addListener(() {
+          final t = Curves.easeOutBack.transform(_tiltResetCtrl.value);
+          setState(() {
+            _dragTilt = Offset.lerp(_resetFrom, Offset.zero, t) ?? Offset.zero;
+          });
+        });
+
+    if (widget.animateAmbient) {
+      _floatCtrl.repeat();
+      _orbitCtrl.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MascotOrb3D oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animateAmbient != widget.animateAmbient) {
+      if (widget.animateAmbient) {
+        _floatCtrl.repeat();
+        _orbitCtrl.repeat();
+      } else {
+        _floatCtrl.stop();
+        _orbitCtrl.stop();
+      }
+    }
+    if (oldWidget.burstTrigger != widget.burstTrigger ||
+        oldWidget.style != widget.style) {
+      _tapCtrl.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _floatCtrl.dispose();
+    _orbitCtrl.dispose();
+    _tapCtrl.dispose();
+    _tiltResetCtrl.dispose();
+    super.dispose();
+  }
+
+  void _updateTilt(Offset localDelta) {
+    if (!widget.interactiveTilt) return;
+    _tiltResetCtrl.stop();
+    setState(() {
+      _dragTilt = Offset(
+        (_dragTilt.dx + localDelta.dx * 0.008).clamp(-0.34, 0.34),
+        (_dragTilt.dy - localDelta.dy * 0.008).clamp(-0.30, 0.30),
+      );
+    });
+  }
+
+  void _springTiltBack() {
+    if (!widget.interactiveTilt) return;
+    _resetFrom = _dragTilt;
+    _tiltResetCtrl.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final reduced = AppDurations.prefersReducedMotion(context);
+    final accent = widget.style.accentFor(brightness);
+    final container = widget.style.containerFor(brightness);
+    final size = widget.size;
+    final outerSize = widget.showOrbitRing ? size * 1.18 : size;
+
+    Widget orb = AnimatedBuilder(
+      animation: Listenable.merge([_floatCtrl, _orbitCtrl, _tapCtrl]),
+      builder: (context, _) {
+        final phase = reduced || !widget.animateAmbient
+            ? 0.0
+            : _floatCtrl.value * math.pi * 2;
+        final orbitPhase = reduced || !widget.animateAmbient
+            ? 0.0
+            : _orbitCtrl.value * math.pi * 2;
+
+        // Dual-harmonic organic float & subtle scale breath
+        final floatY = reduced || !widget.animateAmbient
+            ? 0.0
+            : math.sin(phase) * (size * 0.055) +
+                  math.sin(phase * 2.0) * (size * 0.012);
+        final breathe = reduced || !widget.animateAmbient
+            ? 1.0
+            : 1.0 + math.sin(phase + 0.8) * 0.022;
+
+        // Tap micro-hop & spring squish
+        final tapT = _tapCtrl.value;
+        final hopY = tapT > 0 && tapT < 1 && !reduced
+            ? -math.sin(tapT * math.pi) * (size * 0.14)
+            : 0.0;
+        final squish = tapT > 0 && tapT < 1 && !reduced
+            ? 1.0 + math.sin(tapT * math.pi * 2.0) * 0.065 * (1.0 - tapT)
+            : 1.0;
+
+        // Smooth 3D perspective pitch & yaw (ambient sway + interactive drag)
+        final ambientYaw = reduced || !widget.animateAmbient
+            ? 0.0
+            : math.sin(phase) * 0.095;
+        final ambientPitch = reduced || !widget.animateAmbient
+            ? 0.0
+            : math.cos(phase * 0.9) * 0.048;
+        final yaw = ambientYaw + _dragTilt.dx;
+        final pitch = ambientPitch + _dragTilt.dy;
+
+        // Shadow narrows/softens as mascot lifts higher
+        final liftNorm = ((-floatY - hopY) / (size * 0.18)).clamp(-0.5, 1.0);
+        final shadowScale = (1.0 - liftNorm * 0.22).clamp(0.68, 1.12);
+        final shadowAlpha = (0.24 - liftNorm * 0.08).clamp(0.10, 0.28);
+
+        final matrix = Matrix4.identity()
+          ..setEntry(3, 2, 0.0020)
+          ..rotateX(pitch)
+          ..rotateY(yaw);
+
+        return SizedBox(
+          width: outerSize,
+          height: outerSize + (widget.showShadow ? size * 0.14 : 0),
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              // Dynamic Ground Shadow
+              if (widget.showShadow)
+                Positioned(
+                  bottom: 0,
+                  child: Transform.scale(
+                    scaleX: shadowScale,
+                    scaleY: 0.9,
+                    child: Container(
+                      width: size * 0.68,
+                      height: math.max(8, size * 0.12),
+                      decoration: BoxDecoration(
+                        borderRadius: AppRadius.brPill,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: shadowAlpha),
+                            blurRadius: size * 0.18,
+                            spreadRadius: 1,
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: shadowAlpha * 0.55,
+                            ),
+                            blurRadius: size * 0.12,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Floating 3D Orb + Rotating Botanical Collar Ring + Burst
+              Transform.translate(
+                offset: Offset(
+                  0,
+                  floatY + hopY - (widget.showShadow ? size * 0.05 : 0),
+                ),
+                child: SizedBox(
+                  width: outerSize,
+                  height: outerSize,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (widget.showOrbitRing || (tapT > 0 && tapT < 1))
+                        CustomPaint(
+                          size: Size.square(outerSize),
+                          painter: _MascotOrbitPainter(
+                            orbitPhase: orbitPhase,
+                            burstProgress: reduced ? 0.0 : tapT,
+                            accent: accent,
+                            brass: Theme.of(context).colorScheme.tertiary,
+                            showRing: widget.showOrbitRing,
+                          ),
+                        ),
+                      Transform(
+                        alignment: Alignment.center,
+                        transform: matrix,
+                        child: Transform.scale(
+                          scale: breathe * squish,
+                          child: _buildMedallion(
+                            context,
+                            size: size,
+                            accent: accent,
+                            container: container,
+                            specularOffset: Alignment(
+                              (-0.45 - yaw * 1.4).clamp(-1.0, 1.0),
+                              (-0.55 + pitch * 1.4).clamp(-1.0, 1.0),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (widget.interactiveTilt) {
+      orb = GestureDetector(
+        onPanUpdate: (d) => _updateTilt(d.delta),
+        onPanEnd: (_) => _springTiltBack(),
+        onPanCancel: _springTiltBack,
+        child: MouseRegion(
+          onHover: (e) {
+            final half = outerSize / 2;
+            final nx = ((e.localPosition.dx - half) / half).clamp(-1.0, 1.0);
+            final ny = ((e.localPosition.dy - half) / half).clamp(-1.0, 1.0);
+            setState(() {
+              _dragTilt = Offset(nx * 0.24, -ny * 0.20);
+            });
+          },
+          onExit: (_) => _springTiltBack(),
+          child: orb,
+        ),
+      );
+    }
+
+    return RepaintBoundary(child: orb);
+  }
+
+  Widget _buildMedallion(
+    BuildContext context, {
+    required double size,
+    required Color accent,
+    required Color container,
+    required Alignment specularOffset,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final decodePx = (size * 3).round().clamp(96, 512);
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: container,
+        border: Border.all(
+          color: accent.withValues(alpha: 0.55),
+          width: math.max(1.5, size * 0.028),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.26),
+            blurRadius: size * 0.24,
+            offset: Offset(0, size * 0.06),
+          ),
+          BoxShadow(
+            color: scheme.surface.withValues(alpha: 0.9),
+            blurRadius: 0,
+            spreadRadius: 1.5,
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 3D Y-axis flip + fade morph when switching mascot styles
+            AnimatedSwitcher(
+              duration: AppDurations.long1,
+              switchInCurve: AppDurations.emphasizedDecelerate,
+              switchOutCurve: AppDurations.emphasizedAccelerate,
+              transitionBuilder: (child, animation) {
+                final angle = (1.0 - animation.value) * (math.pi / 2.2);
+                return FadeTransition(
+                  opacity: animation,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.002)
+                      ..rotateY(angle),
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.86,
+                        end: 1.0,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: Image.asset(
+                widget.style.assetPath,
+                key: ValueKey(widget.style),
+                fit: BoxFit.cover,
+                cacheWidth: decodePx,
+                cacheHeight: decodePx,
+                errorBuilder: (_, __, ___) => ColoredBox(
+                  color: container,
+                  child: Icon(
+                    widget.style.emoteIcon,
+                    size: size * 0.45,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ),
+
+            // Dynamic curved glass specular glint shifting with 3D tilt
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: specularOffset,
+                    radius: 0.88,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.30),
+                      Colors.white.withValues(alpha: 0.04),
+                      Colors.black.withValues(alpha: 0.14),
+                    ],
+                    stops: const [0.0, 0.42, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MascotOrbitPainter extends CustomPainter {
+  _MascotOrbitPainter({
+    required this.orbitPhase,
+    required this.burstProgress,
+    required this.accent,
+    required this.brass,
+    required this.showRing,
+  });
+
+  final double orbitPhase;
+  final double burstProgress;
+  final Color accent;
+  final Color brass;
+  final bool showRing;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide * 0.48;
+
+    if (showRing) {
+      final trackPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = accent.withValues(alpha: 0.16);
+      canvas.drawCircle(center, radius, trackPaint);
+
+      final arcPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round
+        ..color = accent.withValues(alpha: 0.65);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        orbitPhase - math.pi / 2,
+        math.pi * 0.65,
+        false,
+        arcPaint,
+      );
+
+      // Orbiting 4-point AI sparkle star matching PetConnect app icon
+      final starPos = Offset(
+        center.dx + math.cos(orbitPhase - math.pi / 2) * radius,
+        center.dy + math.sin(orbitPhase - math.pi / 2) * radius,
+      );
+      final twinkle = 0.80 + 0.20 * math.sin(orbitPhase * 3.0);
+      _drawStar(
+        canvas,
+        starPos,
+        math.max(4.0, size.shortestSide * 0.055) * twinkle,
+        brass,
+      );
+    }
+
+    // Sparkle burst on tap or companion switch
+    if (burstProgress > 0.01 && burstProgress < 0.99) {
+      final fade = (1.0 - burstProgress).clamp(0.0, 1.0);
+      const count = 6;
+      for (var i = 0; i < count; i++) {
+        final angle = (i / count) * math.pi * 2 + orbitPhase * 0.5;
+        final dist = radius * (0.95 + burstProgress * 0.38);
+        final pos = Offset(
+          center.dx + math.cos(angle) * dist,
+          center.dy + math.sin(angle) * dist,
+        );
+        _drawStar(
+          canvas,
+          pos,
+          math.max(3.0, size.shortestSide * 0.042) * fade,
+          (i.isEven ? brass : accent).withValues(alpha: fade),
+        );
+      }
+    }
+  }
+
+  void _drawStar(Canvas canvas, Offset c, double r, Color color) {
+    final inner = r * 0.28;
+    final path = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..lineTo(c.dx + inner, c.dy - inner)
+      ..lineTo(c.dx + r, c.dy)
+      ..lineTo(c.dx + inner, c.dy + inner)
+      ..lineTo(c.dx, c.dy + r)
+      ..lineTo(c.dx - inner, c.dy + inner)
+      ..lineTo(c.dx - r, c.dy)
+      ..lineTo(c.dx - inner, c.dy - inner)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MascotOrbitPainter old) =>
+      old.orbitPhase != orbitPhase ||
+      old.burstProgress != burstProgress ||
+      old.accent != accent ||
+      old.showRing != showRing;
+}
+
+/// Interactive **AiMascotCompanion** widget powered by [mascotStyleProvider].
+///
+/// Renders the smooth 3D companion orb, optional theme-aware speech bubble,
+/// and an optional visible switcher badge so users can easily discover and
+/// change their companion.
+class AiMascotCompanion extends ConsumerStatefulWidget {
   const AiMascotCompanion({
-    this.size = 80,
+    this.size = 76,
     this.showSpeechBubble = true,
     this.showSwitcherBadge = true,
     this.isAppBarMode = false,
+    this.enableHero = false,
+    this.heroTag = 'ai-mascot-avatar-hero',
     this.onTap,
-    this.heroTag,
     super.key,
   });
 
@@ -757,404 +957,265 @@ class AiMascotCompanion extends StatefulWidget {
   final bool showSpeechBubble;
   final bool showSwitcherBadge;
   final bool isAppBarMode;
+  final bool enableHero;
+  final String heroTag;
   final VoidCallback? onTap;
-  final String? heroTag;
 
   @override
-  State<AiMascotCompanion> createState() => _AiMascotCompanionState();
+  ConsumerState<AiMascotCompanion> createState() => _AiMascotCompanionState();
 }
 
-class _AiMascotCompanionState extends State<AiMascotCompanion>
-    with TickerProviderStateMixin {
-  late AnimationController _floatController;
-  late AnimationController _waveController;
-  late AnimationController _bubbleController;
-  late AnimationController _pulseController;
-  late AnimationController _bounceController;
+class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _bubbleCtrl;
+  late final Animation<double> _bubbleFade;
+  late final Animation<Offset> _bubbleSlide;
 
-  late Animation<double> _floatAnim;
-  late Animation<double> _glowAnim;
-  late Animation<double> _waveRotation;
-  late Animation<double> _waveScale;
-  late Animation<double> _bubbleFade;
-  late Animation<Offset> _bubbleSlide;
-  late Animation<double> _pulseScale;
-  late Animation<double> _bounceScale;
+  Timer? _initialTimer;
+  Timer? _hideTimer;
+  Timer? _periodicTimer;
 
-  AiMascotStyle _selectedMascot = AiMascotStyle.classic;
-  bool _pressed = false;
-  String _currentGreeting = 'Hi! Aero AI here ⚡';
-  Timer? _greetingTimer;
   int _greetingIndex = 0;
-  int _emoteCycleIndex = 0;
-
-  static const List<String> _digitalEmotes = [
-    '^ ‿ ^',
-    '★ ‿ ★',
-    '♥ ‿ ♥',
-    '• ‿ •',
-    '^ ‿ ~',
-    'o ‿ o',
-    '✦ ‿ ✦',
-  ];
+  int _burstCount = 0;
+  bool _pressed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadMascotPreference();
-    MascotChangeNotifier.instance.addListener(_handleExternalMascotChange);
-
-    // 0. Bouncy Entry & Interaction Spring Physics (650ms elasticOut)
-    _bounceController = AnimationController(
+    _bubbleCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: AppDurations.medium2,
     );
-    _bounceScale = Tween<double>(begin: 0.82, end: 1.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.elasticOut),
+    _bubbleFade = CurvedAnimation(
+      parent: _bubbleCtrl,
+      curve: AppDurations.standard,
     );
-    _bounceController.forward();
-
-    // 1. Dual-Harmonic Floating Physics (Slower, gentle 3800ms hover loop)
-    _floatController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3800),
-    )..repeat(reverse: true);
-
-    _floatAnim = Tween<double>(begin: 0.0, end: -8.0).animate(
-      CurvedAnimation(parent: _floatController, curve: Curves.easeInOutSine),
-    );
-
-    _glowAnim = Tween<double>(begin: 0.45, end: 0.95).animate(
-      CurvedAnimation(parent: _floatController, curve: Curves.easeInOutSine),
-    );
-
-    // 2. Active Articulated Robotic Arm Waving Animation (Gentle, organic 2200ms wave)
-    _waveController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
-
-    _waveRotation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: -0.12, end: 0.42), weight: 45),
-      TweenSequenceItem(tween: Tween(begin: 0.42, end: -0.20), weight: 35),
-      TweenSequenceItem(tween: Tween(begin: -0.20, end: -0.12), weight: 20),
-    ]).animate(CurvedAnimation(parent: _waveController, curve: Curves.easeInOutSine));
-
-    _waveScale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.04), weight: 50),
-      TweenSequenceItem(tween: Tween(begin: 1.04, end: 1.0), weight: 50),
-    ]).animate(CurvedAnimation(parent: _waveController, curve: Curves.easeInOut));
-
-    // 3. Pulse Aura Controller (3000ms)
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    )..repeat(reverse: true);
-
-    _pulseScale = Tween<double>(begin: 0.96, end: 1.04).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
-    // 4. Speech Bubble Intro/Outro Animation
-    _bubbleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-
-    _bubbleFade = CurvedAnimation(parent: _bubbleController, curve: Curves.easeOut);
     _bubbleSlide = Tween<Offset>(
-      begin: const Offset(0.0, 0.35),
+      begin: const Offset(0.0, 0.25),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _bubbleController, curve: Curves.easeOutBack));
+    ).animate(CurvedAnimation(parent: _bubbleCtrl, curve: Curves.easeOutBack));
 
-    if (!widget.isAppBarMode) {
-      // Initial greeting after 1.5s & recurring wave greeting every 8s
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) _triggerEmoteWave();
-      });
-
-      _greetingTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-        if (mounted) _triggerEmoteWave();
-      });
-    }
-  }
-
-  void _handleExternalMascotChange() {
-    if (!mounted) return;
-    setState(() {
-      _selectedMascot = MascotChangeNotifier.instance.currentStyle;
-      _currentGreeting = _selectedMascot.greetings.first;
-    });
-    _bounceController.forward(from: 0.0);
-    _triggerEmoteWave();
-  }
-
-  void _triggerEmoteWave() {
-    final greetings = _selectedMascot.greetings;
-    _greetingIndex = (_greetingIndex + 1) % greetings.length;
-    _emoteCycleIndex = (_emoteCycleIndex + 1) % _digitalEmotes.length;
-
-    if (mounted) {
-      setState(() {
-        _currentGreeting = greetings[_greetingIndex];
-      });
-    }
-
-    _bounceController.forward(from: 0.0);
-    _waveController.forward(from: 0.0);
     if (widget.showSpeechBubble && !widget.isAppBarMode) {
-      _bubbleController.forward(from: 0.0);
-      Future.delayed(const Duration(milliseconds: 3200), () {
-        if (mounted) {
-          _bubbleController.reverse();
-        }
+      _initialTimer = Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) _showGreeting();
+      });
+      _periodicTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+        if (mounted) _showGreeting();
       });
     }
-  }
-
-  Future<void> _loadMascotPreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedIndex = prefs.getInt('selected_ai_mascot_style') ?? 0;
-    if (savedIndex >= 0 && savedIndex < AiMascotStyle.values.length) {
-      if (mounted) {
-        setState(() {
-          _selectedMascot = AiMascotStyle.values[savedIndex];
-          _currentGreeting = _selectedMascot.greetings.first;
-        });
-        MascotChangeNotifier.instance.currentStyle = _selectedMascot;
-      }
-    }
-  }
-
-  Future<void> _setMascot(AiMascotStyle style) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('selected_ai_mascot_style', style.index);
-    if (mounted) {
-      setState(() {
-        _selectedMascot = style;
-        _currentGreeting = style.greetings.first;
-      });
-      MascotChangeNotifier.instance.notifyStyleChanged(style);
-      unawaited(_bounceController.forward(from: 0.0));
-      _triggerEmoteWave();
-    }
-  }
-
-  void _openSwitcher() {
-    showAiMascotSwitcherModal(
-      context,
-      currentStyle: _selectedMascot,
-      onSelect: _setMascot,
-    );
   }
 
   @override
   void dispose() {
-    MascotChangeNotifier.instance.removeListener(_handleExternalMascotChange);
-    _greetingTimer?.cancel();
-    _bounceController.dispose();
-    _floatController.dispose();
-    _waveController.dispose();
-    _bubbleController.dispose();
-    _pulseController.dispose();
+    _initialTimer?.cancel();
+    _hideTimer?.cancel();
+    _periodicTimer?.cancel();
+    _bubbleCtrl.dispose();
     super.dispose();
+  }
+
+  void _showGreeting() {
+    final style = ref.read(mascotStyleProvider);
+    setState(() {
+      _greetingIndex = (_greetingIndex + 1) % style.greetings.length;
+      _burstCount++;
+    });
+    _bubbleCtrl.forward(from: 0.0);
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(milliseconds: 3000), () {
+      if (mounted) _bubbleCtrl.reverse();
+    });
+  }
+
+  void _openSwitcher() {
+    final current = ref.read(mascotStyleProvider);
+    showAiMascotSwitcherModal(
+      context,
+      currentStyle: current,
+      onSelect: (style) {
+        ref.read(mascotStyleProvider.notifier).setStyle(style);
+        if (mounted) {
+          setState(() {
+            _greetingIndex = 0;
+            _burstCount++;
+          });
+          if (widget.showSpeechBubble && !widget.isAppBarMode) {
+            _showGreeting();
+          }
+        }
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final glowColor = _selectedMascot.glowColor;
-    final currentEmote = _digitalEmotes[_emoteCycleIndex % _digitalEmotes.length];
-    final size = widget.size;
+    final style = ref.watch(mascotStyleProvider);
+    final scheme = context.colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final accent = style.accentFor(brightness);
 
-    // In AppBar mode: lightweight compact rendering
+    // Compact AppBar mode
     if (widget.isAppBarMode) {
-      return AnimatedBuilder(
-        animation: Listenable.merge([_floatController, _waveController]),
-        builder: (context, child) {
-          return Transform.translate(
-            offset: Offset(0, _floatAnim.value * 0.4),
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                _triggerEmoteWave();
-                widget.onTap?.call();
-              },
-              child: ScaleTransition(
-                scale: _bounceScale,
-                child: FreestandingBotCharacter(
-                  size: size,
-                  style: _selectedMascot,
-                  glowColor: glowColor,
-                  waveRotation: _waveRotation.value * 1.8,
-                  glowValue: _glowAnim.value,
-                  emote: currentEmote,
-                  isCompact: true,
-                ),
-              ),
-            ),
-          );
+      final orb = MascotOrb3D(
+        style: style,
+        size: widget.size,
+        interactiveTilt: false,
+        showShadow: false,
+        showOrbitRing: false,
+        burstTrigger: _burstCount,
+      );
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          setState(() => _burstCount++);
+          widget.onTap?.call();
         },
+        child: widget.enableHero ? Hero(tag: widget.heroTag, child: orb) : orb,
       );
     }
 
-    return SizedBox(
-      width: size + 40,
-      height: size * 1.4 + 40,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          // ── Speech Bubble Balloon ──────────────────────────────────
-          if (widget.showSpeechBubble)
-            Positioned(
-              top: 0,
-              right: 2,
-              child: FadeTransition(
-                opacity: _bubbleFade,
-                child: SlideTransition(
-                  position: _bubbleSlide,
+    final greeting = style.greetings[_greetingIndex % style.greetings.length];
+
+    Widget orbWidget = AnimatedScale(
+      scale: _pressed ? 0.91 : 1.0,
+      duration: AppDurations.short3,
+      curve: AppDurations.standard,
+      child: MascotOrb3D(
+        style: style,
+        size: widget.size,
+        interactiveTilt: true,
+        showShadow: true,
+        showOrbitRing: true,
+        burstTrigger: _burstCount,
+      ),
+    );
+
+    if (widget.enableHero) {
+      orbWidget = Hero(
+        tag: widget.heroTag,
+        flightShuttleBuilder: (_, animation, __, fromCtx, ___) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: AppDurations.standard,
+          );
+          return ScaleTransition(
+            scale: Tween<double>(begin: 1.0, end: 0.88).animate(curved),
+            child: fromCtx.widget,
+          );
+        },
+        child: orbWidget,
+      );
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomRight,
+      children: [
+        // Floating theme-aware speech bubble
+        if (widget.showSpeechBubble)
+          Positioned(
+            bottom: widget.size * 1.24,
+            right: 0,
+            child: IgnorePointer(
+              child: SlideTransition(
+                position: _bubbleSlide,
+                child: FadeTransition(
+                  opacity: _bubbleFade,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    constraints: const BoxConstraints(maxWidth: 160),
+                    constraints: const BoxConstraints(maxWidth: 168),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.94),
+                      color: scheme.surfaceContainerLowest,
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(14),
                         topRight: Radius.circular(14),
                         bottomLeft: Radius.circular(14),
-                        bottomRight: Radius.circular(2),
+                        bottomRight: Radius.circular(4),
                       ),
-                      border: Border.all(
-                        color: glowColor.withValues(alpha: 0.7),
-                        width: 1.2,
-                      ),
+                      border: Border.all(color: accent.withValues(alpha: 0.35)),
                       boxShadow: [
                         BoxShadow(
-                          color: glowColor.withValues(alpha: 0.35),
-                          blurRadius: 10,
-                        ),
-                        const BoxShadow(
-                          color: Colors.black54,
-                          blurRadius: 6,
-                          offset: Offset(0, 3),
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    child: Text(
-                      _currentGreeting,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(style.emoteIcon, size: 13, color: accent),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            greeting,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
+          ),
 
-          // ── Mascot Character Body with Smooth Floating Animation ────
+        // Interactive 3D Companion Orb
+        GestureDetector(
+          onLongPress: _openSwitcher,
+          onDoubleTap: _openSwitcher,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            setState(() => _burstCount++);
+            if (widget.showSpeechBubble) _showGreeting();
+            widget.onTap?.call();
+          },
+          child: orbWidget,
+        ),
+
+        // Discoverable compact switcher badge
+        if (widget.showSwitcherBadge)
           Positioned(
-            bottom: 6,
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                _floatController,
-                _waveController,
-                _pulseController,
-              ]),
-              builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(0, _floatAnim.value),
-                  child: GestureDetector(
-                    onLongPress: _openSwitcher,
-                    onDoubleTap: _openSwitcher,
-                    onTapDown: (_) => setState(() => _pressed = true),
-                    onTapUp: (_) => setState(() => _pressed = false),
-                    onTapCancel: () => setState(() => _pressed = false),
-                    onTap: () {
-                      HapticFeedback.heavyImpact();
-                      _triggerEmoteWave();
-                      widget.onTap?.call();
-                    },
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Soft Ambient Ground Glow Shadow
-                        Positioned(
-                          bottom: -8,
-                          child: Container(
-                            width: size * 0.65,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: glowColor.withValues(alpha: _glowAnim.value * 0.45),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                ),
-                                const BoxShadow(
-                                  color: Colors.black45,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // Subtle Pulsing Halo Ring
-                        Transform.scale(
-                          scale: _pulseScale.value,
-                          child: Container(
-                            width: size * 0.95,
-                            height: size * 0.95,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: glowColor.withValues(alpha: _glowAnim.value * 0.4),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: glowColor.withValues(alpha: _glowAnim.value * 0.25),
-                                  blurRadius: 14,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // Freestanding 3D Mascot Character Widget
-                        Hero(
-                          tag: widget.heroTag ?? 'ai-mascot-avatar-hero',
-                          child: ScaleTransition(
-                            scale: _bounceScale,
-                            child: Transform.scale(
-                              scale: _pressed ? 0.92 : _waveScale.value,
-                              child: FreestandingBotCharacter(
-                                size: size,
-                                style: _selectedMascot,
-                                glowColor: glowColor,
-                                waveRotation: _waveRotation.value * 2.8,
-                                glowValue: _glowAnim.value,
-                                emote: currentEmote,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+            bottom: 2,
+            left: -2,
+            child: Tooltip(
+              message: 'Change 3D companion',
+              child: Material(
+                color: scheme.surfaceContainerLowest,
+                elevation: 2,
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.65),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _openSwitcher,
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 14,
+                      color: accent,
                     ),
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

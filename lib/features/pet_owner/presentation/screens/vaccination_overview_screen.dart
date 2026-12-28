@@ -36,15 +36,15 @@ class VaccinationOverviewScreen extends ConsumerWidget {
     final selectedPet = ref.watch(selectedPetProvider);
     final petId = selectedPet?.id ?? '';
     final petName = selectedPet?.name ?? 'Companion';
-    final vaxAsync = petId.isNotEmpty ? ref.watch(vaccinationsProvider(petId)) : null;
+    final vaxAsync = petId.isNotEmpty
+        ? ref.watch(vaccinationsProvider(petId))
+        : null;
 
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: healthAppBar(
         context,
-        title: selectedPet != null
-            ? "$petName's Vaccinations"
-            : 'Vaccinations',
+        title: selectedPet != null ? "$petName's Vaccinations" : 'Vaccinations',
         actions: [
           if (selectedPet != null)
             IconButton(
@@ -74,32 +74,33 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                 margin,
                 AppSpacing.xxl,
               ),
-              child: vaxAsync?.when(
-                loading: () => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: CircularProgressIndicator(),
+              child:
+                  vaxAsync?.when(
+                    loading: () => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(AppSpacing.xxl),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                    error: (err, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Text('Error loading vaccinations: $err'),
+                      ),
+                    ),
+                    data: (vaxList) => _VaccinationContent(
+                      petName: petName,
+                      vaxList: vaxList,
+                      palette: palette,
+                      brightness: brightness,
+                    ),
+                  ) ??
+                  _VaccinationContent(
+                    petName: petName,
+                    vaxList: const [],
+                    palette: palette,
+                    brightness: brightness,
                   ),
-                ),
-                error: (err, _) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: Text('Error loading vaccinations: $err'),
-                  ),
-                ),
-                data: (vaxList) => _VaccinationContent(
-                  petName: petName,
-                  vaxList: vaxList,
-                  palette: palette,
-                  brightness: brightness,
-                ),
-              ) ??
-              _VaccinationContent(
-                petName: petName,
-                vaxList: const [],
-                palette: palette,
-                brightness: brightness,
-              ),
             ),
           ),
         ),
@@ -121,15 +122,30 @@ class VaccinationOverviewScreen extends ConsumerWidget {
     DateTime? nextDueDate;
 
     final commonVaccines = pet.species.toLowerCase() == 'cat'
-        ? ['Rabies', 'FVRCP (Core)', 'FeLV (Feline Leukemia)', 'FIV', 'Deworming Protocol']
-        : ['Rabies (Core)', 'DHPP / DHLPP (5-in-1)', 'Bordetella (Kennel Cough)', 'Leptospirosis', 'Lyme Disease', 'Deworming Protocol'];
+        ? [
+            'Rabies',
+            'FVRCP (Core)',
+            'FeLV (Feline Leukemia)',
+            'FIV',
+            'Deworming Protocol',
+          ]
+        : [
+            'Rabies (Core)',
+            'DHPP / DHLPP (5-in-1)',
+            'Bordetella (Kennel Cough)',
+            'Leptospirosis',
+            'Lyme Disease',
+            'Deworming Protocol',
+          ];
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: context.colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
       ),
       builder: (ctx) {
         return StatefulBuilder(
@@ -162,10 +178,16 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.sm),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                            color: const Color(
+                              0xFF10B981,
+                            ).withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.vaccines_rounded, color: Color(0xFF10B981), size: 24),
+                          child: const Icon(
+                            Icons.vaccines_rounded,
+                            color: Color(0xFF10B981),
+                            size: 24,
+                          ),
                         ),
                         AppSpacing.hGapMd,
                         Expanded(
@@ -196,7 +218,9 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                     AppSpacing.vGapMd,
                     Text(
                       'Quick Select Common Vaccine:',
-                      style: context.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+                      style: context.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     AppSpacing.vGapXs,
                     Wrap(
@@ -205,7 +229,10 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                       children: commonVaccines.map((vax) {
                         final isSelected = nameCtrl.text == vax;
                         return ChoiceChip(
-                          label: Text(vax, style: const TextStyle(fontSize: 11)),
+                          label: Text(
+                            vax,
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           selected: isSelected,
                           onSelected: (selected) {
                             setModalState(() {
@@ -222,7 +249,9 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                         labelText: 'Vaccine / Treatment Name *',
                         hintText: 'e.g. Rabies 3-Year, DHPP',
                         prefixIcon: Icon(Icons.medication_outlined),
-                        border: OutlineInputBorder(borderRadius: AppRadius.brCard),
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.brCard,
+                        ),
                       ),
                     ),
                     AppSpacing.vGapMd,
@@ -245,8 +274,13 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             child: InputDecorator(
                               decoration: const InputDecoration(
                                 labelText: 'Administered Date',
-                                prefixIcon: Icon(Icons.calendar_today_rounded, size: 18),
-                                border: OutlineInputBorder(borderRadius: AppRadius.brCard),
+                                prefixIcon: Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 18,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadius.brCard,
+                                ),
                               ),
                               child: Text(
                                 '${adminDate.day}/${adminDate.month}/${adminDate.year}',
@@ -262,9 +296,17 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             onTap: () async {
                               final picked = await showDatePicker(
                                 context: context,
-                                initialDate: nextDueDate ?? DateTime.now().add(const Duration(days: 365)),
-                                firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                                lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                                initialDate:
+                                    nextDueDate ??
+                                    DateTime.now().add(
+                                      const Duration(days: 365),
+                                    ),
+                                firstDate: DateTime.now().subtract(
+                                  const Duration(days: 30),
+                                ),
+                                lastDate: DateTime.now().add(
+                                  const Duration(days: 365 * 5),
+                                ),
                               );
                               if (picked != null) {
                                 setModalState(() => nextDueDate = picked);
@@ -273,8 +315,13 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             child: InputDecorator(
                               decoration: const InputDecoration(
                                 labelText: 'Next Booster Due (Optional)',
-                                prefixIcon: Icon(Icons.event_repeat_rounded, size: 18),
-                                border: OutlineInputBorder(borderRadius: AppRadius.brCard),
+                                prefixIcon: Icon(
+                                  Icons.event_repeat_rounded,
+                                  size: 18,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadius.brCard,
+                                ),
                               ),
                               child: Text(
                                 nextDueDate != null
@@ -294,7 +341,9 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                         labelText: 'Batch / Lot Number (Optional)',
                         hintText: 'e.g. LOT-49281-EXP27',
                         prefixIcon: Icon(Icons.tag_rounded),
-                        border: OutlineInputBorder(borderRadius: AppRadius.brCard),
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.brCard,
+                        ),
                       ),
                     ),
                     AppSpacing.vGapMd,
@@ -304,7 +353,9 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                         labelText: 'Veterinarian / Clinic Name (Optional)',
                         hintText: 'e.g. City Vet Hospital, Dr. Paul',
                         prefixIcon: Icon(Icons.local_hospital_outlined),
-                        border: OutlineInputBorder(borderRadius: AppRadius.brCard),
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.brCard,
+                        ),
                       ),
                     ),
                     AppSpacing.vGapLg,
@@ -312,13 +363,19 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                       icon: const Icon(Icons.check_circle_rounded),
                       label: const Text('Save Vaccination Record'),
                       style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                        shape: const RoundedRectangleBorder(borderRadius: AppRadius.brCard),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.md,
+                        ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadius.brCard,
+                        ),
                       ),
                       onPressed: () async {
                         final vaxName = nameCtrl.text.trim();
                         if (vaxName.isEmpty) {
-                          context.showSnackbar('Please enter or select a vaccine name.');
+                          context.showSnackbar(
+                            'Please enter or select a vaccine name.',
+                          );
                           return;
                         }
 
@@ -332,8 +389,12 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                             vaccineName: vaxName,
                             administeredDate: adminDate,
                             nextDueDate: nextDueDate,
-                            batchNumber: batchCtrl.text.trim().isNotEmpty ? batchCtrl.text.trim() : null,
-                            administeredBy: clinicCtrl.text.trim().isNotEmpty ? clinicCtrl.text.trim() : null,
+                            batchNumber: batchCtrl.text.trim().isNotEmpty
+                                ? batchCtrl.text.trim()
+                                : null,
+                            administeredBy: clinicCtrl.text.trim().isNotEmpty
+                                ? clinicCtrl.text.trim()
+                                : null,
                             createdAt: now,
                             updatedAt: now,
                           );
@@ -341,7 +402,9 @@ class VaccinationOverviewScreen extends ConsumerWidget {
                           await repo.createVaccination(newVax);
                           ref.invalidate(vaccinationsProvider(pet.id));
                           if (context.mounted) {
-                            context.showSnackbar('$vaxName record saved successfully!');
+                            context.showSnackbar(
+                              '$vaxName record saved successfully!',
+                            );
                           }
                         } catch (e) {
                           if (context.mounted) {
@@ -689,10 +752,22 @@ class _UpcomingCard extends StatelessWidget {
                   prefixIcon: Icon(Icons.vaccines_rounded),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'Rabies Booster', child: Text('Rabies Vaccine Booster')),
-                  DropdownMenuItem(value: 'Core DHPP/FVRCP', child: Text('Core Annual Combo (DHPP/FVRCP)')),
-                  DropdownMenuItem(value: 'Bordetella', child: Text('Bordetella (Kennel Cough)')),
-                  DropdownMenuItem(value: 'Wellness & Titer', child: Text('Annual Physical & Titer Test')),
+                  DropdownMenuItem(
+                    value: 'Rabies Booster',
+                    child: Text('Rabies Vaccine Booster'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Core DHPP/FVRCP',
+                    child: Text('Core Annual Combo (DHPP/FVRCP)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Bordetella',
+                    child: Text('Bordetella (Kennel Cough)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Wellness & Titer',
+                    child: Text('Annual Physical & Titer Test'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setSheetState(() => selectedReason = val);
@@ -707,9 +782,18 @@ class _UpcomingCard extends StatelessWidget {
                   prefixIcon: Icon(Icons.local_hospital_rounded),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'City Pet Hospital (1.2 mi)', child: Text('City Pet Hospital (1.2 mi)')),
-                  DropdownMenuItem(value: 'Green Valley Animal Clinic (2.4 mi)', child: Text('Green Valley Animal Clinic (2.4 mi)')),
-                  DropdownMenuItem(value: 'Mobile Veterinary Visit', child: Text('Mobile Veterinary Visit')),
+                  DropdownMenuItem(
+                    value: 'City Pet Hospital (1.2 mi)',
+                    child: Text('City Pet Hospital (1.2 mi)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Green Valley Animal Clinic (2.4 mi)',
+                    child: Text('Green Valley Animal Clinic (2.4 mi)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Mobile Veterinary Visit',
+                    child: Text('Mobile Veterinary Visit'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setSheetState(() => selectedClinic = val);
@@ -724,10 +808,22 @@ class _UpcomingCard extends StatelessWidget {
                   prefixIcon: Icon(Icons.access_time_rounded),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'Today, 3:30 PM', child: Text('Today • 3:30 PM')),
-                  DropdownMenuItem(value: 'Tomorrow, 10:00 AM', child: Text('Tomorrow • 10:00 AM')),
-                  DropdownMenuItem(value: 'Tomorrow, 2:00 PM', child: Text('Tomorrow • 2:00 PM')),
-                  DropdownMenuItem(value: 'Saturday, 11:00 AM', child: Text('Saturday • 11:00 AM')),
+                  DropdownMenuItem(
+                    value: 'Today, 3:30 PM',
+                    child: Text('Today • 3:30 PM'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Tomorrow, 10:00 AM',
+                    child: Text('Tomorrow • 10:00 AM'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Tomorrow, 2:00 PM',
+                    child: Text('Tomorrow • 2:00 PM'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Saturday, 11:00 AM',
+                    child: Text('Saturday • 11:00 AM'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setSheetState(() => selectedSlot = val);
@@ -746,7 +842,10 @@ class _UpcomingCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 18,
+                  ),
                   label: const Text('Confirm & Book Appointment'),
                   onPressed: () {
                     Navigator.pop(ctx);
@@ -770,10 +869,7 @@ class _UpcomingCard extends StatelessWidget {
 }
 
 class _CompletedHistory extends StatelessWidget {
-  const _CompletedHistory({
-    required this.vaxList,
-    required this.petName,
-  });
+  const _CompletedHistory({required this.vaxList, required this.petName});
 
   final List<Vaccination> vaxList;
   final String petName;
@@ -813,14 +909,21 @@ class _CompletedHistory extends StatelessWidget {
                         title: vaxList[i].vaccineName,
                         meta: [
                           HealthMetaLine(
-                            vaxList[i].administeredDate.toIso8601String().split('T').first,
+                            vaxList[i].administeredDate
+                                .toIso8601String()
+                                .split('T')
+                                .first,
                             icon: Icons.event_rounded,
                           ),
                           if (vaxList[i].administeredBy != null)
                             HealthMetaLine('Dr. ${vaxList[i].administeredBy}'),
                         ],
                         trailing: TextButton.icon(
-                          onPressed: () => _openCertificateModal(context, vaxList[i], petName),
+                          onPressed: () => _openCertificateModal(
+                            context,
+                            vaxList[i],
+                            petName,
+                          ),
                           icon: const Icon(Icons.verified_outlined, size: 16),
                           label: const Text('View Record'),
                           style: TextButton.styleFrom(
@@ -847,10 +950,15 @@ class _CompletedHistory extends StatelessWidget {
     );
   }
 
-  void _openCertificateModal(BuildContext context, Vaccination vax, String petName) {
+  void _openCertificateModal(
+    BuildContext context,
+    Vaccination vax,
+    String petName,
+  ) {
     showDialog<void>(
       context: context,
-      builder: (ctx) => _VaccinationCertificateDialog(vax: vax, petName: petName),
+      builder: (ctx) =>
+          _VaccinationCertificateDialog(vax: vax, petName: petName),
     );
   }
 }
@@ -868,7 +976,8 @@ class _VaccinationCertificateDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final certId = 'CERT-VAX-${vax.id.isNotEmpty ? (vax.id.length > 8 ? vax.id.substring(0, 8).toUpperCase() : vax.id.toUpperCase()) : '2026-LIVE'}';
+    final certId =
+        'CERT-VAX-${vax.id.isNotEmpty ? (vax.id.length > 8 ? vax.id.substring(0, 8).toUpperCase() : vax.id.toUpperCase()) : '2026-LIVE'}';
     final adminDate = vax.administeredDate.toIso8601String().split('T').first;
     final nextDueDate = vax.nextDueDate != null
         ? vax.nextDueDate!.toIso8601String().split('T').first
@@ -878,17 +987,11 @@ class _VaccinationCertificateDialog extends StatelessWidget {
         : 'Authorized Veterinary Clinic';
     final batch = vax.batchNumber != null && vax.batchNumber!.isNotEmpty
         ? vax.batchNumber!
-        : 'LOT-B892-VET';
+        : 'Not recorded';
 
-    final qrPayload = Uri.parse('${Env.webBaseUrl}/verify/vaccine/${vax.id}').replace(
-      queryParameters: {
-        'pet': petName,
-        'vax': vax.vaccineName,
-        'admin': adminDate,
-        'batch': batch,
-        'doc': doctor,
-        'next': nextDueDate,
-      },
+    // Opaque server-resolved ID only — avoid embedding forgeable record fields in QR URL.
+    final qrPayload = Uri.parse(
+      '${Env.webBaseUrl}/verify/vaccine/${Uri.encodeComponent(vax.id)}',
     ).toString();
 
     return Dialog(
@@ -902,7 +1005,10 @@ class _VaccinationCertificateDialog extends StatelessWidget {
             children: [
               // Header Banner
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 22,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDark
@@ -911,7 +1017,9 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
                 ),
                 child: Column(
                   children: [
@@ -949,11 +1057,17 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF22C55E).withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF22C55E), width: 1),
+                        border: Border.all(
+                          color: const Color(0xFF22C55E),
+                          width: 1,
+                        ),
                       ),
                       child: const Text(
                         'VERIFIED & ACTIVE',
@@ -973,21 +1087,56 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    _certRow('Patient Name', petName, Icons.pets_rounded, scheme),
+                    _certRow(
+                      'Patient Name',
+                      petName,
+                      Icons.pets_rounded,
+                      scheme,
+                    ),
                     const Divider(height: 16),
-                    _certRow('Date Administered', adminDate, Icons.event_available_rounded, scheme),
+                    _certRow(
+                      'Date Administered',
+                      adminDate,
+                      Icons.event_available_rounded,
+                      scheme,
+                    ),
                     const Divider(height: 16),
-                    _certRow('Next Due / Booster', nextDueDate, Icons.alarm_on_rounded, scheme),
+                    _certRow(
+                      'Next Due / Booster',
+                      nextDueDate,
+                      Icons.alarm_on_rounded,
+                      scheme,
+                    ),
                     const Divider(height: 16),
-                    _certRow('Administering Vet', doctor, Icons.medical_services_outlined, scheme),
+                    _certRow(
+                      'Administering Vet',
+                      doctor,
+                      Icons.medical_services_outlined,
+                      scheme,
+                    ),
                     const Divider(height: 16),
-                    _certRow('Batch / Lot #', batch, Icons.qr_code_2_rounded, scheme),
+                    _certRow(
+                      'Batch / Lot #',
+                      batch,
+                      Icons.qr_code_2_rounded,
+                      scheme,
+                    ),
                     const Divider(height: 16),
-                    _certRow('Certificate ID', certId, Icons.shield_outlined, scheme),
+                    _certRow(
+                      'Certificate ID',
+                      certId,
+                      Icons.shield_outlined,
+                      scheme,
+                    ),
 
                     if (vax.notes != null && vax.notes!.isNotEmpty) ...[
                       const Divider(height: 16),
-                      _certRow('Clinical Notes', vax.notes!, Icons.notes_rounded, scheme),
+                      _certRow(
+                        'Clinical Notes',
+                        vax.notes!,
+                        Icons.notes_rounded,
+                        scheme,
+                      ),
                     ],
 
                     const SizedBox(height: 20),
@@ -1026,7 +1175,8 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                             icon: const Icon(Icons.share_rounded, size: 18),
                             label: const Text('Share Record'),
                             onPressed: () {
-                              final text = '''
+                              final text =
+                                  '''
 Official Immunization Certificate - PetConnect AI
 --------------------------------------------------
 Patient: $petName
@@ -1039,7 +1189,10 @@ Batch Number: $batch
 Certificate ID: $certId
 Verification Link: $qrPayload
 ''';
-                              ExternalActions.shareText(text, subject: 'Vaccination Certificate - $petName');
+                              ExternalActions.shareText(
+                                text,
+                                subject: 'Vaccination Certificate - $petName',
+                              );
                             },
                           ),
                         ),
@@ -1060,7 +1213,12 @@ Verification Link: $qrPayload
     );
   }
 
-  Widget _certRow(String label, String value, IconData icon, ColorScheme scheme) {
+  Widget _certRow(
+    String label,
+    String value,
+    IconData icon,
+    ColorScheme scheme,
+  ) {
     return Row(
       children: [
         Icon(icon, size: 18, color: scheme.primary),
@@ -1078,14 +1236,10 @@ Verification Link: $qrPayload
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
         ),
       ],
     );
   }
 }
-

@@ -948,7 +948,7 @@ class _AdminUserManagementScreenState
   ) {
     final nameController = TextEditingController();
     final emailController = TextEditingController();
-    final passwordController = TextEditingController(text: 'PetConnect2026!');
+    final passwordController = TextEditingController();
     String selectedRole = 'pet_owner';
     final scaffold = ScaffoldMessenger.of(context);
 

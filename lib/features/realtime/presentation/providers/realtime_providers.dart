@@ -74,16 +74,24 @@ final userNotificationsProvider =
     );
 
 class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
-  static const String _clearedKey = 'app_user_cleared_notif_ids_v1';
-  static const String _readKey = 'app_user_read_notif_ids_v1';
+  String get _currentUserId =>
+      ref.read(supabaseClientProvider).auth.currentUser?.id ?? '';
+
+  String get _clearedKey => 'app_user_cleared_notif_ids_v2_$_currentUserId';
+  String get _readKey => 'app_user_read_notif_ids_v2_$_currentUserId';
 
   @override
   Future<List<UserNotification>> build() async {
+    // Reload and reset notifications when signed-in user changes.
+    ref.watch(
+      authStateChangesProvider.select((s) => s.valueOrNull?.session?.user.id),
+    );
     final repo = ref.watch(realtimeRepositoryProvider);
     final result = await repo.getUserNotifications();
     return result.fold(
       (failure) => throw Exception(failure.message),
       (notifications) async {
+        if (_currentUserId.isEmpty) return notifications;
         try {
           final prefs = await SharedPreferences.getInstance();
           final cleared = prefs.getStringList(_clearedKey)?.toSet() ?? {};
@@ -119,6 +127,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
       return result.fold(
         (failure) => throw Exception(failure.message),
         (notifications) async {
+          if (_currentUserId.isEmpty) return notifications;
           try {
             final prefs = await SharedPreferences.getInstance();
             final cleared = prefs.getStringList(_clearedKey)?.toSet() ?? {};
@@ -148,8 +157,8 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
   }
 
   void addLiveNotification(UserNotification notification) {
-    final currentUserId = ref.read(supabaseClientProvider).auth.currentUser?.id;
-    if (currentUserId == null || currentUserId.isEmpty || notification.userId != currentUserId) {
+    final currentUserId = _currentUserId;
+    if (currentUserId.isEmpty || notification.userId != currentUserId) {
       return;
     }
     state.whenData((currentList) {
@@ -160,9 +169,10 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
   }
 
   Future<void> markRead(String notificationId) async {
+    final previous = state.valueOrNull;
     // 1. Immediate optimistic UI state update
-    state.whenData((currentList) {
-      final updated = currentList.map((n) {
+    if (previous != null) {
+      final updated = previous.map((n) {
         if (n.id == notificationId) {
           return UserNotification(
             id: n.id,
@@ -178,48 +188,52 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
         return n;
       }).toList();
       state = AsyncValue.data(updated);
-    });
+    }
 
-    // 2. Persist read status locally
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final readIds = prefs.getStringList(_readKey) ?? [];
-      if (!readIds.contains(notificationId)) {
-        readIds.add(notificationId);
-        await prefs.setStringList(_readKey, readIds);
-      }
-    } catch (_) {}
+    // 2. Persist read status locally scoped by userId
+    if (_currentUserId.isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final readIds = prefs.getStringList(_readKey) ?? [];
+        if (!readIds.contains(notificationId)) {
+          readIds.add(notificationId);
+          await prefs.setStringList(_readKey, readIds);
+        }
+      } catch (_) {}
+    }
 
-    // 3. Sync to backend in background
-    try {
-      final repo = ref.read(realtimeRepositoryProvider);
-      await repo.markNotificationRead(notificationId);
-    } catch (_) {}
+    // 3. Sync to backend and revert on failure
+    final repo = ref.read(realtimeRepositoryProvider);
+    final result = await repo.markNotificationRead(notificationId);
+    result.fold((_) {
+      if (previous != null) state = AsyncValue.data(previous);
+    }, (_) {});
   }
 
   Future<int> markAllRead() async {
-    int markedCount = 0;
+    final currentList = state.valueOrNull ?? const <UserNotification>[];
 
     // 1. Immediate optimistic UI state update
-    state.whenData((currentList) {
-      markedCount = currentList.where((n) => !n.isRead).length;
-      final updated = currentList.map((n) {
-        return UserNotification(
-          id: n.id,
-          userId: n.userId,
-          title: n.title,
-          body: n.body,
-          notificationType: n.notificationType,
-          isRead: true,
-          payload: n.payload,
-          createdAt: n.createdAt,
-        );
-      }).toList();
+    if (currentList.isNotEmpty) {
+      final updated = currentList
+          .map(
+            (n) => UserNotification(
+              id: n.id,
+              userId: n.userId,
+              title: n.title,
+              body: n.body,
+              notificationType: n.notificationType,
+              isRead: true,
+              payload: n.payload,
+              createdAt: n.createdAt,
+            ),
+          )
+          .toList();
       state = AsyncValue.data(updated);
-    });
+    }
 
-    // 2. Persist read status locally
-    state.whenData((currentList) async {
+    // 2. Persist read status locally (properly awaited, user-scoped)
+    if (_currentUserId.isNotEmpty && currentList.isNotEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
         final readIds = prefs.getStringList(_readKey) ?? [];
@@ -230,39 +244,48 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
         }
         await prefs.setStringList(_readKey, readIds);
       } catch (_) {}
-    });
+    }
 
-    // 3. Sync to backend
-    try {
-      final repo = ref.read(realtimeRepositoryProvider);
-      final result = await repo.markAllNotificationsRead();
-      result.fold((_) {}, (count) => markedCount = count);
-    } catch (_) {}
-
-    return markedCount;
+    // 3. Sync to backend and return actual updated count
+    final repo = ref.read(realtimeRepositoryProvider);
+    final result = await repo.markAllNotificationsRead();
+    return result.fold(
+      (_) {
+        if (currentList.isNotEmpty) state = AsyncValue.data(currentList);
+        return 0;
+      },
+      (count) => count,
+    );
   }
 
   Future<void> deleteNotification(String notificationId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cleared = prefs.getStringList(_clearedKey) ?? [];
-      if (!cleared.contains(notificationId)) {
-        cleared.add(notificationId);
-        await prefs.setStringList(_clearedKey, cleared);
-      }
-    } catch (_) {}
+    final previous = state.valueOrNull;
+    if (_currentUserId.isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final cleared = prefs.getStringList(_clearedKey) ?? [];
+        if (!cleared.contains(notificationId)) {
+          cleared.add(notificationId);
+          await prefs.setStringList(_clearedKey, cleared);
+        }
+      } catch (_) {}
+    }
 
     // Optimistically update UI
-    state.whenData((currentList) {
-      final updated = currentList.where((n) => n.id != notificationId).toList();
+    if (previous != null) {
+      final updated = previous.where((n) => n.id != notificationId).toList();
       state = AsyncValue.data(updated);
-    });
+    }
     final repo = ref.read(realtimeRepositoryProvider);
-    await repo.deleteNotification(notificationId);
+    final result = await repo.deleteNotification(notificationId);
+    result.fold((_) {
+      if (previous != null) state = AsyncValue.data(previous);
+    }, (_) {});
   }
 
   Future<void> clearAll() async {
-    state.whenData((currentList) async {
+    final currentList = state.valueOrNull ?? const <UserNotification>[];
+    if (_currentUserId.isNotEmpty && currentList.isNotEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
         final cleared = prefs.getStringList(_clearedKey) ?? [];
@@ -273,11 +296,14 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
         }
         await prefs.setStringList(_clearedKey, cleared);
       } catch (_) {}
-    });
+    }
 
     state = const AsyncValue.data([]);
     final repo = ref.read(realtimeRepositoryProvider);
-    await repo.deleteAllNotifications();
+    final result = await repo.deleteAllNotifications();
+    result.fold((_) {
+      if (currentList.isNotEmpty) state = AsyncValue.data(currentList);
+    }, (_) {});
   }
 }
 

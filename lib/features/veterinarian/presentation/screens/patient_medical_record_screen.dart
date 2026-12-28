@@ -106,8 +106,9 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
         final breed = petRes['breed'] as String? ?? 'Mixed Breed';
         final gender = petRes['gender'] as String? ?? 'Companion';
         final ownerName = owner != null ? (owner['full_name'] as String? ?? 'Registered Owner') : 'Registered Owner';
-        final ownerPhone = owner != null ? (owner['phone_number'] as String? ?? '+91 98450 12345') : '+91 98450 12345';
-        final realMicrochip = petRes['microchip_id'] as String? ?? (petRes['microchip_number'] as String? ?? 'CHIP-${widget.patientId.substring(0, 6).toUpperCase()}');
+        final ownerPhone = owner != null ? (owner['phone'] as String? ?? '') : '';
+        final realMicrochip = petRes['microchip_id'] as String? ??
+            (petRes['microchip_number'] as String? ?? 'Not registered');
 
         _loadedPatient = VetPatient(
           id: widget.patientId,
@@ -118,7 +119,7 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
           ownerName: ownerName,
           ownerPhone: ownerPhone,
           status: 'Active Care',
-          healthStatus: 'optimal',
+          healthStatus: petRes['health_status'] as String? ?? 'unknown',
           weightKg: weight,
           microchipId: realMicrochip,
         );

@@ -9,6 +9,8 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
+import 'package:petconnect_ai/features/pet_owner/domain/services/pet_health_summary_service.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/health_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/widgets.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
@@ -350,7 +352,7 @@ class _PetGrid extends StatelessWidget {
   }
 }
 
-class _PetCard extends StatelessWidget {
+class _PetCard extends ConsumerWidget {
   const _PetCard({
     required this.pet,
     required this.onTap,
@@ -362,8 +364,16 @@ class _PetCard extends StatelessWidget {
   final VoidCallback onMore;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
+    final healthSummary = ref.watch(petHealthSummaryProvider(pet)).valueOrNull;
+    final health = switch (healthSummary?.tier) {
+      PetHealthTier.healthy => _PetHealth.healthy,
+      PetHealthTier.boosterDueSoon => _PetHealth.boosterDue,
+      PetHealthTier.underCare => _PetHealth.underCare,
+      PetHealthTier.attentionNeeded => _PetHealth.attention,
+      PetHealthTier.setupNeeded || null => _PetHealth.setupNeeded,
+    };
     final primaryStat = _PetStat(
       icon: Icons.pets,
       label: pet.species.toUpperCase(),
@@ -395,9 +405,7 @@ class _PetCard extends StatelessWidget {
             children: [
               _PetCardImage(
                 imageUrl: pet.imageUrl ?? '',
-                health: pet.healthStatus == 'optimal'
-                    ? _PetHealth.optimal
-                    : _PetHealth.needsReview,
+                health: health,
               ),
               Padding(
                 padding: AppSpacing.cardPaddingPremium,
@@ -638,21 +646,28 @@ class _HeaderAvatar extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// Presentation mock data
+// Pet health badge roles (backed by petHealthSummaryProvider)
 // ═══════════════════════════════════════════════════════════════════
 
-/// A pet's overall health state, shown as a badge over the photo.
+/// A pet's overall derived health state, shown as a badge over the photo.
 enum _PetHealth {
-  optimal('Optimal'),
-  needsReview('Needs Review');
+  setupNeeded('Setup Needed'),
+  healthy('Healthy'),
+  boosterDue('Booster Due'),
+  underCare('Under Care'),
+  attention('Attention');
 
   const _PetHealth(this.label);
 
   final String label;
 
-  /// The badge tint — `primary` for optimal, `tertiary` for review.
-  Color color(ColorScheme scheme) =>
-      this == _PetHealth.optimal ? scheme.primary : scheme.tertiary;
+  /// Semantic badge tint matching Home Dashboard & Health Passport.
+  Color color(ColorScheme scheme) => switch (this) {
+        _PetHealth.healthy => scheme.primary,
+        _PetHealth.boosterDue || _PetHealth.underCare => scheme.tertiary,
+        _PetHealth.attention => scheme.error,
+        _PetHealth.setupNeeded => scheme.secondary,
+      };
 }
 
 /// A single collar / activity status chip on a pet card.

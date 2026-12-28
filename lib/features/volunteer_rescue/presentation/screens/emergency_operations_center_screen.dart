@@ -570,26 +570,15 @@ class _EmergencyOperationsCenterScreenState
                     );
                   }).toList(),
                 )
-              : Column(
-                  children: [
-                    _buildShelterProgressRow(
-                      theme,
-                      colorScheme,
-                      name: 'Central Humane Rescue Hub',
-                      used: 42,
-                      total: 45,
-                      percentage: 0.93,
+              : Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No active shelters reported in the database yet.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 12),
-                    _buildShelterProgressRow(
-                      theme,
-                      colorScheme,
-                      name: 'North County Temporary Evac Site',
-                      used: 18,
-                      total: 30,
-                      percentage: 0.60,
-                    ),
-                  ],
+                    textAlign: TextAlign.center,
+                  ),
                 ),
         ),
       ],

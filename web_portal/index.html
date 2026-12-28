@@ -1,37 +1,35 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F4C3A' stroke-width='2'><circle cx='12' cy='12' r='9'/><path d='M5 12h3l2-4 2.5 8 2-4h4.5'/></svg>" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>PetConnect AI — Clinical Health & Recovery</title>
-    <meta name="description" content="Companion animal health dossiers, emergency QR passes, immunization registry verification, community adoptions, and smart collar R&D." />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="PetConnect AI — Clinical Health & Recovery" />
-    <meta property="og:description" content="Unified pet health records, emergency collar passes, vaccine verification, and live adoption listings." />
-    <meta name="theme-color" content="#F6F3EC" />
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- Anti-FOUC theme bootstrapper -->
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('petconnect_theme');
-          var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E1210' : '#F6F3EC');
-        } catch (e) {}
-      })();
-    </script>
+  <title>PetConnect AI — Clinical Health & Recovery</title>
+  <meta name="description"
+    content="Companion animal health dossiers, emergency QR passes, immunization registry verification, community adoptions, and smart collar R&D." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PetConnect AI — Clinical Health & Recovery" />
+  <meta property="og:description"
+    content="Unified pet health records, emergency collar passes, vaccine verification, and live adoption listings." />
+  <meta name="theme-color" content="#F6F3EC" />
 
-    <!-- Editorial Font Pairing: Fraunces + Plus Jakarta Sans + JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <!-- Anti-FOUC theme bootstrapper (externalized for strict CSP) -->
+  <script src="/theme-init.js"></script>
+
+  <!-- Editorial Font Pairing: Fraunces + Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>

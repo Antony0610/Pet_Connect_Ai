@@ -31,15 +31,17 @@ final vetClinicsProvider = FutureProvider<List<VetClinic>>((ref) async {
   );
 });
 
+typedef VetQueryParams = ({String? vetId, String? clinicId});
+
 final appointmentsProvider =
-    FutureProvider.family<List<Appointment>, Map<String, String?>>((
+    FutureProvider.family<List<Appointment>, VetQueryParams>((
       ref,
       params,
     ) async {
       final repo = ref.watch(vetRepositoryProvider);
       final result = await repo.getAppointments(
-        vetId: params['vetId'],
-        clinicId: params['clinicId'],
+        vetId: params.vetId,
+        clinicId: params.clinicId,
       );
       return result.fold(
         (failure) => throw Exception(failure.message),
@@ -48,14 +50,14 @@ final appointmentsProvider =
     });
 
 final patientQueueProvider =
-    FutureProvider.family<List<PatientQueueItem>, Map<String, String?>>((
+    FutureProvider.family<List<PatientQueueItem>, VetQueryParams>((
       ref,
       params,
     ) async {
       final repo = ref.watch(vetRepositoryProvider);
       final result = await repo.getPatientQueue(
-        clinicId: params['clinicId'],
-        vetId: params['vetId'],
+        clinicId: params.clinicId,
+        vetId: params.vetId,
       );
       return result.fold(
         (failure) => throw Exception(failure.message),

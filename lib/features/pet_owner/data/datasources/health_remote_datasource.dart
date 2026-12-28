@@ -1,6 +1,7 @@
 import 'package:petconnect_ai/core/error/exceptions.dart';
 import 'package:petconnect_ai/features/pet_owner/data/models/health_record_model.dart';
 import 'package:petconnect_ai/features/pet_owner/data/models/health_timeline_event_model.dart';
+import 'package:petconnect_ai/features/pet_owner/data/models/pet_appointment_model.dart';
 import 'package:petconnect_ai/features/pet_owner/data/models/pet_weight_log_model.dart';
 import 'package:petconnect_ai/features/pet_owner/data/models/treatment_plan_model.dart';
 import 'package:petconnect_ai/features/pet_owner/data/models/vaccination_model.dart';
@@ -19,6 +20,8 @@ abstract class HealthRemoteDataSource {
   Future<PetWeightLogModel> addWeightLog(PetWeightLogModel weightLog);
 
   Future<List<TreatmentPlanModel>> getTreatmentPlans(String petId);
+
+  Future<List<PetAppointmentModel>> getPetAppointments(String petId);
 }
 
 class HealthRemoteDataSourceImpl implements HealthRemoteDataSource {
@@ -209,6 +212,33 @@ class HealthRemoteDataSourceImpl implements HealthRemoteDataSource {
       );
     } catch (e) {
       throw ServerException('Failed to fetch treatment plans: $e');
+    }
+  }
+
+  @override
+  Future<List<PetAppointmentModel>> getPetAppointments(String petId) async {
+    try {
+      final response = await _client
+          .from('appointments')
+          .select(
+            '*, profiles:veterinarian_id(full_name), vet_clinics:clinic_id(name)',
+          )
+          .eq('pet_id', petId)
+          .order('appointment_date', ascending: true);
+
+      return (response as List)
+          .map(
+            (json) =>
+                PetAppointmentModel.fromJson(json as Map<String, dynamic>),
+          )
+          .toList();
+    } on PostgrestException catch (e) {
+      throw ServerException(
+        e.message,
+        statusCode: int.tryParse(e.code ?? '500'),
+      );
+    } catch (e) {
+      throw ServerException('Failed to fetch appointments: $e');
     }
   }
 }

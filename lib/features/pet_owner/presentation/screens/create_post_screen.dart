@@ -547,39 +547,52 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
     try {
       final user = ref.read(currentUserProfileProvider).valueOrNull;
-      final userId = user?.id ?? 'anon';
+      final userId = user?.id ?? '';
+      if (userId.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please sign in to publish a post.')),
+          );
+        }
+        return;
+      }
       String? uploadedImageUrl;
 
       if (_attachedImageBytes != null) {
-        try {
-          final storageRepo = ref.read(storageRepositoryProvider);
-          final uploadResult = await storageRepo.uploadGalleryMedia(
-            userId: userId,
-            petId: 'community',
-            bytes: _attachedImageBytes!,
-            fileName: _attachedImageName ??
-                (_isVideo
-                    ? 'post_video_${DateTime.now().millisecondsSinceEpoch}.mp4'
-                    : 'post_media_${DateTime.now().millisecondsSinceEpoch}.jpg'),
-            mimeType: _isVideo ? 'video/mp4' : 'image/jpeg',
-            caption: _titleController.text.trim(),
-          );
-          uploadResult.fold((_) {}, (media) {
+        final storageRepo = ref.read(storageRepositoryProvider);
+        final uploadResult = await storageRepo.uploadGalleryMedia(
+          userId: userId,
+          petId: 'community',
+          bytes: _attachedImageBytes!,
+          fileName: _attachedImageName ??
+              (_isVideo
+                  ? 'post_video_${DateTime.now().millisecondsSinceEpoch}.mp4'
+                  : 'post_media_${DateTime.now().millisecondsSinceEpoch}.jpg'),
+          mimeType: _isVideo ? 'video/mp4' : 'image/jpeg',
+          caption: _titleController.text.trim(),
+        );
+        final uploadError = uploadResult.fold<String?>(
+          (failure) => failure.message,
+          (media) {
             if (media.mediaUrl.isNotEmpty) {
               uploadedImageUrl = media.mediaUrl;
+              return null;
             }
-          });
-        } catch (_) {}
-
-        // If remote upload didn't yield a URL, preserve data URI
-        if (uploadedImageUrl == null) {
-          final mime = _isVideo ? 'video/mp4' : 'image/jpeg';
-          uploadedImageUrl = 'data:$mime;base64,${base64Encode(_attachedImageBytes!)}';
+            return 'Storage returned an empty media URL.';
+          },
+        );
+        if (uploadError != null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Media upload failed: $uploadError')),
+            );
+          }
+          return;
         }
       }
 
       final repo = ref.read(communityRepositoryProvider);
-      await repo.createPost(
+      final result = await repo.createPost(
         userId: userId,
         category: _selectedCategory,
         title: _titleController.text.trim(),
@@ -589,20 +602,25 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         tags: _tags,
       );
 
-      ref.invalidate(communityPostsProvider);
-
-      if (mounted) {
+      if (!mounted) return;
+      final postError = result.fold<String?>((f) => f.message, (_) => null);
+      if (postError != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Post published to Community!')),
+          SnackBar(content: Text('Could not publish post: $postError')),
         );
-        GoRouter.of(context).pop();
+        return;
       }
+
+      ref.invalidate(communityPostsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post published to Community!')),
+      );
+      GoRouter.of(context).pop();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Post published with local state: $e')),
+          SnackBar(content: Text('Failed to publish post: $e')),
         );
-        GoRouter.of(context).pop();
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

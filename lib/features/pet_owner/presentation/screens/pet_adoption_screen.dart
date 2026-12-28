@@ -2082,12 +2082,15 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     final allList = _allCandidates;
 
     final filteredCandidates = allList.where((pet) {
-      if (_selectedCategory == 'Favorites' && !_favoritePetIds.contains(pet.id))
+      if (_selectedCategory == 'Favorites' &&
+          !_favoritePetIds.contains(pet.id)) {
         return false;
+      }
       if (_selectedCategory == 'Dogs' && pet.species != 'Dog') return false;
       if (_selectedCategory == 'Cats' && pet.species != 'Cat') return false;
-      if (_selectedCategory == 'Puppies' && !pet.age.contains('mos'))
+      if (_selectedCategory == 'Puppies' && !pet.age.contains('mos')) {
         return false;
+      }
 
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();

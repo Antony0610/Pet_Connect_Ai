@@ -54,7 +54,7 @@ class VetDosageResult {
   final String? clinicalInstructions;
 }
 
-/// High-accuracy Veterinary Pharmacology & Dosing Calculator.
+/// Veterinary Pharmacology & Dosing Calculator with strict safety guards.
 class VetDosageCalculator {
   const VetDosageCalculator._();
 
@@ -71,7 +71,8 @@ class VetDosageCalculator {
       commonTabletStrengthsMg: [62.5, 125.0, 250.0, 375.0],
       canineSafe: true,
       felineSafe: true,
-      clinicalNotes: 'Indicated for skin pyoderma, respiratory, and urinary tract infections.',
+      clinicalNotes:
+          'Indicated for skin pyoderma, respiratory, and urinary tract infections.',
     ),
     VetDrugProfile(
       name: 'Meloxicam (Metacam)',
@@ -84,7 +85,8 @@ class VetDosageCalculator {
       commonTabletStrengthsMg: [1.0, 2.5],
       canineSafe: true,
       felineSafe: true,
-      clinicalNotes: 'Post-op pain & osteoarthritis. In felines: monitor renal values and use minimum effective dose.',
+      clinicalNotes:
+          'Post-op pain & osteoarthritis. In felines: acute renal injury risk — use lowest effective dose and monitor renal values.',
     ),
     VetDrugProfile(
       name: 'Gabapentin',
@@ -97,7 +99,8 @@ class VetDosageCalculator {
       commonTabletStrengthsMg: [100.0, 300.0, 400.0],
       canineSafe: true,
       felineSafe: true,
-      clinicalNotes: 'Useful for feline vet-visit anxiety (give 2 hours prior) and chronic neuropathic pain.',
+      clinicalNotes:
+          'Useful for feline vet-visit anxiety (give 2 hours prior) and chronic neuropathic pain.',
     ),
     VetDrugProfile(
       name: 'Carprofen (Rimadyl)',
@@ -110,7 +113,8 @@ class VetDosageCalculator {
       commonTabletStrengthsMg: [25.0, 75.0, 100.0],
       canineSafe: true,
       felineSafe: false,
-      clinicalNotes: 'CANINE ONLY. Contraindicated in cats due to acute renal and hepatic toxicity.',
+      clinicalNotes:
+          'CANINE ONLY. Contraindicated in cats due to acute renal and hepatic toxicity.',
     ),
     VetDrugProfile(
       name: 'Metronidazole',
@@ -123,20 +127,49 @@ class VetDosageCalculator {
       commonTabletStrengthsMg: [250.0, 500.0],
       canineSafe: true,
       felineSafe: true,
-      clinicalNotes: 'Acute colitis, Giardia, and anaerobic bacterial overgrowth. Administer with food.',
+      clinicalNotes:
+          'Acute colitis, Giardia, and anaerobic bacterial overgrowth. Administer with food.',
     ),
   ];
 
-  /// Calculates clinical dosage for a given drug and patient weight.
+  /// Calculates clinical dosage for canine or feline patients only.
+  /// Fails closed for unknown/exotic species, invalid weights, and out-of-range doses.
   static VetDosageResult calculate({
     required VetDrugProfile drug,
     required double weightKg,
     required String species,
     double? customDoseMgPerKg,
   }) {
-    final isCat = species.toLowerCase().contains('cat') || species.toLowerCase().contains('feline');
-    final isSafe = isCat ? drug.felineSafe : drug.canineSafe;
+    final normalizedSpecies = species.trim().toLowerCase();
+    final isCat = normalizedSpecies.contains('cat') ||
+        normalizedSpecies.contains('feline');
+    final isDog = normalizedSpecies.contains('dog') ||
+        normalizedSpecies.contains('canine');
 
+    if (!isCat && !isDog) {
+      return VetDosageResult(
+        drugName: drug.name,
+        weightKg: weightKg.isFinite ? weightKg : 0.0,
+        targetDoseMg: 0.0,
+        frequency: drug.frequency,
+        isSafeForSpecies: false,
+        warningMessage:
+            'UNSUPPORTED SPECIES: Verify "$species" dosing manually with an exotic/avian formulary.',
+      );
+    }
+
+    if (!weightKg.isFinite || weightKg <= 0) {
+      return VetDosageResult(
+        drugName: drug.name,
+        weightKg: 0.0,
+        targetDoseMg: 0.0,
+        frequency: drug.frequency,
+        isSafeForSpecies: false,
+        warningMessage: 'INVALID WEIGHT: Patient weight must be greater than 0 kg.',
+      );
+    }
+
+    final isSafe = isCat ? drug.felineSafe : drug.canineSafe;
     if (!isSafe) {
       return VetDosageResult(
         drugName: drug.name,
@@ -144,33 +177,69 @@ class VetDosageCalculator {
         targetDoseMg: 0.0,
         frequency: drug.frequency,
         isSafeForSpecies: false,
-        warningMessage: '🚨 CONTRAINDICATION: ${drug.name} is strictly contraindicated for $species.',
+        warningMessage:
+            'CONTRAINDICATION: ${drug.name} is strictly contraindicated for $species.',
       );
     }
 
     final doseRate = customDoseMgPerKg ?? drug.defaultDoseMgPerKg;
-    final totalMg = double.parse((weightKg * doseRate).toStringAsFixed(2));
+    if (!doseRate.isFinite || doseRate <= 0) {
+      return VetDosageResult(
+        drugName: drug.name,
+        weightKg: weightKg,
+        targetDoseMg: 0.0,
+        frequency: drug.frequency,
+        isSafeForSpecies: false,
+        warningMessage: 'INVALID DOSE RATE: Dose must be a positive number.',
+      );
+    }
+
+    final warnings = <String>[];
+    if (doseRate < drug.minDoseMgPerKg || doseRate > drug.maxDoseMgPerKg) {
+      warnings.add(
+        'Dose rate ($doseRate mg/kg) is outside the reference range '
+        '(${drug.minDoseMgPerKg}–${drug.maxDoseMgPerKg} mg/kg). Double-check before prescribing.',
+      );
+    }
+    if (isCat && drug.name.toLowerCase().contains('meloxicam')) {
+      warnings.add(
+        'Feline NSAID warning: monitor renal function and avoid prolonged high dosing.',
+      );
+    }
+
+    final rawTotalMg = weightKg * doseRate;
+    final totalMg = double.parse(rawTotalMg.toStringAsFixed(2));
 
     double? volumeMl;
-    if (drug.liquidConcentrationMgPerMl != null && drug.liquidConcentrationMgPerMl! > 0) {
-      volumeMl = double.parse((totalMg / drug.liquidConcentrationMgPerMl!).toStringAsFixed(2));
+    if (drug.liquidConcentrationMgPerMl != null &&
+        drug.liquidConcentrationMgPerMl! > 0) {
+      // Compute liquid volume from unrounded totalMg to avoid compounding rounding error.
+      volumeMl = double.parse(
+        (rawTotalMg / drug.liquidConcentrationMgPerMl!).toStringAsFixed(2),
+      );
     }
 
     double? bestStrength;
     double? tabletCount;
     if (drug.commonTabletStrengthsMg.isNotEmpty) {
-      // Find closest tablet strength that cleanly satisfies the dose
       double chosenStrength = drug.commonTabletStrengthsMg.first;
-      double minDiff = (totalMg - chosenStrength).abs();
+      double minDiff = (rawTotalMg - chosenStrength).abs();
       for (final s in drug.commonTabletStrengthsMg) {
-        final diff = (totalMg - s).abs();
+        final diff = (rawTotalMg - s).abs();
         if (diff < minDiff) {
           minDiff = diff;
           chosenStrength = s;
         }
       }
       bestStrength = chosenStrength;
-      tabletCount = double.parse((totalMg / chosenStrength).toStringAsFixed(1));
+      tabletCount =
+          double.parse((rawTotalMg / chosenStrength).toStringAsFixed(1));
+      final frac = (tabletCount - tabletCount.truncateToDouble()).abs();
+      if (frac > 0.05 && (frac - 0.5).abs() > 0.05) {
+        warnings.add(
+          'Fractional tablet ($tabletCount × $chosenStrength mg) — consider liquid formulation for accurate dosing.',
+        );
+      }
     }
 
     return VetDosageResult(
@@ -182,7 +251,9 @@ class VetDosageCalculator {
       recommendedTabletStrengthMg: bestStrength,
       tabletsPerDose: tabletCount,
       isSafeForSpecies: true,
-      clinicalInstructions: 'Administer $totalMg mg ${drug.frequency}. ${drug.clinicalNotes ?? ""}',
+      warningMessage: warnings.isNotEmpty ? warnings.join(' ') : null,
+      clinicalInstructions:
+          'Administer $totalMg mg ${drug.frequency}. ${drug.clinicalNotes ?? ""}',
     );
   }
 }

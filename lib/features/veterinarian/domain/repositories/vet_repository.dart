@@ -14,6 +14,7 @@ abstract class VetRepository {
   // Vet Clinics
   ResultFuture<List<VetClinic>> getVetClinics();
   ResultFuture<VetClinic> createVetClinic(VetClinic clinic);
+  ResultFuture<VetClinic> updateVetClinic(VetClinic clinic);
 
   // Appointments
   ResultFuture<List<Appointment>> getAppointments({

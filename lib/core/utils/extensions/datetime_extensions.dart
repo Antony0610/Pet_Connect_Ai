@@ -15,6 +15,15 @@ extension DateTimeExtensions on DateTime {
   String get relativeTime {
     final now = DateTime.now();
     final diff = now.difference(this);
+    if (diff.isNegative) {
+      final ahead = diff.abs();
+      if (ahead.inSeconds < 60) return 'in a moment';
+      if (ahead.inMinutes < 60) return 'in ${ahead.inMinutes} min';
+      if (ahead.inHours < 24) {
+        return 'in ${ahead.inHours} hour${ahead.inHours > 1 ? 's' : ''}';
+      }
+      return 'in ${ahead.inDays} day${ahead.inDays > 1 ? 's' : ''}';
+    }
 
     if (diff.inSeconds < 60) return 'just now';
     if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';

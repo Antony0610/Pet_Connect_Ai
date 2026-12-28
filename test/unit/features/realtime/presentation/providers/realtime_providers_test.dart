@@ -70,6 +70,9 @@ void main() {
     mockAuth = MockGoTrueClient();
     when(() => mockClient.auth).thenReturn(mockAuth);
     when(() => mockAuth.currentUser).thenReturn(tUser);
+    when(
+      () => mockAuth.onAuthStateChange,
+    ).thenAnswer((_) => const Stream.empty());
   });
 
   ProviderContainer makeContainer() {
@@ -96,58 +99,69 @@ void main() {
       verify(() => mockRepo.getDirectMessages('user-2')).called(1);
     });
 
-    test('userNotificationsProvider loads notifications and computes unread count', () async {
-      when(
-        () => mockRepo.getUserNotifications(),
-      ).thenAnswer((_) async => Right([tNotification, tNotification2]));
+    test(
+      'userNotificationsProvider loads notifications and computes unread count',
+      () async {
+        when(
+          () => mockRepo.getUserNotifications(),
+        ).thenAnswer((_) async => Right([tNotification, tNotification2]));
 
-      final container = makeContainer();
-      final notifs = await container.read(userNotificationsProvider.future);
+        final container = makeContainer();
+        final notifs = await container.read(userNotificationsProvider.future);
 
-      expect(notifs.length, 2);
-      verify(() => mockRepo.getUserNotifications()).called(1);
+        expect(notifs.length, 2);
+        verify(() => mockRepo.getUserNotifications()).called(1);
 
-      final unreadCount = container.read(unreadNotificationsCountProvider);
-      expect(unreadCount, 2);
-    });
+        final unreadCount = container.read(unreadNotificationsCountProvider);
+        expect(unreadCount, 2);
+      },
+    );
 
-    test('UserNotificationsNotifier markAllRead updates state and unread count', () async {
-      when(
-        () => mockRepo.getUserNotifications(),
-      ).thenAnswer((_) async => Right([tNotification, tNotification2]));
-      when(
-        () => mockRepo.markAllNotificationsRead(),
-      ).thenAnswer((_) async => const Right(2));
+    test(
+      'UserNotificationsNotifier markAllRead updates state and unread count',
+      () async {
+        when(
+          () => mockRepo.getUserNotifications(),
+        ).thenAnswer((_) async => Right([tNotification, tNotification2]));
+        when(
+          () => mockRepo.markAllNotificationsRead(),
+        ).thenAnswer((_) async => const Right(2));
 
-      final container = makeContainer();
-      await container.read(userNotificationsProvider.future);
+        final container = makeContainer();
+        await container.read(userNotificationsProvider.future);
 
-      final count = await container
-          .read(userNotificationsProvider.notifier)
-          .markAllRead();
+        final count = await container
+            .read(userNotificationsProvider.notifier)
+            .markAllRead();
 
-      expect(count, 2);
-      final unreadCount = container.read(unreadNotificationsCountProvider);
-      expect(unreadCount, 0);
-    });
+        expect(count, 2);
+        final unreadCount = container.read(unreadNotificationsCountProvider);
+        expect(unreadCount, 0);
+      },
+    );
 
-    test('UserNotificationsNotifier addLiveNotification prepends without duplicating and filters other users', () async {
-      when(
-        () => mockRepo.getUserNotifications(),
-      ).thenAnswer((_) async => Right([tNotification]));
+    test(
+      'UserNotificationsNotifier addLiveNotification prepends without duplicating and filters other users',
+      () async {
+        when(
+          () => mockRepo.getUserNotifications(),
+        ).thenAnswer((_) async => Right([tNotification]));
 
-      final container = makeContainer();
-      await container.read(userNotificationsProvider.future);
+        final container = makeContainer();
+        await container.read(userNotificationsProvider.future);
 
-      final notifier = container.read(userNotificationsProvider.notifier);
-      notifier.addLiveNotification(tNotification2);
-      notifier.addLiveNotification(tNotification2); // duplicate ignored
-      notifier.addLiveNotification(tOtherUserNotification); // wrong user ignored
+        final notifier = container.read(userNotificationsProvider.notifier);
+        notifier.addLiveNotification(tNotification2);
+        notifier.addLiveNotification(tNotification2); // duplicate ignored
+        notifier.addLiveNotification(
+          tOtherUserNotification,
+        ); // wrong user ignored
 
-      final notifs = container.read(userNotificationsProvider).value;
-      expect(notifs?.length, 2);
-      expect(notifs?.first.id, 'notif-2');
-    });
+        final notifs = container.read(userNotificationsProvider).value;
+        expect(notifs?.length, 2);
+        expect(notifs?.first.id, 'notif-2');
+      },
+    );
 
     test('liveUserNotificationsStreamProvider emits live stream', () async {
       when(

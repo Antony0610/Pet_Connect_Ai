@@ -15,6 +15,14 @@ class RouteGuard {
 
   final Ref _ref;
 
+  static bool _matchesSegment(String path, String prefix) =>
+      path == prefix || path.startsWith('$prefix/');
+
+  static bool _isPrivilegedRoute(String location) =>
+      _matchesSegment(location, '/admin') ||
+      _matchesSegment(location, '/vet') ||
+      _matchesSegment(location, '/rescue');
+
   /// Returns a path string to redirect to, or `null` to proceed.
   String? redirect(BuildContext context, GoRouterState state) {
     final location = state.uri.path;
@@ -34,13 +42,14 @@ class RouteGuard {
         location == RoutePaths.otpVerification ||
         location == RoutePaths.welcomeSuccess ||
         location == RoutePaths.initialPetSetup ||
-        location.startsWith('/reset-password');
+        _matchesSegment(location, '/reset-password');
 
+    // Segment-bounded public QR routes — explicitly excludes `/verify-otp`.
     final isPublicQrRoute =
-        location.startsWith('/missing') ||
-        location.startsWith('/emergency') ||
-        location.startsWith('/adopt') ||
-        location.startsWith('/verify');
+        _matchesSegment(location, '/missing') ||
+        _matchesSegment(location, '/emergency') ||
+        _matchesSegment(location, '/adopt') ||
+        _matchesSegment(location, '/verify');
 
     // Splash screen handles its own deferred navigation; public QR landings bypass guards
     if (isSplash || isPublicQrRoute) return null;
@@ -53,25 +62,31 @@ class RouteGuard {
       return RoutePaths.login;
     }
 
-    // Resolve authorized role from verified server profile when loaded;
-    // fall back to selected portal during initial session hydration only.
+    // Resolve authorized role strictly from verified server profile (never
+    // trust client-modifiable `selectedPortalProvider` for privileged access).
     final profile = _ref.read(currentUserProfileProvider).valueOrNull;
-    final activePortal =
-        profile?.role ??
-        _ref.read(selectedPortalProvider) ??
-        AppPortal.petOwner;
 
     // 2. Authenticated user accessing auth/onboarding screens → redirect to portal home
     if (isAuthRoute || isOnboarding) {
-      // Allow recovery screen while completing password reset
-      if (location.startsWith('/reset-password')) {
+      if (_matchesSegment(location, '/reset-password')) {
         return null;
       }
-      return portalHome(activePortal);
+      if (profile != null) {
+        return portalHome(profile.role);
+      }
+      return RoutePaths.splash;
     }
 
-    // 3. Enforce role-based cross-portal isolation (administrators may inspect portals)
-    if (profile != null && !isPortalAuthorized(location, profile.role)) {
+    // 3. Fail closed for privileged portals while profile is still loading or errored
+    if (profile == null) {
+      if (_isPrivilegedRoute(location)) {
+        return RoutePaths.splash;
+      }
+      return null;
+    }
+
+    // 4. Enforce role-based cross-portal isolation (administrators may inspect portals)
+    if (!isPortalAuthorized(location, profile.role)) {
       return portalHome(profile.role);
     }
 
@@ -82,13 +97,13 @@ class RouteGuard {
   static bool isPortalAuthorized(String location, AppPortal role) {
     if (role == AppPortal.administrator) return true;
 
-    if (location.startsWith('/admin')) {
+    if (_matchesSegment(location, '/admin')) {
       return false;
     }
-    if (location.startsWith('/vet')) {
+    if (_matchesSegment(location, '/vet')) {
       return role == AppPortal.veterinarian;
     }
-    if (location.startsWith('/rescue')) {
+    if (_matchesSegment(location, '/rescue')) {
       return role == AppPortal.volunteerRescue;
     }
     return true;

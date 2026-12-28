@@ -205,14 +205,17 @@ class _EditVetProfileDialogState extends ConsumerState<EditVetProfileDialog> {
         avatarUrl: _avatarUrl,
       );
 
-      // Persist profile to Supabase
+      // Persist profile to Supabase and check result
       final upsertProfile = ref.read(upsertUserProfileProvider);
-      await upsertProfile(updatedProfile);
+      final profileResult = await upsertProfile(updatedProfile);
+      profileResult.fold(
+        (failure) => throw Exception(failure.message),
+        (_) {},
+      );
 
-      // Persist clinic if modified or creating
+      // Persist clinic if modified or creating (update existing instead of duplicating)
       final clinicRepo = ref.read(vetRepositoryProvider);
       if (widget.initialClinic != null) {
-        // Updated existing clinic details
         final clinic = widget.initialClinic!;
         final updatedClinic = VetClinicModel(
           id: clinic.id,
@@ -225,7 +228,11 @@ class _EditVetProfileDialogState extends ConsumerState<EditVetProfileDialog> {
           createdAt: clinic.createdAt,
           updatedAt: DateTime.now(),
         );
-        await clinicRepo.createVetClinic(updatedClinic);
+        final clinicResult = await clinicRepo.updateVetClinic(updatedClinic);
+        clinicResult.fold(
+          (failure) => throw Exception(failure.message),
+          (_) {},
+        );
       } else if (_clinicNameController.text.trim().isNotEmpty) {
         final newClinic = VetClinicModel(
           id: '',
@@ -238,7 +245,11 @@ class _EditVetProfileDialogState extends ConsumerState<EditVetProfileDialog> {
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
-        await clinicRepo.createVetClinic(newClinic);
+        final clinicResult = await clinicRepo.createVetClinic(newClinic);
+        clinicResult.fold(
+          (failure) => throw Exception(failure.message),
+          (_) {},
+        );
       }
 
       // Persist preferences locally

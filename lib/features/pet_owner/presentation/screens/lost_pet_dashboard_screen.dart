@@ -80,10 +80,14 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
 
     try {
       final repo = ref.read(petRepositoryProvider);
-      await repo.resolveLostMode(pet.id);
-      ref.invalidate(activeLostAlertProvider(pet.id));
-
+      final result = await repo.resolveLostMode(pet.id);
       if (!mounted) return;
+      final error = result.fold<String?>((f) => f.message, (_) => null);
+      if (error != null) {
+        context.showSnackbar('Could not deactivate Lost Mode: $error');
+        return;
+      }
+      ref.invalidate(activeLostAlertProvider(pet.id));
       context.showSnackbar('🎉 Fantastic news! ${pet.name} marked as safe and Lost Mode deactivated.');
     } catch (e) {
       if (mounted) context.showSnackbar('Resolution error: $e');

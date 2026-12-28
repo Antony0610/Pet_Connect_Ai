@@ -188,7 +188,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             .insert({
               'setting_key': settingKey,
               'setting_value': value,
-              'description': 'Configured dynamically via PetConnect AI Admin Portal',
+              'description':
+                  'Configured dynamically via PetConnect AI Admin Portal',
             })
             .select()
             .single();
@@ -209,12 +210,17 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     try {
       final response = await _client
           .from('profiles')
-          .select('id, full_name, email, role, avatar_url, created_at, updated_at')
+          .select(
+            'id, full_name, email, role, avatar_url, is_suspended, created_at, updated_at',
+          )
           .order('created_at', ascending: false)
           .limit(200);
 
       return (response as List)
-          .map((json) => AdminUserEntryModel.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) =>
+                AdminUserEntryModel.fromJson(json as Map<String, dynamic>),
+          )
           .toList();
     } on PostgrestException catch (e) {
       throw ServerException(
@@ -227,11 +233,17 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<AdminUserEntryModel> updateUserRole(String userId, String newRole) async {
+  Future<AdminUserEntryModel> updateUserRole(
+    String userId,
+    String newRole,
+  ) async {
     try {
       final response = await _client
           .from('profiles')
-          .update({'role': newRole, 'updated_at': DateTime.now().toUtc().toIso8601String()})
+          .update({
+            'role': newRole,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
           .eq('id', userId)
           .select('id, full_name, role, avatar_url, created_at, updated_at')
           .single();
@@ -250,10 +262,10 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   Future<void> suspendUser(String userId, bool isSuspended) async {
     try {
-      // Try updating is_suspended if column exists or updated_at
       await _client
           .from('profiles')
           .update({
+            'is_suspended': isSuspended,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', userId);
@@ -299,24 +311,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     required String role,
     required String password,
   }) async {
-    try {
-      final res = await _client.auth.signUp(
-        email: email,
-        password: password,
-        data: {'full_name': fullName, 'role': role},
-      );
-      if (res.user != null) {
-        await _client.from('profiles').upsert({
-          'id': res.user!.id,
-          'full_name': fullName,
-          'role': role,
-        });
-      }
-    } on AuthException catch (e) {
-      throw ServerException(e.message);
-    } catch (e) {
-      throw ServerException('Failed to create user account: $e');
-    }
+    // SECURITY: Client-side `auth.signUp()` from an admin device can hijack
+    // the active admin session and cannot safely enforce privileged roles.
+    // Route user provisioning through a dedicated server-side Edge Function
+    // using `auth.admin.createUser` after verifying caller administrator role.
+    throw const ServerException(
+      'Admin account provisioning requires the server-side admin-create-user Edge Function. '
+      'Please invite the user via Supabase Dashboard or deploy the Edge Function first.',
+    );
   }
 
   // Staff Management
@@ -329,7 +331,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           .order('created_at', ascending: false);
 
       return (response as List)
-          .map((json) => StaffMemberModel.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) => StaffMemberModel.fromJson(json as Map<String, dynamic>),
+          )
           .toList();
     } catch (_) {
       // Fallback query to veterinarian profiles if staff_members table is fresh
@@ -340,7 +344,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             .inFilter('role', ['veterinarian', 'administrator'])
             .limit(50);
         return (profilesRes as List)
-            .map((json) => StaffMemberModel.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => StaffMemberModel.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } catch (e) {
         return [];
@@ -384,16 +390,25 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       if (status != null && status != 'All') {
         query = query.eq('status', status);
       }
-      final response = await query.order('created_at', ascending: false).limit(100);
+      final response = await query
+          .order('created_at', ascending: false)
+          .limit(100);
       return (response as List)
-          .map((json) => AdminArticleModel.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) => AdminArticleModel.fromJson(json as Map<String, dynamic>),
+          )
           .toList();
     } catch (_) {
       try {
         final query = _client.from('community_posts').select();
-        final response = await query.order('created_at', ascending: false).limit(50);
+        final response = await query
+            .order('created_at', ascending: false)
+            .limit(50);
         return (response as List)
-            .map((json) => AdminArticleModel.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) =>
+                  AdminArticleModel.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } catch (e) {
         return [];
@@ -429,22 +444,7 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
 
   @override
   Future<void> deleteArticle(String id) async {
-    // 1. Try deleting via RPC (bypasses RLS with SECURITY DEFINER)
-    try {
-      await _client.rpc<void>('delete_community_post_admin', params: {'post_id': id});
-      return;
-    } catch (_) {
-      // Continue to direct table deletions
-    }
-
-    // 2. Try educational_articles
-    try {
-      await _client.from('educational_articles').delete().eq('id', id);
-      return;
-    } catch (_) {}
-
-    // 3. Direct delete on community_posts
-    await _client.from('community_posts').delete().eq('id', id);
+    await _client.from('educational_articles').delete().eq('id', id);
   }
 
   // Live Database Table Assessment
@@ -516,12 +516,12 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             .eq('id', contentId);
       } else if (action == 'remove') {
         try {
-          await _client.rpc<void>('delete_community_post_admin', params: {'post_id': contentId});
+          await _client.rpc<void>(
+            'delete_community_post_admin',
+            params: {'post_id': contentId},
+          );
         } catch (_) {
-          await _client
-              .from('community_posts')
-              .delete()
-              .eq('id', contentId);
+          await _client.from('community_posts').delete().eq('id', contentId);
         }
       }
     } on PostgrestException catch (e) {
@@ -582,30 +582,48 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       } catch (_) {}
 
       try {
-        final scans = await _client.from('ai_health_scans').select('id').count(CountOption.exact);
+        final scans = await _client
+            .from('ai_health_scans')
+            .select('id')
+            .count(CountOption.exact);
         totalScans = scans.count;
       } catch (_) {}
 
       try {
-        final rescues = await _client.from('rescue_missions').select('id').count(CountOption.exact);
+        final rescues = await _client
+            .from('rescue_missions')
+            .select('id')
+            .count(CountOption.exact);
         totalMissions = rescues.count;
       } catch (_) {}
 
       try {
-        final alerts = await _client.from('lost_pet_alerts').select('id').count(CountOption.exact);
+        final alerts = await _client
+            .from('lost_pet_alerts')
+            .select('id')
+            .count(CountOption.exact);
         totalAlerts = alerts.count;
+      } catch (_) {}
+
+      var totalConversations = 0;
+      try {
+        final convs = await _client
+            .from('ai_conversations')
+            .select('id')
+            .count(CountOption.exact);
+        totalConversations = convs.count;
       } catch (_) {}
 
       return PlatformReportSummaryModel(
         reportMonth: DateTime.now(),
-        totalUsers: totalUsers > 0 ? totalUsers : 1,
+        totalUsers: totalUsers,
         totalPetOwners: totalOwners,
         totalVeterinarians: totalVets,
         totalRescuers: totalRescuers,
-        totalAdministrators: totalAdmins > 0 ? totalAdmins : 1,
+        totalAdministrators: totalAdmins,
         totalAppointments: totalAppts,
         completedAppointments: completedAppts,
-        totalAiConversations: totalScans * 2,
+        totalAiConversations: totalConversations,
         totalAiScans: totalScans,
         totalRescueMissions: totalMissions,
         totalLostPetAlerts: totalAlerts,

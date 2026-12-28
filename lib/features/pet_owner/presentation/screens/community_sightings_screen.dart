@@ -8,6 +8,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_widgets.dart';
@@ -93,26 +94,45 @@ class _CommunitySightingsScreenState extends ConsumerState<CommunitySightingsScr
                     context.showSnackbar('Please select a pet first.');
                     return;
                   }
-                  if (locCtrl.text.trim().isEmpty) {
+                  final locText = locCtrl.text.trim();
+                  if (locText.isEmpty) {
                     context.showSnackbar('Please enter a location or landmark.');
                     return;
                   }
+
+                  final activeAlert = ref.read(activeLostAlertProvider(pet.id)).valueOrNull;
+                  final profile = ref.read(currentUserProfileProvider).valueOrNull;
+                  final lat = (activeAlert?['latitude'] as num?)?.toDouble() ?? profile?.latitude;
+                  final lng = (activeAlert?['longitude'] as num?)?.toDouble() ?? profile?.longitude;
+                  if (lat == null || lng == null) {
+                    context.showSnackbar(
+                      'Location coordinates are unavailable. Please set your city/location in your profile first.',
+                    );
+                    return;
+                  }
+
                   Navigator.of(ctx).pop();
                   await HapticFeedback.mediumImpact();
 
                   try {
                     final repo = ref.read(petRepositoryProvider);
-                    await repo.submitSighting(
+                    final result = await repo.submitSighting(
                       petId: pet.id,
-                      latitude: 0.0,
-                      longitude: 0.0,
-                      locationName: locCtrl.text.trim(),
-                      note: noteCtrl.text.trim().isNotEmpty ? noteCtrl.text.trim() : 'Sighting reported by community member',
+                      latitude: lat,
+                      longitude: lng,
+                      locationName: locText,
+                      note: noteCtrl.text.trim().isNotEmpty
+                          ? noteCtrl.text.trim()
+                          : 'Sighting reported by community member',
                     );
-                    ref.invalidate(communitySightingsProvider(pet.id));
-                    if (mounted) {
-                      context.showSnackbar('✅ Sighting report submitted successfully! Thank you for helping.');
+                    if (!mounted) return;
+                    final error = result.fold<String?>((f) => f.message, (_) => null);
+                    if (error != null) {
+                      context.showSnackbar('Failed to submit sighting: $error');
+                      return;
                     }
+                    ref.invalidate(communitySightingsProvider(pet.id));
+                    context.showSnackbar('✅ Sighting report submitted successfully! Thank you for helping.');
                   } catch (e) {
                     if (mounted) context.showSnackbar('Failed to submit sighting: $e');
                   }
@@ -262,7 +282,9 @@ class _CommunitySightingsScreenState extends ConsumerState<CommunitySightingsScr
   Widget _buildAiClusterCard(ThemeData theme, ColorScheme scheme, List<Map<String, dynamic>> sightings, String petName) {
     final hasSightings = sightings.isNotEmpty;
     final topLocation = hasSightings ? (sightings.first['location_name'] as String? ?? 'Last Known Area') : null;
-    final confidence = sightings.length >= 3 ? '94%' : (sightings.length == 2 ? '82%' : (sightings.length == 1 ? '70%' : 'Active'));
+    final confidence = sightings.isNotEmpty
+        ? '${sightings.length} report${sightings.length == 1 ? '' : 's'}'
+        : 'No reports';
 
     return Container(
       decoration: BoxDecoration(

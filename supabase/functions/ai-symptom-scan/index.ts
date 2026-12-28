@@ -5,6 +5,7 @@ import {
   callGeminiCascade,
   getGeminiApiKey,
   isSafeExternalImageUrl,
+  readBodyWithLimit,
   wrapUntrusted,
 } from "../_shared/gemini.ts";
 
@@ -16,10 +17,11 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-function detectMimeType(base64: string): string {
+function detectMimeType(base64: string): string | null {
   if (base64.startsWith("iVBORw0KGgo")) return "image/png";
   if (base64.startsWith("UklGR")) return "image/webp";
-  return "image/jpeg";
+  if (base64.startsWith("/9j/")) return "image/jpeg";
+  return null;
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -110,7 +112,14 @@ Deno.serve(async (req: Request) => {
         );
       }
       if (pet) {
-        petSummary = `Pet: ${pet.name ?? "Companion"} (${pet.species ?? "unknown"}, ${pet.breed ?? "unknown"}, ${pet.weight_kg ?? "unknown"} kg).`;
+        const extras: string[] = [];
+        if (Array.isArray(pet.allergies) && pet.allergies.length > 0) {
+          extras.push(`Allergies: ${pet.allergies.join(", ")}`);
+        }
+        if (Array.isArray(pet.chronic_conditions) && pet.chronic_conditions.length > 0) {
+          extras.push(`Chronic Conditions: ${pet.chronic_conditions.join(", ")}`);
+        }
+        petSummary = `Pet: ${pet.name ?? "Companion"} (${pet.species ?? "unknown"}, ${pet.breed ?? "unknown"}, ${pet.weight_kg ?? "unknown"} kg).${extras.length > 0 ? ` ${extras.join("; ")}.` : ""}`;
       }
     }
 
@@ -138,9 +147,17 @@ ${petSummary ? `Context: ${wrapUntrusted("pet", petSummary)}\n` : ""}Observation
 
     if (typeof image_base64 === "string" && image_base64.trim().length > 0) {
       const stripped = image_base64.replace(/^data:image\/[a-z0-9+.-]+;base64,/i, "").trim();
+      const detectedMime = detectMimeType(stripped);
+      if (!detectedMime) {
+        return jsonResponse(
+          { error: "Unsupported image format. Please upload a JPEG, PNG, or WebP image." },
+          400,
+          corsHeaders,
+        );
+      }
       parts.push({
         inlineData: {
-          mimeType: detectMimeType(stripped),
+          mimeType: detectedMime,
           data: stripped,
         },
       });
@@ -158,36 +175,49 @@ ${petSummary ? `Context: ${wrapUntrusted("pet", petSummary)}\n` : ""}Observation
           redirect: "manual",
           signal: AbortSignal.timeout(5000),
         });
-        if (imageRes.ok) {
-          const contentType = (imageRes.headers.get("content-type") ?? "image/jpeg")
-            .split(";")[0]
-            .trim()
-            .toLowerCase();
-          if (ALLOWED_IMAGE_MIME_TYPES.has(contentType)) {
-            const buffer = await imageRes.arrayBuffer();
-            if (buffer.byteLength <= 8 * 1024 * 1024) {
-              parts.push({
-                inlineData: {
-                  mimeType: contentType,
-                  data: uint8ToBase64(new Uint8Array(buffer)),
-                },
-              });
-              imageEvaluated = true;
-            }
-          }
-        }
-      } catch {
-        // Proceed only if text observations were also supplied
-        if (!symptom_description) {
+        if (!imageRes.ok) {
           return jsonResponse(
-            {
-              degraded: true,
-              error: "Unable to retrieve the uploaded image for analysis. Please retry.",
-            },
+            { degraded: true, error: "Unable to retrieve the uploaded image." },
             502,
             corsHeaders,
           );
         }
+        const contentType = (imageRes.headers.get("content-type") ?? "")
+          .split(";")[0]
+          .trim()
+          .toLowerCase();
+        if (!ALLOWED_IMAGE_MIME_TYPES.has(contentType)) {
+          await imageRes.body?.cancel();
+          return jsonResponse(
+            { error: "Unsupported remote image content type." },
+            400,
+            corsHeaders,
+          );
+        }
+        const bytes = await readBodyWithLimit(imageRes, 8 * 1024 * 1024);
+        if (!bytes) {
+          return jsonResponse(
+            { error: "Uploaded image exceeds maximum allowed size (8 MB)." },
+            413,
+            corsHeaders,
+          );
+        }
+        parts.push({
+          inlineData: {
+            mimeType: contentType,
+            data: uint8ToBase64(bytes),
+          },
+        });
+        imageEvaluated = true;
+      } catch {
+        return jsonResponse(
+          {
+            degraded: true,
+            error: "Unable to retrieve the uploaded image for analysis. Please retry.",
+          },
+          502,
+          corsHeaders,
+        );
       }
     }
 
@@ -203,12 +233,12 @@ ${petSummary ? `Context: ${wrapUntrusted("pet", petSummary)}\n` : ""}Observation
     });
 
     if (!result.text) {
+      console.error("ai-symptom-scan upstream failure:", result.error);
       return jsonResponse(
         {
           degraded: true,
           error:
             "AI symptom analysis is temporarily unavailable. Do not assume your pet is fine — if you observe severe, worsening, or urgent symptoms, contact a veterinarian immediately.",
-          detail: result.error,
         },
         503,
         corsHeaders,
@@ -271,7 +301,7 @@ ${petSummary ? `Context: ${wrapUntrusted("pet", petSummary)}\n` : ""}Observation
       corsHeaders,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to analyze symptoms.";
-    return jsonResponse({ error: message }, 400, corsHeaders);
+    console.error("ai-symptom-scan request error:", error);
+    return jsonResponse({ error: "Failed to analyze symptoms." }, 400, corsHeaders);
   }
 });

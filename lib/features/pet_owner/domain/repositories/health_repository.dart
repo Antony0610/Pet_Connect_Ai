@@ -1,6 +1,7 @@
 import 'package:petconnect_ai/core/utils/typedefs.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/health_record.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/health_timeline_event.dart';
+import 'package:petconnect_ai/features/pet_owner/domain/entities/pet_appointment.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet_weight_log.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/treatment_plan.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/vaccination.dart';
@@ -24,4 +25,7 @@ abstract class HealthRepository {
 
   // Treatment Plans
   ResultFuture<List<TreatmentPlan>> getTreatmentPlans(String petId);
+
+  // Scheduled Appointments
+  ResultFuture<List<PetAppointment>> getPetAppointments(String petId);
 }

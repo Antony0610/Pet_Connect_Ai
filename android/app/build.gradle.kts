@@ -46,16 +46,14 @@ android {
 
     buildTypes {
         release {
-            // Use production keystore from android/key.properties when available;
-            // fall back to debug signing only for local development builds.
+            // Fail fast on release builds when production signing credentials are missing.
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
-            } else {
-                logger.warn(
-                    "WARNING: android/key.properties not found — signing release build " +
-                        "with debug key. Do NOT distribute this build to Google Play."
+            } else if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
+                throw GradleException(
+                    "Release signing requires android/key.properties. " +
+                        "Refusing to fall back to debug signing for a release build."
                 )
-                signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             isShrinkResources = true

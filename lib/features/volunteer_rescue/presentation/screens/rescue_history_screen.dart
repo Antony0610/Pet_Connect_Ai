@@ -201,8 +201,8 @@ Write a 2-sentence operational impact assessment highlighting responder readines
     required int successCount,
   }) {
     final defaultText = totalMissions > 0
-        ? 'Your sector response team logged $totalMissions rescue missions with $successCount successfully resolved. Rapid sector readiness active.'
-        : 'Your sector response team maintains a 95.8% successful recovery rate with an average response time of 28 minutes.';
+        ? 'Your sector response team logged $totalMissions rescue missions with $successCount successfully resolved.'
+        : 'No completed rescue missions logged yet. Historical metrics will appear once missions are resolved.';
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),

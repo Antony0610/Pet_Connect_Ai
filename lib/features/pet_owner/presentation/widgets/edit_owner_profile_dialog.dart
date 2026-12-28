@@ -24,7 +24,10 @@ class EditOwnerProfileDialog extends ConsumerStatefulWidget {
 
   final UserProfile profile;
 
-  static Future<void> show(BuildContext context, {required UserProfile profile}) {
+  static Future<void> show(
+    BuildContext context, {
+    required UserProfile profile,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -35,10 +38,12 @@ class EditOwnerProfileDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<EditOwnerProfileDialog> createState() => _EditOwnerProfileDialogState();
+  ConsumerState<EditOwnerProfileDialog> createState() =>
+      _EditOwnerProfileDialogState();
 }
 
-class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog> {
+class _EditOwnerProfileDialogState
+    extends ConsumerState<EditOwnerProfileDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _cityController;
@@ -48,7 +53,6 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
   bool _saving = false;
   bool _uploadingAvatar = false;
   String? _error;
-
 
   static const List<String> _quickCities = [
     'Annamanada',
@@ -94,9 +98,12 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
       return (10.1960, 76.3860);
     } else if (lower.contains('thrissur') || lower.contains('trichur')) {
       return (10.5276, 76.2144);
-    } else if (lower.contains('kochi') || lower.contains('cochin') || lower.contains('ernakulam')) {
+    } else if (lower.contains('kochi') ||
+        lower.contains('cochin') ||
+        lower.contains('ernakulam')) {
       return (9.9312, 76.2673);
-    } else if (lower.contains('trivandrum') || lower.contains('thiruvananthapuram')) {
+    } else if (lower.contains('trivandrum') ||
+        lower.contains('thiruvananthapuram')) {
       return (8.5241, 76.9366);
     } else if (lower.contains('kozhikode') || lower.contains('calicut')) {
       return (11.2588, 75.7804);
@@ -109,7 +116,10 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
     } else if (lower.contains('chennai')) {
       return (13.0827, 80.2707);
     }
-    return (widget.profile.latitude ?? 10.2312, widget.profile.longitude ?? 76.2829);
+    return (
+      widget.profile.latitude ?? 10.2312,
+      widget.profile.longitude ?? 76.2829,
+    );
   }
 
   Future<void> _pickAvatar() async {
@@ -138,7 +148,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
         (failure) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Avatar upload failed: ${failure.message}')),
+              SnackBar(
+                content: Text('Avatar upload failed: ${failure.message}'),
+              ),
             );
           }
         },
@@ -148,9 +160,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Avatar selection error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Avatar selection error: $e')));
       }
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
@@ -187,6 +199,7 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
     }
 
     // 2. Persist to Supabase Auth user metadata
+    // 2. Update Supabase auth metadata (best-effort; DB profile upsert is authoritative)
     try {
       final client = ref.read(supabaseClientProvider);
       await client.auth.updateUser(
@@ -203,13 +216,14 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
         ),
       );
     } catch (_) {
-      // Continue even if auth metadata write meets transient network error
+      // Auth metadata sync is non-fatal if DB profile upsert succeeds
     }
 
-    // 3. Upsert to Supabase profiles database table
+    // 3. Upsert to Supabase profiles database table and check result
+    String? saveError;
     try {
       final upsert = ref.read(upsertUserProfileProvider);
-      await upsert(
+      final result = await upsert(
         widget.profile.copyWith(
           fullName: name,
           phone: phone.isNotEmpty ? phone : null,
@@ -220,8 +234,22 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
           longitude: lng,
         ),
       );
-    } catch (_) {
-      // Continue since local cache and auth metadata are already updated
+      result.fold((failure) => saveError = failure.message, (_) {});
+    } catch (e) {
+      saveError = e.toString();
+    }
+
+    if (saveError != null) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not save profile: $saveError'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+      return;
     }
 
     // 4. Invalidate provider to re-read updated profile everywhere
@@ -240,7 +268,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
           ),
           backgroundColor: Theme.of(context).colorScheme.primary,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
     }
@@ -382,7 +412,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
                 prefixIcon: const Icon(Icons.person_rounded),
                 errorText: _error,
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: AppRadius.brCard,
                   borderSide: BorderSide(color: scheme.outlineVariant),
@@ -405,7 +437,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
                 helperText: 'Displayed on missing posters and clinic records',
                 prefixIcon: const Icon(Icons.phone_rounded),
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: AppRadius.brCard,
                   borderSide: BorderSide(color: scheme.outlineVariant),
@@ -426,10 +460,13 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
               decoration: InputDecoration(
                 labelText: 'Home City / Location',
                 hintText: 'e.g. Annamanada, Thrissur',
-                helperText: 'Used to center neighborhood SOS alerts & lost pet radar',
+                helperText:
+                    'Used to center neighborhood SOS alerts & lost pet radar',
                 prefixIcon: const Icon(Icons.location_on_rounded),
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: AppRadius.brCard,
                   borderSide: BorderSide(color: scheme.outlineVariant),
@@ -448,7 +485,9 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
               spacing: 6,
               runSpacing: 6,
               children: _quickCities.map((c) {
-                final isCurrent = _cityController.text.toLowerCase().trim() == c.toLowerCase().trim();
+                final isCurrent =
+                    _cityController.text.toLowerCase().trim() ==
+                    c.toLowerCase().trim();
                 return ChoiceChip(
                   label: Text(c, style: const TextStyle(fontSize: 12)),
                   selected: isCurrent,
@@ -470,10 +509,13 @@ class _EditOwnerProfileDialogState extends ConsumerState<EditOwnerProfileDialog>
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: 'About / Guardian Bio',
-                hintText: 'Tell the pet community about your pets and family...',
+                hintText:
+                    'Tell the pet community about your pets and family...',
                 prefixIcon: const Icon(Icons.notes_rounded),
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: AppRadius.brCard,
                   borderSide: BorderSide(color: scheme.outlineVariant),

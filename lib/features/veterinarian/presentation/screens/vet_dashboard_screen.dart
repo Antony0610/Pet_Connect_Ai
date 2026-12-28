@@ -539,7 +539,9 @@ class VetDashboardScreen extends ConsumerWidget {
     WidgetRef ref,
     String? clinicId,
   ) {
-    final appointmentsAsync = ref.watch(appointmentsProvider({'clinicId': clinicId}));
+    final appointmentsAsync = ref.watch(
+      appointmentsProvider((vetId: null, clinicId: clinicId)),
+    );
     final appointments = appointmentsAsync.valueOrNull ?? [];
 
     return Column(

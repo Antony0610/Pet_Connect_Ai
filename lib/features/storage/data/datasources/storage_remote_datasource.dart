@@ -37,6 +37,20 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
 
   final SupabaseClient _client;
 
+  static int _httpStatusFromPostgrest(String? code) {
+    if (code != null) {
+      final parsed = int.tryParse(code);
+      if (parsed != null && parsed >= 100 && parsed <= 599) return parsed;
+    }
+    return switch (code) {
+      'PGRST116' => 404,
+      '42501' => 403,
+      '23505' => 409,
+      '22P02' || '23502' || '23503' || '23514' => 400,
+      _ => 500,
+    };
+  }
+
   @override
   Future<String> uploadFile({
     required String bucketId,
@@ -127,7 +141,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to insert gallery record: $e');
@@ -152,7 +166,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to fetch gallery records: $e');
@@ -166,7 +180,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to delete gallery record: $e');
@@ -185,7 +199,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to insert document record: $e');
@@ -209,7 +223,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to fetch document records: $e');
@@ -223,7 +237,7 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
-        statusCode: int.tryParse(e.code ?? '500'),
+        statusCode: _httpStatusFromPostgrest(e.code),
       );
     } catch (e) {
       throw ServerException('Failed to delete document record: $e');

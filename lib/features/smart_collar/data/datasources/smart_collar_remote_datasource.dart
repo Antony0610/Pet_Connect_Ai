@@ -305,27 +305,38 @@ class SmartCollarRemoteDataSourceImpl implements SmartCollarRemoteDataSource {
   @override
   Stream<CollarGpsLocationModel> subscribeToGpsLocations(String collarId) {
     final controller = StreamController<CollarGpsLocationModel>.broadcast();
+    RealtimeChannel? channel;
 
-    final channel = _client
-        .channel('public:collar_gps_locations:$collarId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'collar_gps_locations',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'collar_id',
-            value: collarId,
-          ),
-          callback: (payload) {
-            controller.add(CollarGpsLocationModel.fromJson(payload.newRecord));
-          },
-        )
-        .subscribe();
+    controller.onListen = () {
+      channel = _client
+          .channel('public:collar_gps_locations:$collarId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'collar_gps_locations',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'collar_id',
+              value: collarId,
+            ),
+            callback: (payload) {
+              if (!controller.isClosed) {
+                controller.add(CollarGpsLocationModel.fromJson(payload.newRecord));
+              }
+            },
+          )
+          .subscribe();
+    };
 
     controller.onCancel = () {
-      _client.removeChannel(channel);
-      controller.close();
+      final activeChannel = channel;
+      channel = null;
+      if (activeChannel != null) {
+        unawaited(_client.removeChannel(activeChannel));
+      }
+      if (!controller.isClosed) {
+        unawaited(controller.close());
+      }
     };
 
     return controller.stream;

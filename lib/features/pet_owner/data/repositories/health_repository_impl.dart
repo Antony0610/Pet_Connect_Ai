@@ -9,6 +9,7 @@ import 'package:petconnect_ai/features/pet_owner/data/models/pet_weight_log_mode
 import 'package:petconnect_ai/features/pet_owner/data/models/vaccination_model.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/health_record.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/health_timeline_event.dart';
+import 'package:petconnect_ai/features/pet_owner/domain/entities/pet_appointment.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet_weight_log.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/treatment_plan.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/vaccination.dart';
@@ -145,6 +146,18 @@ class HealthRepositoryImpl implements HealthRepository {
     try {
       final plans = await _remote.getTreatmentPlans(petId);
       return Right(plans);
+    } on AppException catch (e) {
+      return Left(FailureMapper.fromException(e));
+    } catch (e) {
+      return Left(FailureMapper.fromException(ServerException(e.toString())));
+    }
+  }
+
+  @override
+  ResultFuture<List<PetAppointment>> getPetAppointments(String petId) async {
+    try {
+      final appointments = await _remote.getPetAppointments(petId);
+      return Right(appointments);
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));
     } catch (e) {

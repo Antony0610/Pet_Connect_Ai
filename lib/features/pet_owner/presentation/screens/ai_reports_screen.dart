@@ -53,17 +53,20 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
   String _filter = 'All';
 
   Future<void> _generateReport(Pet? pet) async {
+    if (pet == null || pet.id.isEmpty) {
+      context.showSnackbar('Please select a pet before generating a report.');
+      return;
+    }
     setState(() => _isGenerating = true);
     try {
       final repo = ref.read(aiRepositoryProvider);
-      final petId = pet?.id ?? '00000000-0000-0000-0000-000000000001';
-      final result = await repo.generateHealthReport(petId);
+      final result = await repo.generateHealthReport(pet.id);
       if (!mounted) return;
       result.fold(
         (failure) =>
             context.showSnackbar('Report generation error: ${failure.message}'),
         (reportData) =>
-            context.showSnackbar('AI Health Report for ${pet?.name ?? 'companion'} generated successfully!'),
+            context.showSnackbar('AI Health Report for ${pet.name} generated successfully!'),
       );
     } catch (e) {
       if (mounted) context.showSnackbar('Report error: $e');
@@ -94,7 +97,7 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
 
     final collars = ref.watch(registeredCollarsProvider).valueOrNull ?? const [];
     final pairedCollar = pet != null
-        ? (collars.where((c) => c.petId == pet.id).firstOrNull ?? (collars.isNotEmpty ? collars.first : null))
+        ? collars.where((c) => c.petId == pet.id).firstOrNull
         : null;
     final summaries = pairedCollar != null
         ? ref.watch(collarActivitySummariesProvider(pairedCollar.id)).valueOrNull
@@ -107,14 +110,17 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
     final int realActiveMin = summaries != null && summaries.isNotEmpty
         ? summaries.fold<int>(0, (sum, item) => sum + item.activeMinutes)
         : 0;
+    final int realRestMin = summaries != null && summaries.isNotEmpty
+        ? summaries.fold<int>(0, (sum, item) => sum + item.restMinutes)
+        : 0;
 
     final collarStatusText = hasCollar
         ? 'Collar Connected • $realSteps steps • ${realActiveMin}m active'
         : 'No Collar Paired (Manual Care Logging)';
 
-    final dynamicSleep = hasCollar
-        ? '${(24.0 - (realActiveMin / 60.0).clamp(1.0, 7.0)).toStringAsFixed(1)} hrs/day'
-        : 'Manual Observation';
+    final dynamicSleep = hasCollar && realRestMin > 0
+        ? '${(realRestMin / 60.0).toStringAsFixed(1)} hrs recorded'
+        : 'No rest data recorded';
     final dynamicActivity = hasCollar
         ? '$realSteps steps ($realActiveMin min)'
         : 'Manual Activity Logging';

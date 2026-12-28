@@ -20,9 +20,14 @@ class GeoDistanceHelper {
     final deltaLatRad = (endLatitude - startLatitude) * pi / 180.0;
     final deltaLonRad = (endLongitude - startLongitude) * pi / 180.0;
 
-    final a = sin(deltaLatRad / 2) * sin(deltaLatRad / 2) +
-        cos(lat1Rad) * cos(lat2Rad) * sin(deltaLonRad / 2) * sin(deltaLonRad / 2);
-    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+    final a =
+        sin(deltaLatRad / 2) * sin(deltaLatRad / 2) +
+        cos(lat1Rad) *
+            cos(lat2Rad) *
+            sin(deltaLonRad / 2) *
+            sin(deltaLonRad / 2);
+    final clampedA = a.clamp(0.0, 1.0);
+    final c = 2 * atan2(sqrt(clampedA), sqrt(1 - clampedA));
 
     return _earthRadiusMeters * c;
   }
@@ -59,12 +64,18 @@ class GeoDistanceHelper {
 
     if (distanceM < 1000) {
       final meters = distanceM.round();
-      final walkMin = max(1, (distanceM / 80).round()); // ~4.8 km/h walking speed
+      final walkMin = max(
+        1,
+        (distanceM / 80).round(),
+      ); // ~4.8 km/h walking speed
       return '$meters m away • ~$walkMin min walk';
     }
 
     final km = (distanceM / 1000.0).toStringAsFixed(1);
-    final driveMin = max(2, (distanceM / 500).round()); // ~30 km/h urban driving
+    final driveMin = max(
+      2,
+      (distanceM / 500).round(),
+    ); // ~30 km/h urban driving
     return '$km km away • ~$driveMin min drive';
   }
 
