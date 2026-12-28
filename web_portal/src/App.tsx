@@ -1,7 +1,8 @@
-import { useState, useEffect, Suspense, lazy } from 'react';
+import { Component, useState, useEffect, Suspense, lazy, type ReactNode } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { QrSimulatorModal } from './components/QrSimulatorModal';
+import { isSupabaseConfigured } from './lib/supabase';
 
 const HomePage = lazy(() =>
   import('./pages/HomePage').then((m) => ({ default: m.HomePage })),
@@ -37,6 +38,81 @@ function RouteLoadingFallback() {
       Loading PetConnect AI...
     </div>
   );
+}
+
+function ConfigurationNotice() {
+  return (
+    <div
+      style={{
+        maxWidth: '640px',
+        margin: '72px auto',
+        padding: '32px',
+        borderRadius: '16px',
+        backgroundColor: 'var(--bg-surface)',
+        border: '1px solid var(--border-medium)',
+        boxShadow: 'var(--shadow-md)',
+      }}
+    >
+      <h1 style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: '12px' }}>
+        Environment configuration required
+      </h1>
+      <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '16px' }}>
+        This deployment is missing required Supabase environment variables, so live data cannot load yet.
+      </p>
+      <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.92rem' }}>
+        Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in{' '}
+        <strong>Vercel Project Settings &rarr; Environment Variables</strong> (or{' '}
+        <code>web_portal/.env</code> locally), then redeploy.
+      </p>
+    </div>
+  );
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class PageErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('PetConnect page render error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            maxWidth: '600px',
+            margin: '72px auto',
+            padding: '28px',
+            borderRadius: '16px',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-medium)',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ fontSize: '1.35rem', marginBottom: '10px' }}>Something went wrong</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '18px' }}>
+            Please refresh the page or return to the home view.
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => window.location.reload()}
+          >
+            Reload page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export function App() {
@@ -110,29 +186,35 @@ export function App() {
       />
 
       <main style={{ flex: 1 }}>
-        <Suspense fallback={<RouteLoadingFallback />}>
-          {currentRoute === 'home' && (
-            <HomePage
-              navigate={navigate}
-              onOpenQrSimulator={() => setIsQrModalOpen(true)}
-            />
-          )}
-          {currentRoute === 'emergency' && (
-            <EmergencyPage navigate={navigate} />
-          )}
-          {currentRoute === 'missing' && (
-            <MissingPetsPage navigate={navigate} />
-          )}
-          {currentRoute === 'adopt' && (
-            <AdoptionPage navigate={navigate} />
-          )}
-          {currentRoute === 'verify' && (
-            <VerifyPage navigate={navigate} />
-          )}
-          {currentRoute === 'reset-password' && (
-            <ResetPasswordPage navigate={navigate} />
-          )}
-        </Suspense>
+        {!isSupabaseConfigured ? (
+          <ConfigurationNotice />
+        ) : (
+          <PageErrorBoundary>
+            <Suspense fallback={<RouteLoadingFallback />}>
+              {currentRoute === 'home' && (
+                <HomePage
+                  navigate={navigate}
+                  onOpenQrSimulator={() => setIsQrModalOpen(true)}
+                />
+              )}
+              {currentRoute === 'emergency' && (
+                <EmergencyPage navigate={navigate} />
+              )}
+              {currentRoute === 'missing' && (
+                <MissingPetsPage navigate={navigate} />
+              )}
+              {currentRoute === 'adopt' && (
+                <AdoptionPage navigate={navigate} />
+              )}
+              {currentRoute === 'verify' && (
+                <VerifyPage navigate={navigate} />
+              )}
+              {currentRoute === 'reset-password' && (
+                <ResetPasswordPage navigate={navigate} />
+              )}
+            </Suspense>
+          </PageErrorBoundary>
+        )}
       </main>
 
       <Footer navigate={navigate} />
