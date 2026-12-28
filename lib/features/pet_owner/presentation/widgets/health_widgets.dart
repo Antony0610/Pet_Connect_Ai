@@ -26,13 +26,20 @@ import 'package:petconnect_ai/router/route_paths.dart';
 OwnerGlassAppBar healthAppBar(
   BuildContext context, {
   required String title,
+  String? avatarUrl,
   List<Widget>? actions,
 }) {
   return OwnerGlassAppBar(
     leading: IconButton(
       icon: const Icon(Icons.arrow_back),
       tooltip: 'Back',
-      onPressed: () => GoRouter.of(context).pop(),
+      onPressed: () {
+        if (context.canPop()) {
+          GoRouter.of(context).pop();
+        } else {
+          context.goNamed(RouteNames.ownerHome);
+        }
+      },
     ),
     title: Text(
       title,
@@ -48,7 +55,8 @@ OwnerGlassAppBar healthAppBar(
         padding: const EdgeInsets.only(right: AppSpacing.sm),
         child: HealthPetAvatar(
           size: 40,
-          onTap: () => context.goNamed(RouteNames.ownerProfile),
+          imageUrl: avatarUrl,
+          onTap: () => context.pushNamed(RouteNames.ownerProfile),
         ),
       ),
     ],

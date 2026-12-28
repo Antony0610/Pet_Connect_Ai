@@ -119,17 +119,22 @@ class _AppTextFieldState extends State<AppTextField> {
     if (widget.isClearable && _hasText && widget.enabled && !widget.readOnly) {
       suffixIcon = IconButton(
         icon: const Icon(Icons.clear, size: InputTokens.iconSize),
+        tooltip: 'Clear text',
         onPressed: _clear,
       );
     } else if (widget.suffixIcon != null) {
       final iconWidget = _buildIconWidget(widget.suffixIcon);
       suffixIcon = widget.onSuffixIconTap != null && iconWidget != null
-          ? IconButton(icon: iconWidget, onPressed: widget.onSuffixIconTap)
+          ? IconButton(
+              icon: iconWidget,
+              tooltip: widget.labelText ?? 'Action',
+              onPressed: widget.onSuffixIconTap,
+            )
           : iconWidget;
     }
 
-    return SizedBox(
-      height: widget.maxLines == 1 ? height : null,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: widget.maxLines == 1 ? height : 0),
       child: TextFormField(
         controller: _controller,
         obscureText: widget.obscureText,

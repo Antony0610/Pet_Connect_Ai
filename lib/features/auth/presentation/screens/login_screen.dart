@@ -39,28 +39,28 @@ const _roleOptions = [
     title: 'Pet Owner',
     subtitle: 'Pets & Health',
     icon: Icons.pets,
-    color: Color(0xFF10B981),
+    color: Color(0xFF0F4C3A),
   ),
   _RoleOption(
     portal: AppPortal.veterinarian,
     title: 'Veterinarian',
     subtitle: 'Clinical & EHR',
     icon: Icons.local_hospital,
-    color: Color(0xFF06B6D4),
+    color: Color(0xFF1E4E79),
   ),
   _RoleOption(
     portal: AppPortal.volunteerRescue,
     title: 'Rescue & Vol.',
     subtitle: 'Rescue Missions',
     icon: Icons.volunteer_activism,
-    color: Color(0xFFF59E0B),
+    color: Color(0xFF785312),
   ),
   _RoleOption(
     portal: AppPortal.administrator,
     title: 'Administrator',
     subtitle: 'Governance & Ops',
     icon: Icons.admin_panel_settings,
-    color: Color(0xFF8B5CF6),
+    color: Color(0xFF3F424E),
   ),
 ];
 
@@ -615,16 +615,20 @@ class _CustomAccentCta extends StatelessWidget {
   Widget build(BuildContext context) {
     final baseStyle =
         Theme.of(context).filledButtonTheme.style ?? const ButtonStyle();
+    final fg =
+        ThemeData.estimateBrightnessForColor(accentColor) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF111412);
     return FilledButtonTheme(
       data: FilledButtonThemeData(
         style: baseStyle.copyWith(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
-              return accentColor.withValues(alpha: 0.5);
+              return accentColor.withValues(alpha: 0.48);
             }
             return accentColor;
           }),
-          foregroundColor: const WidgetStatePropertyAll(Colors.white),
+          foregroundColor: WidgetStatePropertyAll(fg),
         ),
       ),
       child: child,

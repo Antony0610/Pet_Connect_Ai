@@ -178,7 +178,10 @@ class _AdminContentManagementScreenState
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -194,14 +197,17 @@ class _AdminContentManagementScreenState
         result.fold(
           (failure) => ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to delete: ${failure.message}'),
-              backgroundColor: Colors.red,
+              content: Text(
+                'Failed to delete: ${failure.message}',
+                style: TextStyle(color: Theme.of(context).colorScheme.onError),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           ),
           (_) => ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('"${article.title}" removed successfully.'),
-              backgroundColor: Colors.green.shade700,
+              backgroundColor: const Color(0xFF0F4C3A),
             ),
           ),
         );
@@ -344,12 +350,12 @@ class _AdminContentManagementScreenState
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFF059669),
+              color: colorScheme.primary,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.newspaper_rounded,
-              color: Colors.white,
+              color: colorScheme.onPrimary,
               size: 22,
             ),
           ),
@@ -360,11 +366,15 @@ class _AdminContentManagementScreenState
               children: [
                 const Text(
                   'Community & Education CMS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Manage articles, pet health advisories, and care bulletins.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 12,
@@ -377,12 +387,12 @@ class _AdminContentManagementScreenState
           FilledButton.icon(
             icon: const Icon(Icons.add_rounded, size: 18),
             label: const Text(
-              'Create Post',
+              'Create',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
-              foregroundColor: Colors.white,
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),

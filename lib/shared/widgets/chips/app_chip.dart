@@ -36,9 +36,18 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final selectedBg = backgroundColor ?? colorScheme.primaryContainer;
+    final selectedFg = textColor ?? colorScheme.onPrimaryContainer;
+    final effectiveFg = isSelected
+        ? selectedFg
+        : (textColor ?? colorScheme.onSurfaceVariant);
+
     final labelWidget = Text(
       label,
-      style: textColor != null ? TextStyle(color: textColor) : null,
+      style: TextStyle(
+        color: effectiveFg,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+      ),
     );
 
     if (variant == AppChipVariant.outlined) {
@@ -46,14 +55,16 @@ class AppChip extends StatelessWidget {
         label: labelWidget,
         selected: isSelected,
         backgroundColor: backgroundColor,
+        selectedColor: selectedBg,
+        checkmarkColor: selectedFg,
         onSelected: onTap != null ? (_) => onTap!() : null,
-        avatar: _buildLeading(),
+        avatar: _buildLeading(effectiveFg),
         deleteIcon: onDeleted != null
-            ? const Icon(Icons.close, size: ChipTokens.iconSize)
+            ? Icon(Icons.close, size: ChipTokens.iconSize, color: effectiveFg)
             : null,
         onDeleted: onDeleted,
         side: BorderSide(
-          color: isSelected ? colorScheme.primary : colorScheme.outline,
+          color: isSelected ? colorScheme.primary : colorScheme.outlineVariant,
         ),
       );
     }
@@ -62,18 +73,22 @@ class AppChip extends StatelessWidget {
       label: labelWidget,
       selected: isSelected,
       backgroundColor: backgroundColor,
+      selectedColor: selectedBg,
+      checkmarkColor: selectedFg,
       onSelected: onTap != null ? (_) => onTap!() : null,
-      avatar: _buildLeading(),
+      avatar: _buildLeading(effectiveFg),
       deleteIcon: onDeleted != null
-          ? const Icon(Icons.close, size: ChipTokens.iconSize)
+          ? Icon(Icons.close, size: ChipTokens.iconSize, color: effectiveFg)
           : null,
       onDeleted: onDeleted,
     );
   }
 
-  Widget? _buildLeading() {
+  Widget? _buildLeading(Color iconColor) {
     if (avatar != null) return avatar;
-    if (icon != null) return Icon(icon, size: ChipTokens.iconSize);
+    if (icon != null) {
+      return Icon(icon, size: ChipTokens.iconSize, color: iconColor);
+    }
     return null;
   }
 }

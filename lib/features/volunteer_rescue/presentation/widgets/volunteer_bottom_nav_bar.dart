@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -92,18 +90,13 @@ class VolunteerBottomNavBar extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: AppRadius.brPill,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
+        child: Container(
               padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
-                color: (isDark ? scheme.surfaceContainerLowest : scheme.surface)
-                    .withValues(alpha: 0.85),
+                color: isDark ? scheme.surfaceContainerLow : scheme.surface,
                 borderRadius: AppRadius.brPill,
                 border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.15),
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
                 ),
               ),
               child: Row(
@@ -116,18 +109,12 @@ class VolunteerBottomNavBar extends StatelessWidget {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         if (tab == currentTab) return;
-                        if (tab == VolunteerTab.dashboard) {
-                          context.go(tab.routePath);
-                        } else {
-                          context.push(tab.routePath);
-                        }
+                        context.go(tab.routePath);
                       },
                     ),
                 ],
               ),
             ),
-          ),
-        ),
       ),
     ),
   );

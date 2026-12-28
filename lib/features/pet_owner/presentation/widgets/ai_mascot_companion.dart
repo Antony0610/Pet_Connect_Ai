@@ -139,6 +139,7 @@ class MascotChangeNotifier extends ChangeNotifier {
   MascotChangeNotifier._();
 
   AiMascotStyle currentStyle = AiMascotStyle.classic;
+  final ValueNotifier<bool> isStudioOpen = ValueNotifier<bool>(false);
 
   void notifyStyleChanged(AiMascotStyle style) {
     currentStyle = style;
@@ -152,16 +153,21 @@ Future<void> showAiMascotSwitcherModal(
   BuildContext context, {
   required AiMascotStyle currentStyle,
   required ValueChanged<AiMascotStyle> onSelect,
-}) {
-  HapticFeedback.mediumImpact();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) =>
-        _MascotSwitcherSheet(initialStyle: currentStyle, onApply: onSelect),
-  );
+}) async {
+  unawaited(HapticFeedback.mediumImpact());
+  MascotChangeNotifier.instance.isStudioOpen.value = true;
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) =>
+          _MascotSwitcherSheet(initialStyle: currentStyle, onApply: onSelect),
+    );
+  } finally {
+    MascotChangeNotifier.instance.isStudioOpen.value = false;
+  }
 }
 
 class _MascotSwitcherSheet extends StatefulWidget {
@@ -310,25 +316,34 @@ class _MascotSwitcherSheetState extends State<_MascotSwitcherSheet> {
                 children: [
                   MascotOrb3D(
                     style: _draftStyle,
-                    size: 118,
+                    size: 122,
                     interactiveTilt: true,
                     showShadow: true,
-                    showOrbitRing: true,
+                    showOrbitRing: false,
                   ),
                   AppSpacing.vGapSm,
-                  Text(
-                    _draftStyle.displayName,
-                    style: context.textTheme.titleMedium?.copyWith(
-                      fontWeight: AppTypography.bold,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '"${_draftStyle.greetings.first}"',
-                    style: context.textTheme.bodySmall?.copyWith(
-                      color: draftAccent,
-                      fontWeight: FontWeight.w600,
+                  AnimatedSwitcher(
+                    duration: AppDurations.short4,
+                    switchInCurve: AppDurations.standard,
+                    child: Column(
+                      key: ValueKey(_draftStyle),
+                      children: [
+                        Text(
+                          _draftStyle.displayName,
+                          style: context.textTheme.titleMedium?.copyWith(
+                            fontWeight: AppTypography.bold,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '"${_draftStyle.greetings.first}"',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: draftAccent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -466,53 +481,65 @@ class _MascotSwitcherSheetState extends State<_MascotSwitcherSheet> {
 }
 
 /// Static miniature sculpted 3D mascot head badge for chat message rows
-/// (zero animation tickers inside scrolling lists).
+/// (zero animation tickers inside scrolling lists, live-synced on switch).
 class SculptedMascotAvatar extends StatelessWidget {
   const SculptedMascotAvatar({
-    required this.style,
+    this.style,
     this.size = 24,
     super.key,
   });
 
-  final AiMascotStyle style;
+  final AiMascotStyle? style;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final accent = style.accentFor(brightness);
-    final container = style.containerFor(brightness);
-    final glow = style.visorGlowFor(brightness);
+    final brass = Theme.of(context).colorScheme.tertiary;
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: container,
-        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.0),
-      ),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _SculptedMascot3DPainter(
-          style: style,
-          accent: accent,
-          container: container,
-          visorGlow: glow,
-          brass: Theme.of(context).colorScheme.tertiary,
-          isDark: brightness == Brightness.dark,
-          floatPhase: 0.0,
-          wavePhase: 0.0,
-          orbitPhase: 0.35,
-          blinkFactor: 0.0,
-          expression: _MascotExpression.happy,
-          lookOffset: Offset.zero,
-          burstProgress: 0.0,
-          showShadow: false,
-          showHaloAura: false,
-          bustOnly: true,
-        ),
-      ),
+    return ListenableBuilder(
+      listenable: MascotChangeNotifier.instance,
+      builder: (context, _) {
+        final effectiveStyle =
+            style ?? MascotChangeNotifier.instance.currentStyle;
+        final accent = effectiveStyle.accentFor(brightness);
+        final container = effectiveStyle.containerFor(brightness);
+        final glow = effectiveStyle.visorGlowFor(brightness);
+
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: container,
+            border: Border.all(
+              color: accent.withValues(alpha: 0.45),
+              width: 1.0,
+            ),
+          ),
+          child: CustomPaint(
+            size: Size.square(size),
+            painter: _SculptedMascot3DPainter(
+              style: effectiveStyle,
+              accent: accent,
+              container: container,
+              visorGlow: glow,
+              brass: brass,
+              isDark: brightness == Brightness.dark,
+              floatPhase: 0.0,
+              wavePhase: 0.0,
+              orbitPhase: 0.35,
+              blinkFactor: 0.0,
+              expression: _MascotExpression.happy,
+              lookOffset: Offset.zero,
+              burstProgress: 0.0,
+              showShadow: false,
+              showHaloAura: false,
+              bustOnly: true,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -534,7 +561,7 @@ class MascotOrb3D extends StatefulWidget {
     required this.size,
     this.interactiveTilt = true,
     this.showShadow = true,
-    this.showOrbitRing = true,
+    this.showOrbitRing = false,
     this.animateAmbient = true,
     this.bustOnly = false,
     this.burstTrigger = 0,
@@ -603,15 +630,25 @@ class _MascotOrb3DState extends State<MascotOrb3D>
         });
 
     if (widget.animateAmbient) {
-      _startAmbient();
+      _floatCtrl.repeat();
+      _waveCtrl.repeat();
+      _orbitCtrl.repeat();
+      _blinkCtrl.repeat();
     }
   }
 
-  void _startAmbient() {
-    _floatCtrl.repeat();
-    _waveCtrl.repeat();
-    _orbitCtrl.repeat();
-    _blinkCtrl.repeat();
+  bool _reducedMotion = false;
+
+  void _syncAmbientLoops() {
+    final shouldRun = widget.animateAmbient && !_reducedMotion;
+    if (shouldRun) {
+      if (!_floatCtrl.isAnimating) _floatCtrl.repeat();
+      if (!_waveCtrl.isAnimating) _waveCtrl.repeat();
+      if (!_orbitCtrl.isAnimating) _orbitCtrl.repeat();
+      if (!_blinkCtrl.isAnimating) _blinkCtrl.repeat();
+    } else {
+      _stopAmbient();
+    }
   }
 
   void _stopAmbient() {
@@ -622,19 +659,27 @@ class _MascotOrb3DState extends State<MascotOrb3D>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduced = AppDurations.prefersReducedMotion(context);
+    if (nextReduced != _reducedMotion) {
+      _reducedMotion = nextReduced;
+    }
+    _syncAmbientLoops();
+  }
+
+  @override
   void didUpdateWidget(covariant MascotOrb3D oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.animateAmbient != widget.animateAmbient) {
-      if (widget.animateAmbient) {
-        _startAmbient();
-      } else {
-        _stopAmbient();
-      }
+      _syncAmbientLoops();
     }
     if (oldWidget.burstTrigger != widget.burstTrigger ||
         oldWidget.style != widget.style) {
       _expressionTick++;
-      _tapCtrl.forward(from: 0.0);
+      if (!_reducedMotion) {
+        _tapCtrl.forward(from: 0.0);
+      }
     }
   }
 
@@ -926,27 +971,47 @@ class _SculptedMascot3DPainter extends CustomPainter {
       _paintAmbientAura(canvas, Offset(cx, h * 0.48 + bodyBob * 0.4), w * 0.42);
     }
 
-    // 2. Dynamic ground shadow shrinking/fading as figurine floats higher
+    // 2. Refined dual-layer soft grounded shadow (no blur filter cost!)
     if (showShadow) {
       final lift = (-bodyBob / (h * 0.045)).clamp(-1.0, 1.0);
-      final shScale = (1.0 - lift * 0.20).clamp(0.72, 1.14);
-      final shAlpha = (0.26 - lift * 0.07).clamp(0.12, 0.32);
-      final shRect = Rect.fromCenter(
+      final shScale = (1.0 - lift * 0.22).clamp(0.72, 1.16);
+      final shAlpha = (isDark ? 0.42 : 0.22) - lift * 0.05;
+      final clampedAlpha = shAlpha.clamp(0.10, 0.48);
+
+      // Soft outer ambient grounding wash
+      final wideRect = Rect.fromCenter(
         center: Offset(cx, h * 0.915),
-        width: w * 0.46 * shScale,
-        height: h * 0.085 * shScale,
+        width: w * 0.62 * shScale,
+        height: h * 0.125 * shScale,
       );
       canvas.drawOval(
-        shRect,
+        wideRect,
         Paint()
           ..shader = RadialGradient(
             colors: [
-              accent.withValues(alpha: shAlpha),
-              Colors.black.withValues(alpha: shAlpha * 0.45),
+              Colors.black.withValues(alpha: clampedAlpha * 0.55),
+              accent.withValues(alpha: clampedAlpha * 0.22),
               Colors.transparent,
             ],
-            stops: const [0.0, 0.48, 1.0],
-          ).createShader(shRect),
+            stops: const [0.0, 0.50, 1.0],
+          ).createShader(wideRect),
+      );
+
+      // Tighter core contact shadow directly beneath the torso
+      final coreRect = Rect.fromCenter(
+        center: Offset(cx, h * 0.912),
+        width: w * 0.36 * shScale,
+        height: h * 0.064 * shScale,
+      );
+      canvas.drawOval(
+        coreRect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              Colors.black.withValues(alpha: clampedAlpha),
+              Colors.transparent,
+            ],
+          ).createShader(coreRect),
       );
     }
 
@@ -1904,19 +1969,122 @@ class _SculptedMascot3DPainter extends CustomPainter {
       old.lookOffset != lookOffset ||
       old.burstProgress != burstProgress ||
       old.isDark != isDark ||
-      old.accent != accent;
+      old.accent != accent ||
+      old.container != container ||
+      old.visorGlow != visorGlow ||
+      old.brass != brass ||
+      old.showShadow != showShadow ||
+      old.showHaloAura != showHaloAura ||
+      old.bustOnly != bustOnly;
+}
+
+/// Dedicated stateless Hero shuttle that cross-morphs smoothly between
+/// full-body and bust-only sculpted companions with zero nested [Hero]s or
+/// controller resets.
+class _MascotHeroShuttle extends StatelessWidget {
+  const _MascotHeroShuttle({
+    required this.style,
+    required this.animation,
+    required this.flightDirection,
+    required this.fromBust,
+    required this.toBust,
+  });
+
+  final AiMascotStyle style;
+  final Animation<double> animation;
+  final HeroFlightDirection flightDirection;
+  final bool fromBust;
+  final bool toBust;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final accent = style.accentFor(brightness);
+    final container = style.containerFor(brightness);
+    final visorGlow = style.visorGlowFor(brightness);
+    final brass = Theme.of(context).colorScheme.tertiary;
+    final isDark = brightness == Brightness.dark;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: AppDurations.standard,
+    );
+
+    Widget paintPose(bool bust) {
+      final w = bust ? 64.0 : 72.0;
+      final h = bust ? 64.0 : 80.0;
+      return FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: CustomPaint(
+            painter: _SculptedMascot3DPainter(
+              style: style,
+              accent: accent,
+              container: container,
+              visorGlow: visorGlow,
+              brass: brass,
+              isDark: isDark,
+              floatPhase: 0.0,
+              wavePhase: 0.25,
+              orbitPhase: 0.35,
+              blinkFactor: 0.0,
+              expression: _MascotExpression.happy,
+              lookOffset: Offset.zero,
+              burstProgress: 0.0,
+              showShadow: false,
+              showHaloAura: false,
+              bustOnly: bust,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: AnimatedBuilder(
+        animation: curved,
+        builder: (context, _) {
+          final t = flightDirection == HeroFlightDirection.push
+              ? curved.value
+              : 1.0 - curved.value;
+          if (fromBust == toBust) {
+            return paintPose(toBust);
+          }
+          final bustOpacity = toBust ? t : 1.0 - t;
+          final fullOpacity = 1.0 - bustOpacity;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              if (fullOpacity > 0.02)
+                Opacity(
+                  opacity: fullOpacity.clamp(0.0, 1.0),
+                  child: paintPose(false),
+                ),
+              if (bustOpacity > 0.02)
+                Opacity(
+                  opacity: bustOpacity.clamp(0.0, 1.0),
+                  child: paintPose(true),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// Interactive **AiMascotCompanion** widget powered by [mascotStyleProvider].
 ///
-/// Renders the smooth freestanding sculpted 3D companion, optional theme-aware
-/// speech bubble, and a discoverable switcher badge so users can easily change
-/// between Aero, Neko, Pup, and Astral.
+/// Renders the smooth freestanding sculpted 3D companion with a soft grounded
+/// shadow and zero outer ring or corner badge. Long-press (or the AI header
+/// button) opens the Clinical Herbarium companion switcher studio.
 class AiMascotCompanion extends ConsumerStatefulWidget {
   const AiMascotCompanion({
-    this.size = 76,
-    this.showSpeechBubble = true,
-    this.showSwitcherBadge = true,
+    this.size = 64,
+    this.showSpeechBubble = false,
+    this.showSwitcherBadge = false,
     this.isAppBarMode = false,
     this.enableHero = false,
     this.heroTag = 'ai-mascot-avatar-hero',
@@ -1944,7 +2112,6 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
 
   Timer? _initialTimer;
   Timer? _hideTimer;
-  Timer? _periodicTimer;
 
   int _greetingIndex = 0;
   int _burstCount = 0;
@@ -1966,11 +2133,9 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _bubbleCtrl, curve: Curves.easeOutBack));
 
+    // Calm single welcome greeting once per mount (no repetitive 12s auto-hop).
     if (widget.showSpeechBubble && !widget.isAppBarMode) {
-      _initialTimer = Timer(const Duration(milliseconds: 1400), () {
-        if (mounted) _showGreeting();
-      });
-      _periodicTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      _initialTimer = Timer(const Duration(milliseconds: 1600), () {
         if (mounted) _showGreeting();
       });
     }
@@ -1980,7 +2145,6 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
   void dispose() {
     _initialTimer?.cancel();
     _hideTimer?.cancel();
-    _periodicTimer?.cancel();
     _bubbleCtrl.dispose();
     super.dispose();
   }
@@ -1989,7 +2153,6 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
     final style = ref.read(mascotStyleProvider);
     setState(() {
       _greetingIndex = (_greetingIndex + 1) % style.greetings.length;
-      _burstCount++;
     });
     _bubbleCtrl.forward(from: 0.0);
     _hideTimer?.cancel();
@@ -2018,6 +2181,37 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
     );
   }
 
+  Widget _wrapHero(Widget child, AiMascotStyle style, {required bool isBust}) {
+    if (!widget.enableHero) return child;
+    return Hero(
+      tag: widget.heroTag,
+      transitionOnUserGestures: true,
+      createRectTween: (begin, end) => MaterialRectArcTween(begin: begin, end: end),
+      flightShuttleBuilder: (
+        flightContext,
+        animation,
+        flightDirection,
+        fromHeroContext,
+        toHeroContext,
+      ) {
+        final fromIsBust =
+            fromHeroContext.findAncestorWidgetOfExactType<AiMascotCompanion>()?.isAppBarMode ??
+                isBust;
+        final toIsBust =
+            toHeroContext.findAncestorWidgetOfExactType<AiMascotCompanion>()?.isAppBarMode ??
+                isBust;
+        return _MascotHeroShuttle(
+          style: style,
+          animation: animation,
+          flightDirection: flightDirection,
+          fromBust: fromIsBust,
+          toBust: toIsBust,
+        );
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = ref.watch(mascotStyleProvider);
@@ -2027,63 +2221,62 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
 
     // Compact AppBar mode (shows live blinking sculpted bust!)
     if (widget.isAppBarMode) {
-      final bust = MascotOrb3D(
-        style: style,
-        size: widget.size,
-        interactiveTilt: false,
-        showShadow: false,
-        showOrbitRing: false,
-        bustOnly: true,
-        burstTrigger: _burstCount,
+      final bust = _wrapHero(
+        MascotOrb3D(
+          style: style,
+          size: widget.size,
+          interactiveTilt: false,
+          showShadow: false,
+          showOrbitRing: false,
+          bustOnly: true,
+          burstTrigger: _burstCount,
+        ),
+        style,
+        isBust: true,
       );
       return GestureDetector(
+        onLongPress: _openSwitcher,
         onTap: () {
           HapticFeedback.lightImpact();
           setState(() => _burstCount++);
           widget.onTap?.call();
         },
-        child: widget.enableHero ? Hero(tag: widget.heroTag, child: bust) : bust,
+        child: bust,
       );
     }
 
     final greeting = style.greetings[_greetingIndex % style.greetings.length];
 
-    Widget mascotWidget = AnimatedScale(
-      scale: _pressed ? 0.90 : 1.0,
-      duration: AppDurations.short3,
-      curve: AppDurations.standard,
-      child: MascotOrb3D(
-        style: style,
-        size: widget.size,
-        interactiveTilt: true,
-        showShadow: true,
-        showOrbitRing: true,
-        burstTrigger: _burstCount,
-      ),
-    );
-
-    if (widget.enableHero) {
-      mascotWidget = Hero(
-        tag: widget.heroTag,
-        flightShuttleBuilder: (_, animation, __, fromCtx, ___) {
-          final curved = CurvedAnimation(
-            parent: animation,
+    final mascotWidget = ValueListenableBuilder<bool>(
+      valueListenable: MascotChangeNotifier.instance.isStudioOpen,
+      builder: (context, studioOpen, _) {
+        return TickerMode(
+          enabled: !studioOpen,
+          child: AnimatedScale(
+            scale: _pressed ? 0.91 : 1.0,
+            duration: AppDurations.short3,
             curve: AppDurations.standard,
-          );
-          return ScaleTransition(
-            scale: Tween<double>(begin: 1.0, end: 0.88).animate(curved),
-            child: fromCtx.widget,
-          );
-        },
-        child: mascotWidget,
-      );
-    }
+            child: _wrapHero(
+              MascotOrb3D(
+                style: style,
+                size: widget.size,
+                interactiveTilt: true,
+                showShadow: true,
+                showOrbitRing: false,
+                burstTrigger: _burstCount,
+              ),
+              style,
+              isBust: false,
+            ),
+          ),
+        );
+      },
+    );
 
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.bottomRight,
       children: [
-        // Floating theme-aware speech bubble
         if (widget.showSpeechBubble)
           Positioned(
             bottom: widget.size * 1.24,
@@ -2110,7 +2303,7 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
                       border: Border.all(color: accent.withValues(alpha: 0.35)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.10),
+                          color: Colors.black.withValues(alpha: 0.12),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -2140,53 +2333,23 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
             ),
           ),
 
-        // Interactive Freestanding 3D Sculpted Companion
-        GestureDetector(
-          onLongPress: _openSwitcher,
-          onDoubleTap: _openSwitcher,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            setState(() => _burstCount++);
-            if (widget.showSpeechBubble) _showGreeting();
-            widget.onTap?.call();
-          },
-          child: mascotWidget,
-        ),
-
-        // Discoverable compact switcher badge
-        if (widget.showSwitcherBadge)
-          Positioned(
-            bottom: 2,
-            left: -2,
-            child: Tooltip(
-              message: 'Change 3D companion',
-              child: Material(
-                color: scheme.surfaceContainerLowest,
-                elevation: 2,
-                shape: CircleBorder(
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.65),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _openSwitcher,
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Icon(
-                      Icons.swap_horiz_rounded,
-                      size: 14,
-                      color: accent,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        // Instant tap (zero double-tap delay!), long-press opens companion studio.
+        Semantics(
+          button: true,
+          label: 'Open PetConnect AI assistant. Long press to change companion.',
+          child: GestureDetector(
+            onLongPress: _openSwitcher,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              setState(() => _burstCount++);
+              widget.onTap?.call();
+            },
+            child: mascotWidget,
           ),
+        ),
       ],
     );
   }

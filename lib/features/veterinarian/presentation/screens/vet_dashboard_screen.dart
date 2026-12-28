@@ -77,7 +77,7 @@ class VetDashboardScreen extends ConsumerWidget {
           ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => context.push(RoutePaths.vetProfile),
+            onPressed: () => context.go(RoutePaths.vetProfile),
             tooltip: 'Vet Profile',
           ),
           IconButton(

@@ -15,6 +15,8 @@ import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_prov
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/widgets.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/avatar/user_avatar.dart';
+import 'package:petconnect_ai/shared/widgets/states/error_view.dart';
+import 'package:petconnect_ai/shared/widgets/states/skeleton_loader.dart';
 
 /// The Pet Owner **My Pets** list — the portal's pet roster.
 class MyPetsListScreen extends ConsumerWidget {
@@ -47,7 +49,7 @@ class MyPetsListScreen extends ConsumerWidget {
           icon: Icons.smart_toy,
           tooltip: 'AI Assistant',
           color: scheme.primary,
-          onPressed: () => context.goNamed(RouteNames.ownerAiAssistant),
+          onPressed: () => context.pushNamed(RouteNames.ownerAiAssistant),
         ),
       ],
     );
@@ -55,8 +57,7 @@ class MyPetsListScreen extends ConsumerWidget {
     // Clear the glass chrome: below the app bar (which extends behind the
     // status bar) and above the floating nav bar + FAB.
     final topPad = context.viewPadding.top + appBar.preferredSize.height;
-    final bottomPad =
-        context.viewPadding.bottom + AppSpacing.xxl * 2 + AppSpacing.md;
+    final bottomPad = AppSpacing.bottomNavScrollInset(context);
 
     return OwnerScaffold(
       currentTab: OwnerTab.pets,
@@ -66,13 +67,20 @@ class MyPetsListScreen extends ConsumerWidget {
         tooltip: 'Add Pet',
         onPressed: () => context.goNamed(RouteNames.ownerPetAdd),
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          margin,
-          topPad + AppSpacing.md,
-          margin,
-          bottomPad,
-        ),
+      body: RefreshIndicator(
+        edgeOffset: topPad,
+        onRefresh: () async {
+          ref.invalidate(petsProvider);
+          await ref.read(petsProvider.future).catchError((_) => <Pet>[]);
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            margin,
+            topPad + AppSpacing.md,
+            margin,
+            bottomPad,
+          ),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -135,17 +143,19 @@ class MyPetsListScreen extends ConsumerWidget {
                       onMore: (pet) => _showPetActionMenu(context, ref, pet),
                     );
                   },
-                  loading: () => const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(AppSpacing.xl),
-                      child: CircularProgressIndicator(),
-                    ),
+                  loading: () => const Column(
+                    children: [
+                      SkeletonLoader(height: 112),
+                      SizedBox(height: AppSpacing.md),
+                      SkeletonLoader(height: 112),
+                      SizedBox(height: AppSpacing.md),
+                      SkeletonLoader(height: 112),
+                    ],
                   ),
-                  error: (err, _) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Text('Failed to load pets: $err'),
-                    ),
+                  error: (_, __) => ErrorView(
+                    message:
+                        'Unable to load your companions. Please try again.',
+                    onRetry: () => ref.invalidate(petsProvider),
                   ),
                 ),
               ],
@@ -153,6 +163,7 @@ class MyPetsListScreen extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -403,10 +414,7 @@ class _PetCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PetCardImage(
-                imageUrl: pet.imageUrl ?? '',
-                health: health,
-              ),
+              _PetCardImage(imageUrl: pet.imageUrl ?? '', health: health),
               Padding(
                 padding: AppSpacing.cardPaddingPremium,
                 child: Column(
@@ -663,11 +671,11 @@ enum _PetHealth {
 
   /// Semantic badge tint matching Home Dashboard & Health Passport.
   Color color(ColorScheme scheme) => switch (this) {
-        _PetHealth.healthy => scheme.primary,
-        _PetHealth.boosterDue || _PetHealth.underCare => scheme.tertiary,
-        _PetHealth.attention => scheme.error,
-        _PetHealth.setupNeeded => scheme.secondary,
-      };
+    _PetHealth.healthy => scheme.primary,
+    _PetHealth.boosterDue || _PetHealth.underCare => scheme.tertiary,
+    _PetHealth.attention => scheme.error,
+    _PetHealth.setupNeeded => scheme.secondary,
+  };
 }
 
 /// A single collar / activity status chip on a pet card.

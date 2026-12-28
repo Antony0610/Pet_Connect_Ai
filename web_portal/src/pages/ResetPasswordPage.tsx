@@ -1,19 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  KeyRound, 
-  Eye, 
-  EyeOff, 
-  CheckCircle2, 
-  AlertCircle, 
-  ArrowLeft, 
-  Mail
+import {
+  KeyRound,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
+  Mail,
+  Loader2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
+import { AppDownloadBanner } from '../components/AppDownloadBanner';
 
 interface ResetPasswordPageProps {
   navigate: (route: string) => void;
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }) => {
   const [mode, setMode] = useState<'update' | 'request'>('request');
@@ -22,13 +26,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  
+
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isUpdated, setIsUpdated] = useState(false);
 
-  // Check for Supabase recovery event and scrub tokens from URL/history immediately
   useEffect(() => {
     let active = true;
     const hash = window.location.hash;
@@ -46,15 +49,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
       }
     };
 
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (event) => {
-        if (!active) return;
-        if (event === 'PASSWORD_RECOVERY') {
-          setMode('update');
-          scrubUrl();
-        }
-      },
-    );
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setMode('update');
+        scrubUrl();
+      }
+    });
 
     supabase.auth
       .getSession()
@@ -73,7 +74,6 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
     };
   }, []);
 
-  // Calculate password strength
   const getPasswordStrength = (pass: string) => {
     if (!pass) return { score: 0, label: '', color: 'transparent' };
     let score = 0;
@@ -83,21 +83,22 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
     if (/[0-9]/.test(pass)) score++;
     if (/[^A-Za-z0-9]/.test(pass)) score++;
 
-    if (score <= 2) return { score, label: 'Weak', color: '#EF4444' };
-    if (score <= 4) return { score, label: 'Moderate', color: '#F59E0B' };
+    if (score <= 2) return { score, label: 'Weak', color: 'var(--danger)' };
+    if (score <= 4) return { score, label: 'Moderate', color: 'var(--accent-amber)' };
     return { score, label: 'Strong', color: 'var(--primary)' };
   };
 
   const strength = getPasswordStrength(newPassword);
+  const passwordsMismatch =
+    confirmPassword.length > 0 && newPassword !== confirmPassword;
 
-  // Handle requesting a new reset link
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
 
     const trimmed = email.trim();
-    if (!trimmed || !trimmed.includes('@')) {
+    if (!EMAIL_RE.test(trimmed)) {
       setErrorMsg('Please enter a valid email address.');
       return;
     }
@@ -113,17 +114,16 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
         setErrorMsg('Unable to send a reset email right now. Please try again later.');
       } else {
         setSuccessMsg(
-          'If an account exists for that email address, a password reset link has been sent. Please check your inbox and spam folder.',
+          'If an account exists for that email address, a password reset link has been sent. Check your inbox and spam folder.',
         );
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'An unexpected error occurred. Please try again.');
+      setErrorMsg(err?.message || 'An unexpected error occurred. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle submitting new password
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -151,269 +151,263 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
         setIsUpdated(true);
         try {
           confetti({
-            particleCount: 100,
-            spread: 80,
+            particleCount: 90,
+            spread: 76,
             origin: { y: 0.6 },
             disableForReducedMotion: true,
             colors: ['#0F4C3A', '#9A6F22', '#5CC4A0', '#FCFBF7'],
           });
-        } catch (_) {}
+        } catch {
+          // Non-fatal celebration failure
+        }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to update password. Your recovery link may have expired.');
+      setErrorMsg(
+        err?.message || 'Failed to update password. Your recovery link may have expired.',
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: '580px', margin: '0 auto', padding: '40px 20px 80px' }}>
-      {/* Back button */}
+    <div className="page-shell-narrow" style={{ maxWidth: '580px' }}>
       <button
+        type="button"
         onClick={() => navigate('home')}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '8px 16px',
-          borderRadius: '8px',
-          backgroundColor: 'var(--bg-inset)',
-          border: '1px solid var(--border-subtle)',
-          color: 'var(--text-secondary)',
-          cursor: 'pointer',
-          fontSize: '0.88rem',
-          fontWeight: 600,
-          marginBottom: '28px',
-        }}
+        className="btn-secondary"
+        style={{ padding: '8px 14px', minHeight: '40px', fontSize: '0.86rem', marginBottom: '22px' }}
       >
         <ArrowLeft size={16} />
-        <span>Return to Platform</span>
+        <span>Return to Overview</span>
       </button>
 
-      {/* Main Glass Panel */}
-      <div 
-        className="glass-panel"
-        style={{
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-medium)',
-          boxShadow: 'var(--shadow-lg)',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="glass-panel">
         {/* Header Ribbon */}
-        <div 
+        <div
           style={{
-            padding: '24px 30px',
-            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            padding: '22px 24px',
+            backgroundColor: 'var(--primary-subtle)',
             borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             gap: '14px',
           }}
         >
-          <div 
+          <div
             style={{
-              width: '48px',
-              height: '48px',
+              width: '46px',
+              height: '46px',
               borderRadius: '12px',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid color-mix(in srgb, var(--primary) 30%, transparent)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: 'var(--primary)',
+              flexShrink: 0,
             }}
           >
-            <KeyRound size={24} />
+            <KeyRound size={22} aria-hidden="true" />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0 }}>
-                {mode === 'update' ? 'Set New Password' : 'Reset Your Password'}
-              </h2>
-            </div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', margin: '4px 0 0' }}>
-              {mode === 'update' 
-                ? 'Create a strong, secure password for your PetConnect AI account.' 
-                : 'Recover access to your PetConnect AI profile and companions.'}
+            <h1 style={{ fontSize: '1.35rem', fontWeight: 600, margin: 0 }}>
+              {mode === 'update' ? 'Set New Password' : 'Reset Your Password'}
+            </h1>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: '4px' }}>
+              {mode === 'update'
+                ? 'Choose a strong password for your PetConnect AI account.'
+                : 'Recover access to your PetConnect AI mobile app profile.'}
             </p>
           </div>
         </div>
 
         {/* Form Body */}
-        <div style={{ padding: '30px' }}>
-          {/* Error Notice */}
+        <div style={{ padding: 'clamp(20px, 4vw, 28px)' }}>
           {errorMsg && (
-            <div 
+            <div
+              role="alert"
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '10px',
                 padding: '14px 16px',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                color: '#F87171',
+                backgroundColor: 'var(--danger-subtle)',
+                border: '1px solid color-mix(in srgb, var(--danger) 40%, transparent)',
+                color: 'var(--danger)',
                 fontSize: '0.88rem',
-                marginBottom: '20px',
+                marginBottom: '18px',
               }}
             >
-              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
               <div>
-                <div style={{ fontWeight: 700 }}>Security Notice</div>
-                <div style={{ marginTop: '2px' }}>{errorMsg}</div>
+                <div style={{ fontWeight: 700 }}>Notice</div>
+                <div style={{ marginTop: '2px', color: 'var(--text-primary)' }}>{errorMsg}</div>
                 {mode === 'update' && (
                   <button
+                    type="button"
                     onClick={() => {
                       setMode('request');
                       setErrorMsg(null);
                     }}
                     style={{
                       marginTop: '8px',
-                      background: 'none',
-                      border: 'none',
+                      minHeight: '32px',
                       color: 'var(--primary)',
                       fontSize: '0.84rem',
                       fontWeight: 700,
-                      cursor: 'pointer',
-                      padding: 0,
                       textDecoration: 'underline',
                     }}
                   >
-                    Click here to request a new reset link
+                    Request a new reset link
                   </button>
                 )}
               </div>
             </div>
           )}
 
-          {/* Success Notice for Request Mode */}
           {successMsg && (
-            <div 
+            <div
+              role="status"
+              aria-live="polite"
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '10px',
-                padding: '16px',
+                padding: '14px 16px',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                backgroundColor: 'var(--primary-subtle)',
+                border: '1px solid color-mix(in srgb, var(--primary) 34%, transparent)',
                 color: 'var(--primary)',
-                fontSize: '0.9rem',
-                lineHeight: '1.5',
-                marginBottom: '20px',
+                fontSize: '0.88rem',
+                lineHeight: 1.5,
+                marginBottom: '18px',
               }}
             >
-              <CheckCircle2 size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
               <div>
-                <div style={{ fontWeight: 800 }}>Reset Email Dispatched!</div>
-                <div style={{ marginTop: '4px', color: 'var(--text-secondary)' }}>{successMsg}</div>
+                <div style={{ fontWeight: 700 }}>Request Received</div>
+                <div style={{ marginTop: '3px', color: 'var(--text-secondary)' }}>{successMsg}</div>
               </div>
             </div>
           )}
 
-          {/* State 1: Password Updated Success */}
           {isUpdated ? (
-            <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              <div 
+            <div style={{ textAlign: 'center', padding: '12px 0' }} role="status">
+              <div
                 style={{
-                  width: '64px',
-                  height: '64px',
+                  width: '60px',
+                  height: '60px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                  backgroundColor: 'var(--primary-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  margin: '0 auto 18px',
+                  margin: '0 auto 16px',
                   color: 'var(--primary)',
                 }}
               >
-                <CheckCircle2 size={36} />
+                <CheckCircle2 size={32} aria-hidden="true" />
               </div>
-              <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '8px' }}>
-                Password Updated Successfully!
-              </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem', lineHeight: '1.6', marginBottom: '28px' }}>
-                Your account credentials have been securely updated in PetConnect AI. You can now sign in with your new password on the mobile app or web platform.
-              </p>
-              <button
-                onClick={() => navigate('home')}
+              <h2 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '8px' }}>
+                Password Updated
+              </h2>
+              <p
                 style={{
-                  padding: '14px 28px',
-                  borderRadius: '10px',
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  fontWeight: 800,
-                  fontSize: '0.96rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                  color: 'var(--text-secondary)',
+                  fontSize: '0.94rem',
+                  lineHeight: 1.6,
+                  marginBottom: '22px',
                 }}
               >
-                Go to PetConnect AI Platform
+                Your credentials have been updated. You can now sign in with your new password in the PetConnect AI mobile app.
+              </p>
+              <button type="button" onClick={() => navigate('home')} className="btn-primary">
+                Return to Overview
               </button>
             </div>
           ) : mode === 'update' ? (
-            /* State 2: Enter New Password Form */
             <form onSubmit={handleUpdatePassword}>
-              <div style={{ marginBottom: '18px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+              <div style={{ marginBottom: '16px' }}>
+                <label
+                  htmlFor="reset-new-password"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
                   New Password *
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
+                    id="reset-new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     placeholder="Enter at least 8 characters"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 44px 12px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-inset)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.94rem',
-                      fontFamily: 'inherit',
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
                     }}
+                    className="field-input"
+                    style={{ paddingRight: '46px' }}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
                     style={{
                       position: 'absolute',
-                      right: '12px',
+                      right: '4px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '8px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '4px',
                     }}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
 
-                {/* Password Strength Meter */}
                 {newPassword.length > 0 && (
                   <div style={{ marginTop: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
-                      <span style={{ color: 'var(--text-muted)' }}>Strength:</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: '0.76rem',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      <span style={{ color: 'var(--text-muted)' }}>Strength</span>
                       <span style={{ color: strength.color, fontWeight: 700 }}>{strength.label}</span>
                     </div>
-                    <div style={{ height: '4px', backgroundColor: 'var(--bg-surface-elevated)', borderRadius: '2px', overflow: 'hidden' }}>
-                      <div 
+                    <div
+                      style={{
+                        height: '5px',
+                        backgroundColor: 'var(--bg-surface-active)',
+                        borderRadius: '3px',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
                         style={{
                           height: '100%',
                           width: `${(strength.score / 5) * 100}%`,
                           backgroundColor: strength.color,
-                          transition: 'all 0.3s ease',
+                          transition: 'width 0.28s ease, background-color 0.28s ease',
                         }}
                       />
                     </div>
@@ -421,135 +415,162 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                 )}
               </div>
 
-              <div style={{ marginBottom: '24px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+              <div style={{ marginBottom: '22px' }}>
+                <label
+                  htmlFor="reset-confirm-password"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
                   Confirm New Password *
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
+                    id="reset-confirm-password"
                     type={showConfirm ? 'text' : 'password'}
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     placeholder="Re-enter your new password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 44px 12px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-inset)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.94rem',
-                      fontFamily: 'inherit',
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
                     }}
+                    aria-invalid={passwordsMismatch}
+                    className="field-input"
+                    style={{ paddingRight: '46px' }}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowConfirm(!showConfirm)}
+                    onClick={() => setShowConfirm((v) => !v)}
                     aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
                     aria-pressed={showConfirm}
                     style={{
                       position: 'absolute',
-                      right: '12px',
+                      right: '4px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '8px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '4px',
                     }}
                   >
                     {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {passwordsMismatch && (
+                  <p
+                    role="alert"
+                    style={{
+                      color: 'var(--danger)',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      marginTop: '5px',
+                    }}
+                  >
+                    Passwords do not match yet.
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={loading}
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '10px',
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  fontWeight: 800,
-                  fontSize: '0.98rem',
-                  border: 'none',
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                  opacity: loading ? 0.7 : 1,
-                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
-                }}
+                disabled={loading || passwordsMismatch}
+                className="btn-primary"
+                style={{ width: '100%', padding: '13px' }}
               >
-                {loading ? 'Updating Credentials...' : 'Save & Secure New Password'}
+                {loading ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Updating Credentials...</span>
+                  </>
+                ) : (
+                  <span>Save New Password</span>
+                )}
               </button>
             </form>
           ) : (
-            /* State 3: Request Reset Link Form */
             <form onSubmit={handleRequestReset}>
-              <div style={{ marginBottom: '22px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+              <div style={{ marginBottom: '20px' }}>
+                <label
+                  htmlFor="reset-email"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
                   Account Email Address *
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
+                    id="reset-email"
                     type="email"
                     required
+                    autoComplete="email"
                     placeholder="you@example.com"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px 12px 42px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-inset)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.94rem',
-                      fontFamily: 'inherit',
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
                     }}
+                    className="field-input"
+                    style={{ paddingLeft: '42px' }}
                   />
-                  <Mail 
-                    size={18} 
+                  <Mail
+                    size={18}
+                    aria-hidden="true"
                     style={{
                       position: 'absolute',
                       left: '14px',
                       top: '50%',
                       transform: 'translateY(-50%)',
                       color: 'var(--text-muted)',
-                    }} 
+                      pointerEvents: 'none',
+                    }}
                   />
                 </div>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '6px' }}>
-                  We will send a one-time cryptographic reset link valid for 1 hour.
+                  We&apos;ll send a one-time recovery link to your registered email address.
                 </p>
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '10px',
-                  background: 'var(--btn-primary-bg)',
-                  color: 'var(--btn-primary-text)',
-                  fontWeight: 800,
-                  fontSize: '0.98rem',
-                  border: 'none',
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                  opacity: loading ? 0.7 : 1,
-                  boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
-                }}
+                className="btn-primary"
+                style={{ width: '100%', padding: '13px' }}
               >
-                {loading ? 'Sending Request...' : 'Send Secure Reset Link'}
+                {loading ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Sending Request...</span>
+                  </>
+                ) : (
+                  <span>Send Secure Reset Link</span>
+                )}
               </button>
             </form>
           )}
         </div>
       </div>
+
+      <AppDownloadBanner
+        compact
+        title="Sign in on the PetConnect AI Android app"
+        description="Account dashboards live in the mobile app — web links handle QR passes, registry checks, and password recovery."
+      />
     </div>
   );
 };

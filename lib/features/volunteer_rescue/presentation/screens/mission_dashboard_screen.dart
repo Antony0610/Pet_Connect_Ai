@@ -94,7 +94,7 @@ class _MissionDashboardScreenState
           ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => context.push(RoutePaths.rescueProfile),
+            onPressed: () => context.go(RoutePaths.rescueProfile),
             tooltip: 'Responder Profile',
           ),
         ],

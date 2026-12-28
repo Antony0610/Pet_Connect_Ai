@@ -6,10 +6,12 @@ import {
   AlertTriangle,
   CheckCircle,
   ArrowLeft,
-  Navigation
+  Navigation,
+  Loader2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { EmergencyPetDossier } from '../types';
+import { AppDownloadBanner } from '../components/AppDownloadBanner';
 
 interface EmergencyPageProps {
   navigate: (route: string) => void;
@@ -20,7 +22,8 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
   const [isDemo, setIsDemo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [locationSent, setLocationSent] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationOpened, setLocationOpened] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -42,6 +45,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
 
       setErrorMsg(null);
       setStatusNotice(null);
+      setLocationOpened(false);
       setImgFailed(false);
       setLoading(true);
 
@@ -49,7 +53,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
         if (!active) return;
         setIsDemo(true);
         setDossier({
-          id: 'DEMO-BUDDY-8291',
+          id: 'DEMO-TAG-001',
           name: 'Buddy (Demo Sample)',
           species: 'Dog',
           breed: 'Golden Retriever',
@@ -72,13 +76,13 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
       if (!petId) {
         if (!active) return;
         setDossier(null);
-        setErrorMsg('No pet ID was provided in this emergency pass link. Please scan the pet’s collar QR tag directly.');
+        setErrorMsg(
+          'No pet ID was provided in this emergency pass link. Please scan the pet’s collar QR tag directly.',
+        );
         setLoading(false);
         return;
       }
 
-      // Strictly use the scoped SECURITY DEFINER RPC (no direct anon table join,
-      // no dummy fallback that could display wrong medical allergies to rescuers).
       (async () => {
         try {
           const { data, error } = await supabase.rpc('get_emergency_pet_dossier', {
@@ -88,7 +92,9 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
           if (!active) return;
           if (error || !data || !data.id) {
             setDossier(null);
-            setErrorMsg('This emergency pass could not be verified or found. Please contact a local veterinarian or animal rescue service if the pet needs urgent help.');
+            setErrorMsg(
+              'This emergency pass could not be verified or found. Please contact a local veterinarian or animal rescue service if the pet needs urgent help.',
+            );
             return;
           }
 
@@ -102,15 +108,24 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
             microchip_id: data.microchip_id || 'Not recorded',
             health_status: data.health_status || 'Not recorded',
             allergies: Array.isArray(data.allergies) ? data.allergies : [],
-            chronic_conditions: Array.isArray(data.chronic_conditions) ? data.chronic_conditions : [],
-            image_url: typeof data.image_url === 'string' && /^https?:\/\//i.test(data.image_url) ? data.image_url : '',
-            emergency_contact_name: data.owner_name || data.emergency_contact_name || 'Verified Guardian',
-            emergency_contact_phone: data.owner_phone || data.emergency_contact_phone || 'Not shared publicly',
+            chronic_conditions: Array.isArray(data.chronic_conditions)
+              ? data.chronic_conditions
+              : [],
+            image_url:
+              typeof data.image_url === 'string' && /^https?:\/\//i.test(data.image_url)
+                ? data.image_url
+                : '',
+            emergency_contact_name:
+              data.owner_name || data.emergency_contact_name || 'Guardian',
+            emergency_contact_phone:
+              data.owner_phone || data.emergency_contact_phone || 'Not shared publicly',
             owner_city: data.owner_city || 'Not specified',
           });
         } catch {
           if (!active) return;
-          setErrorMsg('Unable to reach PetConnect right now. Please retry in a moment or take the pet to the nearest veterinary clinic.');
+          setErrorMsg(
+            'Unable to reach PetConnect right now. Please retry in a moment or take the pet to the nearest veterinary clinic.',
+          );
         } finally {
           if (active) setLoading(false);
         }
@@ -140,7 +155,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
   };
 
   const handleShareLocation = () => {
-    if (!dossier) return;
+    if (!dossier || locating) return;
     setStatusNotice(null);
     const waDigits = normalizePhoneForWhatsApp(dossier.emergency_contact_phone);
     if (!waDigits) {
@@ -148,167 +163,214 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
       return;
     }
     if (!navigator.geolocation) {
-      setStatusNotice('Geolocation is unavailable on this device. Please call or message the guardian directly.');
+      setStatusNotice(
+        'Geolocation is unavailable on this device. Please call or message the guardian directly.',
+      );
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setLocating(false);
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         const mapLink = `https://maps.google.com/?q=${lat},${lon}`;
-        const message = encodeURIComponent(`FOUND YOUR PET: I just scanned ${dossier.name}'s collar pass! Here is my current GPS location: ${mapLink}`);
-        window.open(`https://wa.me/${waDigits}?text=${message}`, '_blank', 'noopener,noreferrer');
-        setLocationSent(true);
+        const message = encodeURIComponent(
+          `FOUND YOUR PET: I just scanned ${dossier.name}'s collar pass! Here is my current GPS location: ${mapLink}`,
+        );
+        const popup = window.open(
+          `https://wa.me/${waDigits}?text=${message}`,
+          '_blank',
+          'noopener,noreferrer',
+        );
+        if (popup) {
+          setLocationOpened(true);
+          setStatusNotice('WhatsApp opened with your location link. Press Send to notify the guardian.');
+        } else {
+          setStatusNotice(
+            'Your browser blocked the WhatsApp window. Please allow popups or tap WhatsApp Message above.',
+          );
+        }
       },
       () => {
-        setStatusNotice('Location access was not granted. Please call or message the guardian directly.');
-      }
+        setLocating(false);
+        setStatusNotice(
+          'Location access was not granted or timed out. Please call or message the guardian directly.',
+        );
+      },
+      { timeout: 10000, maximumAge: 60000 },
     );
   };
 
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => navigate('home')}
+      className="btn-secondary"
+      style={{
+        padding: '8px 14px',
+        minHeight: '40px',
+        fontSize: '0.86rem',
+        marginBottom: '20px',
+      }}
+    >
+      <ArrowLeft size={16} />
+      <span>Return to Overview</span>
+    </button>
+  );
+
   if (loading) {
     return (
-      <div style={{ maxWidth: '780px', margin: '0 auto', padding: '80px 20px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        Loading verified emergency pass...
+      <div className="page-shell-narrow" style={{ maxWidth: '780px' }} aria-busy="true">
+        <div className="skeleton-shimmer" style={{ width: '160px', height: '38px', borderRadius: '10px', marginBottom: '20px' }} />
+        <div className="skeleton-shimmer" style={{ width: '100%', height: '72px', borderRadius: '12px', marginBottom: '20px' }} />
+        <div className="glass-panel" style={{ padding: '28px' }}>
+          <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginBottom: '24px' }}>
+            <div className="skeleton-shimmer" style={{ width: '96px', height: '96px', borderRadius: '50%', flexShrink: 0 }} />
+            <div style={{ flex: 1 }}>
+              <div className="skeleton-shimmer" style={{ width: '55%', height: '30px', marginBottom: '10px' }} />
+              <div className="skeleton-shimmer" style={{ width: '40%', height: '16px' }} />
+            </div>
+          </div>
+          <div className="skeleton-shimmer" style={{ height: '84px', borderRadius: '12px', marginBottom: '16px' }} />
+          <div className="skeleton-shimmer" style={{ height: '64px', borderRadius: '12px' }} />
+        </div>
       </div>
     );
   }
 
   if (errorMsg || !dossier) {
     return (
-      <div style={{ maxWidth: '640px', margin: '0 auto', padding: '60px 20px' }}>
-        <button
-          onClick={() => navigate('home')}
+      <div className="page-shell-narrow" style={{ maxWidth: '640px' }}>
+        {backButton}
+        <div
+          className="flat-card"
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: 'var(--text-secondary)',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            marginBottom: '20px',
+            padding: '28px',
+            borderColor: 'color-mix(in srgb, var(--danger) 42%, transparent)',
           }}
         >
-          <ArrowLeft size={16} />
-          <span>Return to Platform</span>
-        </button>
-        <div className="flat-card" style={{ padding: '32px', borderColor: 'rgba(239, 68, 68, 0.4)' }}>
-          <h2 style={{ color: 'var(--danger)', marginBottom: '10px', fontSize: '1.25rem' }}>
+          <h1 style={{ color: 'var(--danger)', marginBottom: '10px', fontSize: '1.35rem', fontWeight: 600 }}>
             Emergency Pass Unavailable
-          </h2>
+          </h1>
           <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             {errorMsg || 'Record not found.'}
           </p>
         </div>
+
+        <AppDownloadBanner
+          title="Protect your companion with a scannable Health Pass"
+          description="Create emergency QR collar tags with allergies, vaccine status, and guardian contact inside PetConnect AI."
+        />
       </div>
     );
   }
 
   const dialPhone = normalizePhoneForDial(dossier.emergency_contact_phone);
   const waDigits = normalizePhoneForWhatsApp(dossier.emergency_contact_phone);
+  const hasRecordedMicrochip =
+    !isDemo && dossier.microchip_id && dossier.microchip_id !== 'Not recorded';
   const formattedHealthStatus = dossier.health_status
     ? dossier.health_status.charAt(0).toUpperCase() + dossier.health_status.slice(1)
     : 'Not recorded';
 
   return (
-    <div style={{ maxWidth: '780px', margin: '0 auto', padding: '32px 20px 80px' }}>
+    <div className="page-shell-narrow" style={{ maxWidth: '780px' }}>
       {isDemo && (
-        <div style={{ padding: '10px 14px', marginBottom: '16px', borderRadius: '8px', backgroundColor: 'var(--accent-amber-subtle)', border: '1px solid var(--accent-amber)', color: 'var(--accent-amber)', fontSize: '0.82rem', fontWeight: 700 }}>
+        <div
+          role="note"
+          style={{
+            padding: '10px 14px',
+            marginBottom: '16px',
+            borderRadius: '10px',
+            backgroundColor: 'var(--accent-amber-subtle)',
+            border: '1px solid var(--accent-amber)',
+            color: 'var(--accent-amber)',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+          }}
+        >
           DEMO PREVIEW — Sample emergency dossier. Do not rely on these allergies for real medical care.
         </div>
       )}
-      {/* Back Button */}
-      <button
-        onClick={() => navigate('home')}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          color: 'var(--text-secondary)',
-          fontSize: '0.88rem',
-          fontWeight: 600,
-          marginBottom: '20px',
-        }}
-      >
-        <ArrowLeft size={16} />
-        <span>Return to Platform</span>
-      </button>
+
+      {backButton}
 
       {/* SOS Alert Banner */}
       <div
         style={{
-          padding: '16px 20px',
+          padding: '14px 18px',
           borderRadius: 'var(--radius-md)',
-          backgroundColor: 'rgba(239, 68, 68, 0.15)',
-          border: '1px solid rgba(239, 68, 68, 0.45)',
+          backgroundColor: 'var(--danger-subtle)',
+          border: '1px solid color-mix(in srgb, var(--danger) 40%, transparent)',
           display: 'flex',
           alignItems: 'center',
-          gap: '16px',
-          marginBottom: '24px',
+          gap: '14px',
+          marginBottom: '20px',
         }}
       >
-        <div
-          style={{
-            width: '12px',
-            height: '12px',
-            borderRadius: '50%',
-            backgroundColor: '#EF4444',
-            boxShadow: '0 0 12px #EF4444',
-            animation: 'pulseGlow 1.5s infinite',
-            flexShrink: 0,
-          }}
-        />
+        <span className="live-beacon danger" aria-hidden="true" />
         <div>
-          <div style={{ color: 'var(--danger)', fontWeight: 700, fontSize: '0.96rem', letterSpacing: '0.02em' }}>
-            VERIFIED EMERGENCY CLINICAL PASS ACTIVE
+          <div
+            style={{
+              color: 'var(--danger)',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              letterSpacing: '0.03em',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            {isDemo ? 'SIMULATED EMERGENCY PASS' : 'EMERGENCY CLINICAL PASS ACTIVE'}
           </div>
-          <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
-            If you have found this pet, please immediately call or send your location to the verified guardian below.
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginTop: '2px' }}>
+            {isDemo
+              ? 'Previewing how a rescuer views allergies and guardian actions after scanning a collar QR.'
+              : 'If you have found this pet, please call or send your location to the guardian below.'}
           </div>
         </div>
       </div>
 
-      {/* Main Dossier Bento Card */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: '32px',
-          position: 'relative',
-          overflow: 'hidden',
-          marginBottom: '24px',
-        }}
-      >
+      {/* Main Dossier Card */}
+      <div className="glass-panel" style={{ padding: 'clamp(20px, 4vw, 30px)', marginBottom: '20px' }}>
         {/* Header Profile */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center', marginBottom: '28px' }}>
-          <div style={{ position: 'relative' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '20px',
+            alignItems: 'center',
+            marginBottom: '24px',
+          }}
+        >
+          <div style={{ position: 'relative', flexShrink: 0 }}>
             {dossier.image_url && !imgFailed ? (
               <img
                 src={dossier.image_url}
                 alt={dossier.name}
                 style={{
-                  width: '110px',
-                  height: '110px',
+                  width: '104px',
+                  height: '104px',
                   borderRadius: '50%',
                   objectFit: 'cover',
-                  border: '4px solid var(--primary)',
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)',
+                  border: '3px solid var(--primary)',
+                  boxShadow: 'var(--shadow-md)',
                 }}
                 onError={() => setImgFailed(true)}
               />
             ) : (
               <div
-                aria-label={`${dossier.name} placeholder`}
+                aria-label={`${dossier.name} avatar placeholder`}
                 style={{
-                  width: '110px',
-                  height: '110px',
+                  width: '104px',
+                  height: '104px',
                   borderRadius: '50%',
                   backgroundColor: 'var(--bg-inset)',
-                  border: '4px solid var(--primary)',
+                  border: '3px solid var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: 'var(--primary)',
-                  fontSize: '2.2rem',
+                  fontSize: '2.1rem',
                   fontFamily: 'var(--font-display)',
                   fontWeight: 600,
                 }}
@@ -316,97 +378,135 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
                 {dossier.name.charAt(0).toUpperCase()}
               </div>
             )}
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '4px',
-                right: '4px',
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--primary)',
-                border: '2px solid #080A10',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              title="Registered & Microchipped"
-            >
-              <CheckCircle size={14} color="#FFFFFF" />
-            </div>
+            {hasRecordedMicrochip && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: '2px',
+                  right: '2px',
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--primary)',
+                  border: '2px solid var(--bg-surface)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="Microchip recorded"
+              >
+                <CheckCircle size={14} color="var(--on-primary)" />
+              </div>
+            )}
           </div>
 
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-              <h1 style={{ fontSize: '2rem', fontWeight: 900 }}>{dossier.name}</h1>
-              <span style={{
-                fontSize: '0.72rem',
-                fontFamily: 'var(--font-mono)',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: 'rgba(16, 185, 129, 0.18)',
-                color: 'var(--primary)',
-                fontWeight: 700,
-                border: '1px solid rgba(16, 185, 129, 0.4)',
-              }}>
-                {dossier.species.toUpperCase()}
-              </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginBottom: '6px',
+              }}
+            >
+              <h1 style={{ fontSize: 'clamp(1.6rem, 3.5vw, 2.15rem)', fontWeight: 600 }}>
+                {dossier.name}
+              </h1>
+              <span className="pill-badge success">{dossier.species.toUpperCase()}</span>
             </div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.96rem', marginBottom: '8px' }}>
-              {dossier.breed} • {dossier.gender} {dossier.weight_kg ? `• ${dossier.weight_kg} kg` : ''}
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem', marginBottom: '6px' }}>
+              {dossier.breed} · {dossier.gender}
+              {dossier.weight_kg ? ` · ${dossier.weight_kg} kg` : ''}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              <MapPin size={14} color="var(--primary)" />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '0.82rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <MapPin size={14} color="var(--primary)" aria-hidden="true" />
               <span>Registered Territory: {dossier.owner_city}</span>
             </div>
           </div>
         </div>
 
-        {/* Critical Allergies & Medical Warnings */}
+        {/* Critical Allergies */}
         <div
           style={{
-            padding: '18px 20px',
+            padding: '16px 18px',
             borderRadius: '12px',
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.35)',
-            marginBottom: '24px',
+            backgroundColor: 'var(--danger-subtle)',
+            border: '1px solid color-mix(in srgb, var(--danger) 38%, transparent)',
+            marginBottom: '18px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#F87171', fontWeight: 800, fontSize: '0.86rem', marginBottom: '8px' }}>
-            <AlertTriangle size={16} />
-            <span>CRITICAL MEDICAL & DRUG ALLERGIES</span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              color: 'var(--danger)',
+              fontWeight: 700,
+              fontSize: '0.84rem',
+              fontFamily: 'var(--font-mono)',
+              marginBottom: '8px',
+            }}
+          >
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>CRITICAL MEDICAL &amp; DRUG ALLERGIES</span>
           </div>
-          <div style={{ color: 'var(--text-primary)', fontSize: '0.9rem', lineHeight: '1.5' }}>
+          <div style={{ color: 'var(--text-primary)', fontSize: '0.9rem', lineHeight: 1.55 }}>
             {dossier.allergies && dossier.allergies.length > 0 ? (
               <ul style={{ paddingLeft: '20px' }}>
                 {dossier.allergies.map((alg, i) => (
-                  <li key={i} style={{ marginBottom: '4px' }}>{alg}</li>
+                  <li key={i} style={{ marginBottom: '4px' }}>
+                    {alg}
+                  </li>
                 ))}
               </ul>
             ) : (
-              <span>No allergies recorded — verify with guardian or veterinarian before administering medication.</span>
+              <span>
+                No allergies recorded — verify with guardian or veterinarian before administering medication.
+              </span>
             )}
           </div>
         </div>
 
-        {/* Chronic Conditions (always surfaced when present) */}
+        {/* Chronic Conditions */}
         {dossier.chronic_conditions && dossier.chronic_conditions.length > 0 && (
           <div
             style={{
-              padding: '16px 20px',
+              padding: '16px 18px',
               borderRadius: '12px',
               backgroundColor: 'var(--accent-amber-subtle)',
-              border: '1px solid rgba(154, 111, 34, 0.35)',
-              marginBottom: '24px',
+              border: '1px solid color-mix(in srgb, var(--accent-amber) 38%, transparent)',
+              marginBottom: '18px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-amber)', fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>
-              <AlertTriangle size={15} />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: 'var(--accent-amber)',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                fontFamily: 'var(--font-mono)',
+                marginBottom: '8px',
+              }}
+            >
+              <AlertTriangle size={15} aria-hidden="true" />
               <span>CHRONIC CONDITIONS &amp; ONGOING CARE</span>
             </div>
-            <ul style={{ paddingLeft: '20px', color: 'var(--text-primary)', fontSize: '0.9rem', lineHeight: '1.5' }}>
+            <ul style={{ paddingLeft: '20px', color: 'var(--text-primary)', fontSize: '0.9rem', lineHeight: 1.55 }}>
               {dossier.chronic_conditions.map((cond, i) => (
-                <li key={i} style={{ marginBottom: '4px' }}>{cond}</li>
+                <li key={i} style={{ marginBottom: '4px' }}>
+                  {cond}
+                </li>
               ))}
             </ul>
           </div>
@@ -416,28 +516,71 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '14px',
-            marginBottom: '28px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+            gap: '12px',
+            marginBottom: '22px',
           }}
         >
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>MICROCHIP IDENTIFIER</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', color: 'var(--primary)' }}>
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: '10px',
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+              Microchip Identifier
+            </div>
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color: 'var(--primary)',
+                wordBreak: 'break-word',
+              }}
+            >
               {dossier.microchip_id}
             </div>
           </div>
 
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>RECORDED HEALTH STATUS</div>
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: '10px',
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+              Recorded Health Status
+            </div>
             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
               {formattedHealthStatus}
             </div>
           </div>
 
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-inset)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>PASS DOSSIER ID</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: '10px',
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+              Pass Dossier ID
+            </div>
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                color: 'var(--text-secondary)',
+                wordBreak: 'break-word',
+              }}
+            >
               {dossier.id.substring(0, 16)}
             </div>
           </div>
@@ -446,47 +589,62 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
         {/* Guardian Contact Box */}
         <div
           style={{
-            padding: '20px',
+            padding: '18px 20px',
             borderRadius: '14px',
-            backgroundColor: 'rgba(16, 185, 129, 0.08)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            marginBottom: '24px',
+            backgroundColor: 'var(--primary-subtle)',
+            border: '1px solid color-mix(in srgb, var(--primary) 34%, transparent)',
+            marginBottom: '20px',
           }}
         >
-          <div style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 700, marginBottom: '6px', letterSpacing: '0.04em' }}>
-            VERIFIED GUARDIAN / EMERGENCY CONTACT
+          <div
+            className="eyebrow-mono"
+            style={{ color: 'var(--primary)', marginBottom: '6px' }}
+          >
+            {isDemo ? 'Demo Guardian Contact' : 'Guardian / Emergency Contact'}
           </div>
-          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
+          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px' }}>
             {dossier.emergency_contact_name}
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+          <div
+            style={{
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--text-secondary)',
+              fontSize: '0.92rem',
+            }}
+          >
             {dossier.emergency_contact_phone}
           </div>
         </div>
 
-        {/* Primary Contact Action Buttons (guarded against non-phone placeholders) */}
+        {/* Primary Contact Action Buttons */}
         {dialPhone || waDigits ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+              gap: '12px',
+            }}
+          >
             {dialPhone && (
               <a
                 href={`tel:${dialPhone}`}
                 style={{
-                  padding: '16px',
+                  padding: '14px 16px',
+                  minHeight: '48px',
                   borderRadius: '12px',
                   backgroundColor: 'var(--primary)',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.96rem',
+                  color: 'var(--on-primary)',
+                  fontWeight: 700,
+                  fontSize: '0.94rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
-                  boxShadow: '0 4px 16px rgba(15, 76, 58, 0.25)',
-                  transition: 'all var(--transition-fast)',
+                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
-                <Phone size={18} />
-                <span>Call Guardian Immediately</span>
+                <Phone size={18} aria-hidden="true" />
+                <span>Call Guardian</span>
               </a>
             )}
 
@@ -496,20 +654,21 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
-                  padding: '16px',
+                  padding: '14px 16px',
+                  minHeight: '48px',
                   borderRadius: '12px',
-                  backgroundColor: '#25D366',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.96rem',
+                  backgroundColor: 'var(--whatsapp-bg)',
+                  color: 'var(--whatsapp-fg)',
+                  fontWeight: 700,
+                  fontSize: '0.94rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
-                  boxShadow: '0 4px 16px rgba(37, 211, 102, 0.3)',
+                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
-                <MessageSquare size={18} />
+                <MessageSquare size={18} aria-hidden="true" />
                 <span>WhatsApp Message</span>
               </a>
             )}
@@ -532,12 +691,13 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
         {statusNotice && (
           <div
             role="status"
+            aria-live="polite"
             style={{
               marginTop: '12px',
               padding: '10px 14px',
               borderRadius: '8px',
-              backgroundColor: 'var(--accent-amber-subtle)',
-              color: 'var(--accent-amber)',
+              backgroundColor: locationOpened ? 'var(--primary-subtle)' : 'var(--accent-amber-subtle)',
+              color: locationOpened ? 'var(--primary)' : 'var(--accent-amber)',
               fontSize: '0.84rem',
               fontWeight: 600,
             }}
@@ -546,53 +706,53 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
           </div>
         )}
 
-        {/* Location Share & Veterinary Hospital Directions */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '14px' }}>
+        {/* Secondary Actions */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+            gap: '12px',
+            marginTop: '14px',
+          }}
+        >
           <button
+            type="button"
+            disabled={locating}
             onClick={handleShareLocation}
-            style={{
-              flex: 1,
-              padding: '12px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--bg-inset)',
-              border: '1px solid var(--border-medium)',
-              color: 'var(--text-primary)',
-              fontSize: '0.88rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-            }}
+            className="btn-secondary"
+            style={{ width: '100%', fontSize: '0.88rem' }}
           >
-            <Navigation size={16} color="var(--primary)" />
-            <span>{locationSent ? 'Location Link Dispatched!' : 'Send My GPS Location to Owner'}</span>
+            {locating ? (
+              <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+            ) : (
+              <Navigation size={16} color="var(--primary)" aria-hidden="true" />
+            )}
+            <span>
+              {locating
+                ? 'Getting GPS...'
+                : locationOpened
+                  ? 'Open Location Link Again'
+                  : 'Send My GPS via WhatsApp'}
+            </span>
           </button>
 
           <a
             href="https://www.google.com/maps/search/emergency+veterinary+hospital+near+me"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              flex: 1,
-              padding: '12px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--bg-inset)',
-              border: '1px solid var(--border-medium)',
-              color: 'var(--text-primary)',
-              fontSize: '0.88rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-            }}
+            className="btn-secondary"
+            style={{ width: '100%', fontSize: '0.88rem' }}
           >
-            <MapPin size={16} color="#06B6D4" />
-            <span>Locate Nearest 24/7 Vet Clinic</span>
+            <MapPin size={16} color="var(--secondary)" aria-hidden="true" />
+            <span>Nearest 24/7 Vet Clinic</span>
           </a>
         </div>
       </div>
+
+      <AppDownloadBanner
+        title="Create a Health Pass for your own pet"
+        description="Manage vaccines, allergies, emergency QR tags, and lost-mode alerts in the PetConnect AI Android app."
+      />
     </div>
   );
 };

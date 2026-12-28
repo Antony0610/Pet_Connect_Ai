@@ -7,9 +7,15 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { APP_APK_URL, APP_VERSION } from '../lib/constants';
+import {
+  APP_APK_SIZE_LABEL,
+  APP_APK_URL,
+  APP_MIN_ANDROID,
+  APP_VERSION,
+} from '../lib/constants';
 import { AdoptionListing } from '../types';
 import { CompanionTagPreview } from '../components/CompanionTagPreview';
+import { AppDownloadSection } from '../components/AppDownloadSection';
 import {
   useInViewReveal,
   usePointerSheen,
@@ -60,46 +66,52 @@ const CAPABILITIES = [
   },
 ];
 
+interface PortalStats {
+  adoptions: number | null;
+  lostAlerts: number | null;
+  registeredPets: number | null;
+  vaccines: number | null;
+  hasAggregateRpc: boolean;
+}
+
 export const HomePage: React.FC<HomePageProps> = ({
   navigate,
   onOpenQrSimulator,
 }) => {
   const [featuredAdoptions, setFeaturedAdoptions] = useState<AdoptionListing[]>([]);
-  const [dbStats, setDbStats] = useState<{
-    adoptions: number | null;
-    registeredPets: number | null;
-    vaccines: number | null;
-  }>({ adoptions: null, registeredPets: null, vaccines: null });
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [stats, setStats] = useState<PortalStats>({
+    adoptions: null,
+    lostAlerts: null,
+    registeredPets: null,
+    vaccines: null,
+    hasAggregateRpc: false,
+  });
 
   const [spotlightRef, spotlightVisible] = useInViewReveal<HTMLElement>();
+  const [downloadRef, downloadVisible] = useInViewReveal<HTMLElement>();
   const [indexRef, indexVisible] = useInViewReveal<HTMLElement>();
   const [roadmapRef, roadmapVisible] = useInViewReveal<HTMLElement>();
   const handleSheen = usePointerSheen();
 
-  const animatedAdoptions = useRollingCount(dbStats.adoptions);
-  const animatedPets = useRollingCount(dbStats.registeredPets);
-  const animatedVaccines = useRollingCount(dbStats.vaccines);
+  const animatedAdoptions = useRollingCount(stats.adoptions, 700, 'home-adoptions');
+  const animatedLostAlerts = useRollingCount(stats.lostAlerts, 700, 'home-lost');
+  const animatedPets = useRollingCount(stats.registeredPets, 700, 'home-pets');
+  const animatedVaccines = useRollingCount(stats.vaccines, 700, 'home-vaccines');
 
   useEffect(() => {
     let active = true;
     async function loadHomeData() {
       try {
-        const [adoptRes, adoptCountRes, petCountRes, vacCountRes] =
-          await Promise.all([
-            supabase
-              .from('adoption_listings')
-              .select('*')
-              .eq('status', 'active')
-              .limit(3),
-            supabase
-              .from('adoption_listings')
-              .select('*', { count: 'exact', head: true })
-              .eq('status', 'active'),
-            supabase.from('pets').select('*', { count: 'exact', head: true }),
-            supabase
-              .from('vaccinations')
-              .select('*', { count: 'exact', head: true }),
-          ]);
+        const [adoptRes, rpcStatsRes] = await Promise.all([
+          supabase
+            .from('adoption_listings')
+            .select('*')
+            .eq('status', 'active')
+            .order('created_at', { ascending: false })
+            .limit(3),
+          supabase.rpc('get_public_portal_stats'),
+        ]);
 
         if (!active) return;
 
@@ -107,10 +119,38 @@ export const HomePage: React.FC<HomePageProps> = ({
           setFeaturedAdoptions(adoptRes.data);
         }
 
-        setDbStats({
+        if (!rpcStatsRes.error && rpcStatsRes.data && typeof rpcStatsRes.data === 'object') {
+          const d = rpcStatsRes.data as Record<string, unknown>;
+          setStats({
+            adoptions: Number(d.active_adoptions ?? 0),
+            lostAlerts: Number(d.active_lost_alerts ?? 0),
+            registeredPets: Number(d.registered_pets ?? 0),
+            vaccines: Number(d.logged_vaccinations ?? 0),
+            hasAggregateRpc: true,
+          });
+          return;
+        }
+
+        // Graceful fallback before the aggregate RPC migration is applied:
+        // only show genuinely public counts (never falsely display RLS-masked 0s).
+        const [adoptCountRes, lostCountRes] = await Promise.all([
+          supabase
+            .from('adoption_listings')
+            .select('*', { count: 'exact', head: true })
+            .eq('status', 'active'),
+          supabase
+            .from('lost_pet_alerts')
+            .select('*', { count: 'exact', head: true })
+            .in('alert_status', ['ACTIVE', 'active']),
+        ]);
+
+        if (!active) return;
+        setStats({
           adoptions: adoptCountRes.error ? null : (adoptCountRes.count ?? 0),
-          registeredPets: petCountRes.error ? null : (petCountRes.count ?? 0),
-          vaccines: vacCountRes.error ? null : (vacCountRes.count ?? 0),
+          lostAlerts: lostCountRes.error ? null : (lostCountRes.count ?? 0),
+          registeredPets: null,
+          vaccines: null,
+          hasAggregateRpc: false,
         });
       } catch (err) {
         console.warn('Unable to fetch live portal summary metrics:', err);
@@ -128,14 +168,14 @@ export const HomePage: React.FC<HomePageProps> = ({
       {value === null ? (
         <div
           className="skeleton-shimmer"
-          style={{ width: '56px', height: '30px', marginBottom: '6px' }}
+          style={{ width: '52px', height: '28px', marginBottom: '6px' }}
         />
       ) : (
         <div
           className="tabular"
           style={{
             fontFamily: 'var(--font-mono)',
-            fontSize: '1.65rem',
+            fontSize: 'clamp(1.35rem, 2.5vw, 1.6rem)',
             fontWeight: 600,
             color: 'var(--text-primary)',
             lineHeight: 1.15,
@@ -148,7 +188,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         style={{
           fontSize: '0.78rem',
           color: 'var(--text-muted)',
-          marginTop: '4px',
+          marginTop: '3px',
         }}
       >
         {label}
@@ -157,23 +197,28 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '56px 24px 96px' }}>
+    <div className="page-shell">
       {/* Asymmetric Editorial Split Hero */}
-      <section className="hero-split" style={{ marginBottom: '88px' }}>
+      <section
+        className="hero-split"
+        style={{ marginBottom: 'clamp(42px, 5vw, 60px)' }}
+      >
         <div>
           <div
             className="animate-slide-up"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
+              flexWrap: 'wrap',
               gap: '10px',
-              marginBottom: '22px',
+              marginBottom: '18px',
             }}
           >
             <span className="eyebrow-mono">
               FIELD RELEASE · {APP_VERSION.toUpperCase()}
             </span>
             <span
+              aria-hidden="true"
               style={{
                 width: '18px',
                 height: '1px',
@@ -188,29 +233,29 @@ export const HomePage: React.FC<HomePageProps> = ({
           <h1
             className="animate-slide-up"
             style={{
-              fontSize: 'clamp(2.55rem, 5.1vw, 4.3rem)',
+              fontSize: 'clamp(2.35rem, 5vw, 4rem)',
               fontWeight: 500,
               letterSpacing: '-0.036em',
-              lineHeight: 1.04,
-              marginBottom: '24px',
-              animationDelay: '60ms',
+              lineHeight: 1.05,
+              marginBottom: '18px',
+              animationDelay: '50ms',
             }}
           >
-            Quiet precision for every companion’s care &amp; recovery.
+            Quiet precision for every companion&apos;s care &amp; recovery.
           </h1>
 
           <p
             className="animate-slide-up"
             style={{
-              fontSize: 'clamp(1rem, 1.4vw, 1.14rem)',
-              lineHeight: 1.65,
+              fontSize: 'clamp(0.98rem, 1.35vw, 1.1rem)',
+              lineHeight: 1.6,
               color: 'var(--text-secondary)',
-              maxWidth: '560px',
-              marginBottom: '34px',
-              animationDelay: '120ms',
+              maxWidth: '550px',
+              marginBottom: '26px',
+              animationDelay: '100ms',
             }}
           >
-            Medical emergency passes, verifiable vaccination certificates, live shelter adoptions, and lost-pet recovery — unified in one calm companion workspace.
+            Medical emergency passes, verifiable vaccination certificates, live shelter adoptions, and lost-pet recovery — paired with the full PetConnect AI Android app.
           </p>
 
           <div
@@ -218,9 +263,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             style={{
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '12px',
+              gap: '10px',
               alignItems: 'center',
-              animationDelay: '180ms',
+              animationDelay: '150ms',
             }}
           >
             <a
@@ -233,42 +278,94 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>Download Android APK</span>
             </a>
 
-            <button onClick={onOpenQrSimulator} className="btn-secondary">
-              <QrCode size={16} />
-              <span>Simulate Collar Tag</span>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="btn-secondary"
+            >
+              <span>Explore App Features</span>
+              <ArrowRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenQrSimulator}
+              className="btn-secondary"
+            >
+              <QrCode size={15} />
+              <span>Simulate Tag</span>
             </button>
           </div>
 
-          {/* Live Supabase Metric Counters (no hardcoded fake initial values) */}
           <div
             className="animate-fade-in"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              gap: '24px',
-              marginTop: '48px',
-              paddingTop: '28px',
+              marginTop: '12px',
+              fontSize: '0.76rem',
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--text-muted)',
+              animationDelay: '200ms',
+            }}
+          >
+            {APP_VERSION} · {APP_APK_SIZE_LABEL} · {APP_MIN_ANDROID} · Google Play coming soon
+          </div>
+
+          {/* Live Metrics (honest public counts; aggregate RPC unlocks pets & vaccines) */}
+          <div
+            className="metrics-strip animate-fade-in"
+            style={{
+              marginTop: '30px',
+              paddingTop: '22px',
               borderTop: '1px solid var(--border-subtle)',
               maxWidth: '520px',
-              animationDelay: '260ms',
+              animationDelay: '240ms',
             }}
           >
             {renderMetric(animatedAdoptions, 'Adoption listings')}
-            {renderMetric(animatedPets, 'Registered pets')}
-            {renderMetric(animatedVaccines, 'Logged vaccines')}
+            {stats.hasAggregateRpc
+              ? renderMetric(animatedPets, 'Registered pets')
+              : renderMetric(animatedLostAlerts, 'Active lost alerts')}
+            {stats.hasAggregateRpc
+              ? renderMetric(animatedVaccines, 'Logged vaccines')
+              : (
+                <div>
+                  <div
+                    className="tabular"
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 'clamp(1.35rem, 2.5vw, 1.6rem)',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    4
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.78rem',
+                      color: 'var(--text-muted)',
+                      marginTop: '3px',
+                    }}
+                  >
+                    App portals
+                  </div>
+                </div>
+              )}
           </div>
         </div>
 
-        {/* Interactive Companion Tag & Lost Radar Preview Card */}
         <CompanionTagPreview onOpenQrSimulator={onOpenQrSimulator} />
       </section>
 
-      {/* Featured Real Adoptions Spotlight */}
+      {/* Featured Real Adoptions Spotlight (fixed callback-ref observer!) */}
       {featuredAdoptions.length > 0 && (
         <section
           ref={spotlightRef}
           className={`reveal ${spotlightVisible ? 'is-visible' : ''}`}
-          style={{ marginBottom: '88px' }}
+          style={{ marginBottom: 'clamp(42px, 5vw, 60px)' }}
         >
           <div
             style={{
@@ -276,24 +373,25 @@ export const HomePage: React.FC<HomePageProps> = ({
               justifyContent: 'space-between',
               alignItems: 'flex-end',
               flexWrap: 'wrap',
-              gap: '16px',
-              marginBottom: '28px',
+              gap: '14px',
+              marginBottom: '20px',
             }}
           >
             <div>
-              <span className="eyebrow-mono" style={{ marginBottom: '8px' }}>
-                <span className="live-beacon" />
+              <span className="eyebrow-mono" style={{ marginBottom: '6px' }}>
+                <span className="live-beacon" aria-hidden="true" />
                 <span>DATABASE SPOTLIGHT</span>
               </span>
-              <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.3rem)', fontWeight: 500 }}>
+              <h2 style={{ fontSize: 'clamp(1.55rem, 3vw, 2.15rem)', fontWeight: 500 }}>
                 Companions awaiting homes
               </h2>
             </div>
 
             <button
+              type="button"
               onClick={() => navigate('adopt')}
               className="btn-secondary"
-              style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+              style={{ minHeight: '38px', padding: '7px 14px', fontSize: '0.84rem' }}
             >
               <span>View all listings</span>
               <ArrowRight size={14} />
@@ -303,142 +401,153 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-              gap: '20px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))',
+              gap: '16px',
             }}
           >
-            {featuredAdoptions.map((pet, idx) => (
-              <div
-                key={pet.id}
-                className="dossier-card"
-                onMouseMove={handleSheen}
-                onClick={() => navigate('adopt')}
-                style={{
-                  padding: '16px',
-                  display: 'flex',
-                  gap: '16px',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                  transitionDelay: `${idx * 45}ms`,
-                }}
-              >
-                <div
+            {featuredAdoptions.map((pet) => {
+              const photo = pet.image_url || (pet.images && pet.images[0]) || '';
+              const showPhoto =
+                typeof photo === 'string' &&
+                /^https?:\/\//i.test(photo) &&
+                !failedImages[pet.id];
+
+              return (
+                <button
+                  key={pet.id}
+                  type="button"
+                  className="dossier-card"
+                  onMouseMove={handleSheen}
+                  onClick={() => navigate(`/adopt/${pet.id}`)}
                   style={{
-                    width: '82px',
-                    height: '82px',
-                    borderRadius: 'var(--radius-md)',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    backgroundColor: 'var(--bg-inset)',
+                    padding: '14px',
+                    display: 'flex',
+                    gap: '14px',
+                    alignItems: 'center',
+                    textAlign: 'left',
+                    width: '100%',
                   }}
                 >
-                  {pet.image_url || (pet.images && pet.images[0]) ? (
-                    <img
-                      src={pet.image_url || pet.images![0]}
-                      alt={pet.name}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        transition: 'transform 0.55s var(--ease-editorial)',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'scale(1.07)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                      }}
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  ) : (
+                  <div
+                    style={{
+                      width: '76px',
+                      height: '76px',
+                      borderRadius: 'var(--radius-md)',
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      backgroundColor: 'var(--bg-inset)',
+                    }}
+                  >
+                    {showPhoto ? (
+                      <img
+                        src={photo}
+                        alt={pet.name}
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [pet.id]: true }))
+                        }
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '1.5rem',
+                          fontWeight: 600,
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        {(pet.name || '?').slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div
-                      aria-hidden="true"
                       style={{
-                        width: '100%',
-                        height: '100%',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.6rem',
-                        fontWeight: 600,
-                        color: 'var(--text-muted)',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        gap: '8px',
                       }}
                     >
-                      {(pet.name || '?').slice(0, 1).toUpperCase()}
+                      <h3 style={{ fontSize: '1.15rem', fontWeight: 500 }}>
+                        {pet.name}
+                      </h3>
+                      <span className="eyebrow-mono" style={{ fontSize: '0.66rem', flexShrink: 0 }}>
+                        {pet.age || 'Adult'}
+                      </span>
                     </div>
-                  )}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'baseline',
-                      gap: '8px',
-                    }}
-                  >
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 500 }}>
-                      {pet.name}
-                    </h3>
-                    <span className="eyebrow-mono" style={{ fontSize: '0.68rem' }}>
-                      {pet.age || 'Adult'}
-                    </span>
+                    <div
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--text-secondary)',
+                        marginTop: '2px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {pet.breed}
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        fontSize: '0.78rem',
+                        color: 'var(--text-muted)',
+                        marginTop: '6px',
+                      }}
+                    >
+                      <MapPin size={12} color="var(--primary)" aria-hidden="true" />
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {pet.location || 'Kerala'}
+                      </span>
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: '0.84rem',
-                      color: 'var(--text-secondary)',
-                      marginTop: '2px',
-                    }}
-                  >
-                    {pet.breed}
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      fontSize: '0.78rem',
-                      color: 'var(--text-muted)',
-                      marginTop: '6px',
-                    }}
-                  >
-                    <MapPin size={12} color="var(--primary)" />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {pet.location || 'Kerala'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* Editorial Numbered Index (replaces generic 3-box SaaS icon grid) */}
+      {/* Editorial Numbered Index */}
       <section
         ref={indexRef}
         className={`reveal ${indexVisible ? 'is-visible' : ''}`}
-        style={{ marginBottom: '80px' }}
+        style={{ marginBottom: 'clamp(42px, 5vw, 60px)' }}
       >
-        <div style={{ marginBottom: '26px' }}>
-          <span className="eyebrow-mono" style={{ marginBottom: '8px' }}>
+        <div style={{ marginBottom: '18px' }}>
+          <span className="eyebrow-mono" style={{ marginBottom: '6px' }}>
             SYSTEM INDEX
           </span>
-          <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.3rem)', fontWeight: 500 }}>
+          <h2 style={{ fontSize: 'clamp(1.55rem, 3vw, 2.15rem)', fontWeight: 500 }}>
             Four pillars of companion safety
           </h2>
         </div>
 
         <div>
           {CAPABILITIES.map((item) => (
-            <div
+            <button
               key={item.index}
+              type="button"
               className="section-index-row"
               onClick={() => navigate(item.route)}
-              style={{ cursor: 'pointer' }}
             >
               <span
                 className="tabular"
@@ -459,10 +568,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     alignItems: 'center',
                     gap: '10px',
                     flexWrap: 'wrap',
-                    marginBottom: '6px',
+                    marginBottom: '5px',
                   }}
                 >
-                  <h3 style={{ fontSize: '1.35rem', fontWeight: 500 }}>
+                  <h3 style={{ fontSize: '1.28rem', fontWeight: 500 }}>
                     {item.title}
                   </h3>
                   <span
@@ -475,7 +584,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   style={{
                     color: 'var(--text-secondary)',
                     fontSize: '0.92rem',
-                    lineHeight: 1.62,
+                    lineHeight: 1.58,
                     maxWidth: '640px',
                   }}
                 >
@@ -496,11 +605,21 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               >
                 <span>{item.cta}</span>
-                <ArrowUpRight size={15} />
+                <ArrowUpRight size={15} aria-hidden="true" />
               </span>
-            </div>
+            </button>
           ))}
         </div>
+      </section>
+
+      {/* Mobile App Showcase & Download Section */}
+      <section
+        id="download"
+        ref={downloadRef}
+        className={`reveal ${downloadVisible ? 'is-visible' : ''}`}
+        style={{ marginBottom: 'clamp(40px, 5vw, 56px)' }}
+      >
+        <AppDownloadSection />
       </section>
 
       {/* Honest R&D Hardware Spec Strip */}
@@ -511,7 +630,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div
           className="dossier-card"
           onMouseMove={handleSheen}
-          style={{ padding: '28px' }}
+          style={{ padding: 'clamp(20px, 3vw, 26px)' }}
         >
           <div
             style={{
@@ -519,15 +638,15 @@ export const HomePage: React.FC<HomePageProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: '12px',
-              marginBottom: '18px',
+              gap: '10px',
+              marginBottom: '16px',
             }}
           >
             <div>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 500, marginBottom: '4px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 500, marginBottom: '3px' }}>
                 Wearable Collar Prototype Specification
               </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                 Transparent engineering status for the companion hardware track.
               </p>
             </div>
@@ -537,7 +656,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
               gap: '12px',
             }}
           >
@@ -550,7 +669,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div
                 key={spec.label}
                 style={{
-                  padding: '14px 16px',
+                  padding: '13px 15px',
                   borderRadius: 'var(--radius-md)',
                   backgroundColor: 'var(--bg-inset)',
                   border: '1px solid var(--border-subtle)',
@@ -563,7 +682,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   style={{
                     fontWeight: 600,
                     fontSize: '0.9rem',
-                    marginTop: '5px',
+                    marginTop: '4px',
                     color: 'var(--text-primary)',
                   }}
                 >

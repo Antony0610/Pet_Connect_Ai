@@ -119,7 +119,7 @@ class PetProfileDetailScreen extends ConsumerWidget {
               OwnerAppBarAction(
                 icon: Icons.smart_toy,
                 tooltip: 'AI Assistant',
-                onPressed: () => context.goNamed(RouteNames.ownerAiAssistant),
+                onPressed: () => context.pushNamed(RouteNames.ownerAiAssistant),
               ),
             ]
           : [
@@ -132,7 +132,7 @@ class PetProfileDetailScreen extends ConsumerWidget {
               OwnerAppBarAction(
                 icon: Icons.smart_toy,
                 tooltip: 'AI Assistant',
-                onPressed: () => context.goNamed(RouteNames.ownerAiAssistant),
+                onPressed: () => context.pushNamed(RouteNames.ownerAiAssistant),
               ),
               if (pet != null)
                 PopupMenuButton<String>(
@@ -380,22 +380,28 @@ class _PetInfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                style: context.textTheme.headlineLarge?.copyWith(
-                  color: context.colorScheme.onSurface,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.headlineLarge?.copyWith(
+                    color: context.colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              Text(
-                breedStr,
-                style: context.textTheme.bodyLarge?.copyWith(
-                  color: context.colorScheme.onSurfaceVariant,
+                Text(
+                  breedStr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodyLarge?.copyWith(
+                    color: context.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           Row(
             children: [

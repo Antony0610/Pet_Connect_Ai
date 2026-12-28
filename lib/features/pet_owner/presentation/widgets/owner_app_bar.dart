@@ -51,8 +51,8 @@ class OwnerGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             right: AppSpacing.marginMobile,
           ),
           decoration: BoxDecoration(
-            color: (isDark ? scheme.surface : scheme.surface).withValues(
-              alpha: 0.60,
+            color: scheme.surface.withValues(
+              alpha: isDark ? 0.72 : 0.68,
             ),
             border: Border(
               bottom: BorderSide(

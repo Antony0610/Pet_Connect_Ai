@@ -58,14 +58,18 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
     if (_hasHandledInitialDeepLink) return;
     if (widget.initialPostId == null || widget.initialPostId!.isEmpty) return;
 
-    final matchingPost =
-        posts.where((p) => p.id == widget.initialPostId).firstOrNull;
+    final matchingPost = posts
+        .where((p) => p.id == widget.initialPostId)
+        .firstOrNull;
     if (matchingPost != null) {
       _hasHandledInitialDeepLink = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final currentUserId =
-            ref.read(supabaseClientProvider).auth.currentUser?.id;
+        final currentUserId = ref
+            .read(supabaseClientProvider)
+            .auth
+            .currentUser
+            ?.id;
         final isAuthor = matchingPost.userId == currentUserId;
         showModalBottomSheet<void>(
           context: context,
@@ -134,7 +138,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
       builder: (context, constraints) {
         final margin = _horizontalMargin(constraints.maxWidth);
         final topPad = widget.portalRole == AppPortal.petOwner
-            ? context.viewPadding.top + kToolbarHeight + AppSpacing.xl
+            ? context.viewPadding.top + 64 + AppSpacing.md
             : AppSpacing.md;
 
         return RefreshIndicator(
@@ -173,8 +177,8 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       title: widget.portalRole == AppPortal.veterinarian
                           ? 'Nearby Patients & Pet Owners'
                           : widget.portalRole == AppPortal.volunteerRescue
-                              ? 'Nearby Rescue Responders & Shelters'
-                              : 'Nearby Pet Companions',
+                          ? 'Nearby Rescue Responders & Shelters'
+                          : 'Nearby Pet Companions',
                       actionLabel: 'See Local',
                       onAction: () =>
                           context.push(RoutePaths.ownerCommunityLocal),
@@ -231,7 +235,9 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
             ),
             IconButton(
               icon: Icon(
-                _isGridView ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
+                _isGridView
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded,
                 size: AppIconSizes.md,
                 color: portalAccent,
               ),
@@ -302,7 +308,9 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
           ),
           IconButton(
             icon: Icon(
-              _isGridView ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
+              _isGridView
+                  ? Icons.view_agenda_outlined
+                  : Icons.grid_view_rounded,
               size: AppIconSizes.md,
               color: portalAccent,
             ),
@@ -453,8 +461,10 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text('Unable to load feed: $e',
-            style: TextStyle(color: scheme.error)),
+        child: Text(
+          'Unable to load feed: $e',
+          style: TextStyle(color: scheme.error),
+        ),
       ),
       data: (posts) {
         if (posts.isEmpty) {
@@ -487,8 +497,10 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text('Unable to load explore grid: $e',
-            style: TextStyle(color: scheme.error)),
+        child: Text(
+          'Unable to load explore grid: $e',
+          style: TextStyle(color: scheme.error),
+        ),
       ),
       data: (posts) {
         final photoPosts = posts
@@ -503,20 +515,25 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.photo_library_outlined,
-                        size: 48, color: scheme.primary),
+                    Icon(
+                      Icons.photo_library_outlined,
+                      size: 48,
+                      color: scheme.primary,
+                    ),
                     AppSpacing.vGapMd,
                     Text(
                       'No Photos in this Category',
-                      style: context.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: context.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     AppSpacing.vGapSm,
                     Text(
                       'Share your pet\'s daily adventures to populate the explore gallery!',
                       textAlign: TextAlign.center,
-                      style: context.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -542,13 +559,18 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _PostMediaImage(imageUrl: post.imageUrl!, height: double.infinity),
+                  _PostMediaImage(
+                    imageUrl: post.imageUrl!,
+                    height: double.infinity,
+                  ),
                   Positioned(
                     bottom: 4,
                     right: 4,
                     child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: AppRadius.brPill,
@@ -556,8 +578,11 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.favorite_rounded,
-                              size: 11, color: Colors.redAccent),
+                          const Icon(
+                            Icons.favorite_rounded,
+                            size: 11,
+                            color: Colors.redAccent,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             '${post.likesCount}',
@@ -592,15 +617,17 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
             AppSpacing.vGapMd,
             Text(
               'No Posts Found',
-              style: context.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: context.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             AppSpacing.vGapSm,
             Text(
               'Be the first to share a photo, health story, or question with the community!',
               textAlign: TextAlign.center,
-              style: context.textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: context.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             AppSpacing.vGapMd,
             FilledButton.icon(
@@ -644,8 +671,11 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: scheme.primaryContainer,
-                    child: Icon(Icons.location_city_rounded,
-                        size: 18, color: scheme.onPrimaryContainer),
+                    child: Icon(
+                      Icons.location_city_rounded,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -668,8 +698,11 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       ],
                     ),
                   ),
-                  Icon(Icons.arrow_forward_ios_rounded,
-                      size: 14, color: scheme.primary),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: scheme.primary,
+                  ),
                 ],
               ),
             ),
@@ -703,12 +736,15 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       CircleAvatar(
                         radius: 18,
                         backgroundColor: scheme.primaryContainer,
-                        backgroundImage: (pet.imageUrl != null && pet.imageUrl!.isNotEmpty)
+                        backgroundImage:
+                            (pet.imageUrl != null && pet.imageUrl!.isNotEmpty)
                             ? NetworkImage(pet.imageUrl!)
                             : null,
                         child: (pet.imageUrl == null || pet.imageUrl!.isEmpty)
                             ? Text(
-                                pet.name.isNotEmpty ? pet.name[0].toUpperCase() : 'P',
+                                pet.name.isNotEmpty
+                                    ? pet.name[0].toUpperCase()
+                                    : 'P',
                                 style: TextStyle(
                                   color: scheme.onPrimaryContainer,
                                   fontWeight: FontWeight.bold,
@@ -778,13 +814,17 @@ class _PostCardState extends ConsumerState<_PostCard>
       duration: const Duration(milliseconds: 650),
     );
 
-    _heartScaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.35), weight: 40),
-      TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.15), weight: 30),
-    ]).animate(
-      CurvedAnimation(parent: _heartAnimController, curve: Curves.easeOutBack),
-    );
+    _heartScaleAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.35), weight: 40),
+          TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 30),
+          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.15), weight: 30),
+        ]).animate(
+          CurvedAnimation(
+            parent: _heartAnimController,
+            curve: Curves.easeOutBack,
+          ),
+        );
 
     _heartOpacityAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
@@ -889,11 +929,13 @@ class _PostCardState extends ConsumerState<_PostCard>
                     child: CircleAvatar(
                       radius: 18,
                       backgroundColor: scheme.primaryContainer,
-                      backgroundImage: (_post.authorAvatarUrl != null &&
+                      backgroundImage:
+                          (_post.authorAvatarUrl != null &&
                               _post.authorAvatarUrl!.isNotEmpty)
                           ? NetworkImage(_post.authorAvatarUrl!)
                           : null,
-                      child: (_post.authorAvatarUrl == null ||
+                      child:
+                          (_post.authorAvatarUrl == null ||
                               _post.authorAvatarUrl!.isEmpty)
                           ? Text(
                               (_post.authorName != null &&
@@ -943,12 +985,18 @@ class _PostCardState extends ConsumerState<_PostCard>
                             ),
                             if (_post.location != null &&
                                 _post.location!.isNotEmpty) ...[
-                              Text(' • ',
-                                  style: TextStyle(
-                                      color: scheme.onSurfaceVariant,
-                                      fontSize: 11)),
-                              Icon(Icons.location_on,
-                                  size: 12, color: scheme.onSurfaceVariant),
+                              Text(
+                                ' • ',
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              Icon(
+                                Icons.location_on,
+                                size: 12,
+                                color: scheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 2),
                               Flexible(
                                 child: Text(
@@ -968,8 +1016,10 @@ class _PostCardState extends ConsumerState<_PostCard>
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer.withValues(alpha: 0.5),
                       borderRadius: AppRadius.brPill,
@@ -1022,11 +1072,16 @@ class _PostCardState extends ConsumerState<_PostCard>
                           value: 'delete',
                           child: Row(
                             children: [
-                              Icon(Icons.delete_outline,
-                                  size: 18, color: Colors.red),
+                              Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: Colors.red,
+                              ),
                               SizedBox(width: 8),
-                              Text('Delete Post',
-                                  style: TextStyle(color: Colors.red)),
+                              Text(
+                                'Delete Post',
+                                style: TextStyle(color: Colors.red),
+                              ),
                             ],
                           ),
                         ),
@@ -1068,8 +1123,7 @@ class _PostCardState extends ConsumerState<_PostCard>
                     alignment: Alignment.center,
                     children: [
                       GestureDetector(
-                        onTap: () =>
-                            showCommunityPhotoViewer(context, _post),
+                        onTap: () => showCommunityPhotoViewer(context, _post),
                         onDoubleTap: _handleDoubleTapLike,
                         child: Hero(
                           tag: 'post-photo-${_post.id}',
@@ -1120,7 +1174,9 @@ class _PostCardState extends ConsumerState<_PostCard>
                         right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: AppRadius.brPill,
@@ -1128,8 +1184,11 @@ class _PostCardState extends ConsumerState<_PostCard>
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.fullscreen_rounded,
-                                  color: Colors.white, size: 14),
+                              Icon(
+                                Icons.fullscreen_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
                               SizedBox(width: 3),
                               Text(
                                 'View Photo',
@@ -1181,7 +1240,9 @@ class _PostCardState extends ConsumerState<_PostCard>
                         borderRadius: AppRadius.brPill,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: _isLiked || _post.likesCount > 0
                                 ? scheme.errorContainer.withValues(alpha: 0.20)
@@ -1223,18 +1284,22 @@ class _PostCardState extends ConsumerState<_PostCard>
 
                       // Comment Button
                       InkWell(
-                        onTap: () => _openPostDetails(
-                            context, ref, _post, isAuthor),
+                        onTap: () =>
+                            _openPostDetails(context, ref, _post, isAuthor),
                         borderRadius: AppRadius.brPill,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 5),
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: scheme.surfaceContainerHigh,
                             borderRadius: AppRadius.brPill,
                           ),
-                          child: const Icon(Icons.chat_bubble_outline_rounded,
-                              size: 16),
+                          child: const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 16,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1246,9 +1311,11 @@ class _PostCardState extends ConsumerState<_PostCard>
                           setState(() => _isBookmarked = !_isBookmarked);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(_isBookmarked
-                                  ? 'Saved to bookmarks'
-                                  : 'Removed from bookmarks'),
+                              content: Text(
+                                _isBookmarked
+                                    ? 'Saved to bookmarks'
+                                    : 'Removed from bookmarks',
+                              ),
                               duration: const Duration(seconds: 1),
                             ),
                           );
@@ -1256,7 +1323,9 @@ class _PostCardState extends ConsumerState<_PostCard>
                         borderRadius: AppRadius.brPill,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 5),
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: _isBookmarked
                                 ? scheme.primaryContainer.withValues(alpha: 0.3)
@@ -1296,7 +1365,9 @@ class _PostCardState extends ConsumerState<_PostCard>
                         borderRadius: AppRadius.brPill,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 5),
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: scheme.surfaceContainerHigh,
                             borderRadius: AppRadius.brPill,
@@ -1315,19 +1386,25 @@ class _PostCardState extends ConsumerState<_PostCard>
     );
   }
 
-  void _openPostDetails(BuildContext context, WidgetRef ref,
-      CommunityPost currentPost, bool isAuthor) {
+  void _openPostDetails(
+    BuildContext context,
+    WidgetRef ref,
+    CommunityPost currentPost,
+    bool isAuthor,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) =>
-          _PostDetailSheet(post: currentPost, isAuthor: isAuthor),
+      builder: (ctx) => _PostDetailSheet(post: currentPost, isAuthor: isAuthor),
     );
   }
 
   void _showEditPostDialog(
-      BuildContext context, WidgetRef ref, CommunityPost currentPost) async {
+    BuildContext context,
+    WidgetRef ref,
+    CommunityPost currentPost,
+  ) async {
     final titleCtrl = TextEditingController(text: currentPost.title);
     final contentCtrl = TextEditingController(text: currentPost.content);
 
@@ -1366,15 +1443,16 @@ class _PostCardState extends ConsumerState<_PostCard>
     );
 
     if (saved == true && context.mounted) {
-      final updatedResult =
-          await ref.read(communityRepositoryProvider).updatePost(
-                postId: currentPost.id,
-                title: titleCtrl.text.trim(),
-                content: contentCtrl.text.trim(),
-                category: currentPost.category,
-                location: currentPost.location,
-                tags: currentPost.tags,
-              );
+      final updatedResult = await ref
+          .read(communityRepositoryProvider)
+          .updatePost(
+            postId: currentPost.id,
+            title: titleCtrl.text.trim(),
+            content: contentCtrl.text.trim(),
+            category: currentPost.category,
+            location: currentPost.location,
+            tags: currentPost.tags,
+          );
 
       updatedResult.fold((_) {}, (_) {
         ref.invalidate(communityPostsProvider);
@@ -1388,13 +1466,17 @@ class _PostCardState extends ConsumerState<_PostCard>
   }
 
   void _showDeletePostDialog(
-      BuildContext context, WidgetRef ref, CommunityPost currentPost) async {
+    BuildContext context,
+    WidgetRef ref,
+    CommunityPost currentPost,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Post'),
         content: const Text(
-            'Are you sure you want to delete this post? This action cannot be undone.'),
+          'Are you sure you want to delete this post? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1415,9 +1497,9 @@ class _PostCardState extends ConsumerState<_PostCard>
       await ref.read(communityRepositoryProvider).deletePost(currentPost.id);
       ref.invalidate(communityPostsProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Post deleted.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Post deleted.')));
       }
     }
   }
@@ -1436,8 +1518,9 @@ class _PostMediaImage extends StatelessWidget {
     if (imageUrl.startsWith('data:image')) {
       try {
         final commaIdx = imageUrl.indexOf(',');
-        final base64Str =
-            commaIdx != -1 ? imageUrl.substring(commaIdx + 1) : imageUrl;
+        final base64Str = commaIdx != -1
+            ? imageUrl.substring(commaIdx + 1)
+            : imageUrl;
         final bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
@@ -1469,7 +1552,8 @@ class _PostMediaImage extends StatelessWidget {
             height: height,
             color: scheme.surfaceContainerLow,
             child: const Center(
-                child: CircularProgressIndicator(strokeWidth: 2)),
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           );
         },
         errorBuilder: (_, __, ___) => _errorPlaceholder(scheme),
@@ -1482,8 +1566,11 @@ class _PostMediaImage extends StatelessWidget {
       height: height,
       color: scheme.surfaceContainerLow,
       child: Center(
-        child: Icon(Icons.broken_image_rounded,
-            color: scheme.onSurfaceVariant, size: 36),
+        child: Icon(
+          Icons.broken_image_rounded,
+          color: scheme.onSurfaceVariant,
+          size: 36,
+        ),
       ),
     );
   }
@@ -1514,7 +1601,15 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
   List<CommunityPostComment> _comments = [];
   CommunityPostComment? _replyingToComment;
 
-  final List<String> _quickEmojis = const ['🐾', '❤️', '🐶', '🐱', '🔥', '😍', '👏'];
+  final List<String> _quickEmojis = const [
+    '🐾',
+    '❤️',
+    '🐶',
+    '🐱',
+    '🔥',
+    '😍',
+    '👏',
+  ];
 
   @override
   void initState() {
@@ -1531,7 +1626,9 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
   }
 
   Future<void> _loadComments() async {
-    final res = await ref.read(communityRepositoryProvider).getPostComments(_post.id);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .getPostComments(_post.id);
     if (!mounted) return;
     res.fold(
       (_) => setState(() => _isLoadingComments = false),
@@ -1576,12 +1673,14 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     if (textToAdd == null) _commentController.clear();
     setState(() => _replyingToComment = null);
 
-    final res = await ref.read(communityRepositoryProvider).addComment(
-      postId: _post.id,
-      userId: userId,
-      content: text,
-      parentCommentId: parentId,
-    );
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .addComment(
+          postId: _post.id,
+          userId: userId,
+          content: text,
+          parentCommentId: parentId,
+        );
 
     res.fold(
       (failure) {
@@ -1638,10 +1737,14 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     );
 
     if (confirm == true && mounted) {
-      final res = await ref.read(communityRepositoryProvider).deleteComment(comment.id);
+      final res = await ref
+          .read(communityRepositoryProvider)
+          .deleteComment(comment.id);
       res.fold(
         (failure) => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete comment: ${failure.message}')),
+          SnackBar(
+            content: Text('Could not delete comment: ${failure.message}'),
+          ),
         ),
         (_) {
           setState(() {
@@ -1650,9 +1753,9 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
               parent.replies.removeWhere((r) => r.id == comment.id);
             }
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('✓ Comment deleted')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('✓ Comment deleted')));
         },
       );
     }
@@ -1726,11 +1829,13 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                   child: CircleAvatar(
                     radius: 20,
                     backgroundColor: scheme.primaryContainer,
-                    backgroundImage: (_post.authorAvatarUrl != null &&
+                    backgroundImage:
+                        (_post.authorAvatarUrl != null &&
                             _post.authorAvatarUrl!.isNotEmpty)
                         ? NetworkImage(_post.authorAvatarUrl!)
                         : null,
-                    child: (_post.authorAvatarUrl == null ||
+                    child:
+                        (_post.authorAvatarUrl == null ||
                             _post.authorAvatarUrl!.isEmpty)
                         ? Text(
                             (_post.authorName != null &&
@@ -1762,20 +1867,26 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                         child: Text(
                           _post.authorName ?? 'Community Member',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 15),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
                       Text(
                         '${_post.category} • ${_post.location ?? "Local Community"}',
                         style: TextStyle(
-                            color: scheme.onSurfaceVariant, fontSize: 12),
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer.withValues(alpha: 0.5),
                     borderRadius: AppRadius.brPill,
@@ -1797,19 +1908,17 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
             if (_post.title.isNotEmpty) ...[
               Text(
                 _post.title,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
               AppSpacing.vGapSm,
             ],
             Text(
               _post.content,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(height: 1.45),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(height: 1.45),
             ),
 
             // Tap photo for full screen viewer
@@ -1827,7 +1936,9 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                         right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: AppRadius.brPill,
@@ -1835,8 +1946,11 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.fullscreen_rounded,
-                                  color: Colors.white, size: 14),
+                              Icon(
+                                Icons.fullscreen_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
                               SizedBox(width: 3),
                               Text(
                                 'Tap to Expand & Zoom',
@@ -1906,7 +2020,9 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                   borderRadius: AppRadius.brPill,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
                       borderRadius: AppRadius.brPill,
@@ -1956,7 +2072,10 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
             if (_replyingToComment != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(12),
@@ -1978,7 +2097,8 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                     IconButton(
                       icon: const Icon(Icons.close, size: 16),
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() => _replyingToComment = null),
+                      onPressed: () =>
+                          setState(() => _replyingToComment = null),
                     ),
                   ],
                 ),
@@ -2001,7 +2121,9 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                         borderSide: BorderSide.none,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
                     onSubmitted: (_) => _addComment(),
                   ),
@@ -2020,38 +2142,45 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     );
   }
 
-  Widget _buildCommentTile(CommunityPostComment c, ColorScheme scheme, {bool isReply = false}) {
+  Widget _buildCommentTile(
+    CommunityPostComment c,
+    ColorScheme scheme, {
+    bool isReply = false,
+  }) {
     final currentUserId = ref.read(supabaseClientProvider).auth.currentUser?.id;
     final isCommentAuthor = c.userId == currentUserId;
     final isPostAuthor = widget.isAuthor;
-    final isHighlighted = widget.highlightCommentId != null && widget.highlightCommentId == c.id;
+    final isHighlighted =
+        widget.highlightCommentId != null && widget.highlightCommentId == c.id;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
-      margin: EdgeInsets.only(
-        left: isReply ? 28 : 0,
-        bottom: 8,
-      ),
+      margin: EdgeInsets.only(left: isReply ? 28 : 0, bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: isHighlighted
             ? scheme.primaryContainer.withValues(alpha: 0.65)
             : (isReply
-                ? scheme.surfaceContainerHigh.withValues(alpha: 0.45)
-                : scheme.surfaceContainerLow),
+                  ? scheme.surfaceContainerHigh.withValues(alpha: 0.45)
+                  : scheme.surfaceContainerLow),
         borderRadius: BorderRadius.circular(14),
         border: isHighlighted
             ? Border.all(color: Colors.amber, width: 2.2)
             : (isReply
-                ? Border(left: BorderSide(color: scheme.primary.withValues(alpha: 0.5), width: 3))
-                : null),
+                  ? Border(
+                      left: BorderSide(
+                        color: scheme.primary.withValues(alpha: 0.5),
+                        width: 3,
+                      ),
+                    )
+                  : null),
         boxShadow: isHighlighted
             ? [
                 BoxShadow(
                   color: Colors.amber.withValues(alpha: 0.45),
                   blurRadius: 10,
                   spreadRadius: 2,
-                )
+                ),
               ]
             : null,
       ),
@@ -2071,10 +2200,13 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                 child: CircleAvatar(
                   radius: isReply ? 10 : 12,
                   backgroundColor: scheme.primaryContainer,
-                  backgroundImage: (c.authorAvatarUrl != null && c.authorAvatarUrl!.isNotEmpty)
+                  backgroundImage:
+                      (c.authorAvatarUrl != null &&
+                          c.authorAvatarUrl!.isNotEmpty)
                       ? NetworkImage(c.authorAvatarUrl!)
                       : null,
-                  child: (c.authorAvatarUrl == null || c.authorAvatarUrl!.isEmpty)
+                  child:
+                      (c.authorAvatarUrl == null || c.authorAvatarUrl!.isEmpty)
                       ? Text(
                           c.authorName.isNotEmpty
                               ? c.authorName[0].toUpperCase()
@@ -2127,7 +2259,11 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
               ),
               if (isCommentAuthor || isPostAuthor)
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: Colors.redAccent,
+                  ),
                   tooltip: 'Delete Comment',
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -2139,10 +2275,7 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
           const SizedBox(height: 6),
           Text(
             c.content,
-            style: TextStyle(
-              fontSize: isReply ? 12.5 : 13.5,
-              height: 1.35,
-            ),
+            style: TextStyle(fontSize: isReply ? 12.5 : 13.5, height: 1.35),
           ),
           const SizedBox(height: 4),
           Row(
@@ -2151,14 +2284,21 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                 onTap: () => _handleLikeComment(c),
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        c.likesCount > 0 ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        c.likesCount > 0
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
                         size: 13,
-                        color: c.likesCount > 0 ? scheme.error : scheme.onSurfaceVariant,
+                        color: c.likesCount > 0
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
                       ),
                       if (c.likesCount > 0) ...[
                         const SizedBox(width: 3),
@@ -2181,7 +2321,10 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                   onTap: () => _startReply(c),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
                     child: Text(
                       'Reply',
                       style: TextStyle(
@@ -2236,10 +2379,12 @@ class _PublicUserProfileSheet extends ConsumerStatefulWidget {
   final String? location;
 
   @override
-  ConsumerState<_PublicUserProfileSheet> createState() => _PublicUserProfileSheetState();
+  ConsumerState<_PublicUserProfileSheet> createState() =>
+      _PublicUserProfileSheetState();
 }
 
-class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet> {
+class _PublicUserProfileSheetState
+    extends ConsumerState<_PublicUserProfileSheet> {
   bool _isFollowing = false;
   bool _loading = true;
   int _postCount = 0;
@@ -2337,21 +2482,24 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
     if (currentUserId != null && targetId != null && targetId.isNotEmpty) {
       try {
         if (_isFollowing) {
-          await client.from('user_follows').insert({
-            'follower_id': currentUserId,
-            'following_id': targetId,
-          }).catchError((_) => null);
+          await client
+              .from('user_follows')
+              .insert({'follower_id': currentUserId, 'following_id': targetId})
+              .catchError((_) => null);
 
           final myProfile = ref.read(currentUserProfileProvider).valueOrNull;
           final myName = myProfile?.fullName ?? 'A community member';
-          await client.from('user_notifications').insert({
-            'user_id': targetId,
-            'title': 'New Follower 🐾',
-            'body': '$myName started following your pet profile.',
-            'notification_type': 'social',
-            'is_read': false,
-            'created_at': DateTime.now().toIso8601String(),
-          }).catchError((_) => null);
+          await client
+              .from('user_notifications')
+              .insert({
+                'user_id': targetId,
+                'title': 'New Follower 🐾',
+                'body': '$myName started following your pet profile.',
+                'notification_type': 'social',
+                'is_read': false,
+                'created_at': DateTime.now().toIso8601String(),
+              })
+              .catchError((_) => null);
         } else {
           await client
               .from('user_follows')
@@ -2383,7 +2531,8 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
     final displayName = _realFullName ?? widget.authorName;
     final displayAvatar = _realAvatarUrl ?? widget.avatarUrl;
     final displayLocation = _realCity ?? widget.location ?? 'Kerala, India';
-    final handle = '@${displayName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_')}';
+    final handle =
+        '@${displayName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_')}';
 
     return Container(
       constraints: BoxConstraints(
@@ -2439,7 +2588,8 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                       child: CircleAvatar(
                         radius: 34,
                         backgroundColor: scheme.primaryContainer,
-                        backgroundImage: (displayAvatar != null && displayAvatar.isNotEmpty)
+                        backgroundImage:
+                            (displayAvatar != null && displayAvatar.isNotEmpty)
                             ? NetworkImage(displayAvatar)
                             : null,
                         child: (displayAvatar == null || displayAvatar.isEmpty)
@@ -2475,8 +2625,11 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              Icon(Icons.verified_rounded,
-                                  size: 18, color: scheme.primary),
+                              Icon(
+                                Icons.verified_rounded,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -2491,9 +2644,13 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: scheme.primaryContainer.withValues(alpha: 0.5),
+                              color: scheme.primaryContainer.withValues(
+                                alpha: 0.5,
+                              ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -2503,8 +2660,8 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                                   _realRole == 'veterinarian'
                                       ? Icons.medical_services_rounded
                                       : _realRole == 'volunteer_rescue'
-                                          ? Icons.shield_rounded
-                                          : Icons.pets_rounded,
+                                      ? Icons.shield_rounded
+                                      : Icons.pets_rounded,
                                   size: 12,
                                   color: scheme.primary,
                                 ),
@@ -2513,10 +2670,10 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                                   _realRole == 'veterinarian'
                                       ? '🩺 Licensed Veterinarian'
                                       : _realRole == 'volunteer_rescue'
-                                          ? '🚑 Rescue Responder'
-                                          : _petCount > 0
-                                              ? 'Parent of ${_petNames.take(2).join(', ')}'
-                                              : 'Verified Pet Parent',
+                                      ? '🚑 Rescue Responder'
+                                      : _petCount > 0
+                                      ? 'Parent of ${_petNames.take(2).join(', ')}'
+                                      : 'Verified Pet Parent',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -2541,7 +2698,8 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                     color: scheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.4)),
+                      color: scheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -2596,13 +2754,19 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
                       child: OutlinedButton.icon(
                         onPressed: () {
                           Navigator.pop(context);
-                          if (widget.userId != null && widget.userId!.isNotEmpty) {
-                            context.push('${RoutePaths.ownerCommunityMessages}?otherUserId=${widget.userId}');
+                          if (widget.userId != null &&
+                              widget.userId!.isNotEmpty) {
+                            context.push(
+                              '${RoutePaths.ownerCommunityMessages}?otherUserId=${widget.userId}',
+                            );
                           } else {
                             context.push(RoutePaths.ownerCommunityMessages);
                           }
                         },
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 18,
+                        ),
                         label: const Text('Message'),
                       ),
                     ),
@@ -2637,7 +2801,12 @@ class _PublicUserProfileSheetState extends ConsumerState<_PublicUserProfileSheet
   }
 }
 
-Widget _buildProfileStat(String label, String value, IconData icon, Color color) {
+Widget _buildProfileStat(
+  String label,
+  String value,
+  IconData icon,
+  Color color,
+) {
   return Column(
     children: [
       Icon(icon, size: 20, color: color),
@@ -2646,10 +2815,7 @@ Widget _buildProfileStat(String label, String value, IconData icon, Color color)
         value,
         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
       ),
-      Text(
-        label,
-        style: const TextStyle(color: Colors.grey, fontSize: 11),
-      ),
+      Text(label, style: const TextStyle(color: Colors.grey, fontSize: 11)),
     ],
   );
 }
@@ -2659,7 +2825,8 @@ class _FollowActivitySheet extends ConsumerStatefulWidget {
   const _FollowActivitySheet();
 
   @override
-  ConsumerState<_FollowActivitySheet> createState() => _FollowActivitySheetState();
+  ConsumerState<_FollowActivitySheet> createState() =>
+      _FollowActivitySheetState();
 }
 
 class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
@@ -2704,8 +2871,10 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
           .select('id, follower_id, following_id, created_at')
           .eq('follower_id', currentUserId);
 
-      final rawFollowers = (followersRes as List<dynamic>).cast<Map<String, dynamic>>();
-      final rawFollowing = (followingRes as List<dynamic>).cast<Map<String, dynamic>>();
+      final rawFollowers = (followersRes as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      final rawFollowing = (followingRes as List<dynamic>)
+          .cast<Map<String, dynamic>>();
 
       final allUserIds = <String>{};
       for (final f in rawFollowers) {
@@ -2733,22 +2902,26 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
       final parsedFollowers = rawFollowers.map((f) {
         return {
           ...f,
-          'profiles': profilesMap[f['follower_id']] ?? {
-            'id': f['follower_id'],
-            'full_name': 'Community Member',
-            'city': 'Kerala',
-          },
+          'profiles':
+              profilesMap[f['follower_id']] ??
+              {
+                'id': f['follower_id'],
+                'full_name': 'Community Member',
+                'city': 'Kerala',
+              },
         };
       }).toList();
 
       final parsedFollowing = rawFollowing.map((f) {
         return {
           ...f,
-          'profiles': profilesMap[f['following_id']] ?? {
-            'id': f['following_id'],
-            'full_name': 'Community Member',
-            'city': 'Kerala',
-          },
+          'profiles':
+              profilesMap[f['following_id']] ??
+              {
+                'id': f['following_id'],
+                'full_name': 'Community Member',
+                'city': 'Kerala',
+              },
         };
       }).toList();
 
@@ -2810,7 +2983,8 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
           .from('user_follows')
           .select('id, follower_id, following_id, created_at')
           .eq('follower_id', currentUserId);
-      final rawFollowing = (followingRes as List<dynamic>).cast<Map<String, dynamic>>();
+      final rawFollowing = (followingRes as List<dynamic>)
+          .cast<Map<String, dynamic>>();
 
       final pRes = await client
           .from('profiles')
@@ -2917,7 +3091,10 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
     );
   }
 
-  Widget _buildUserList(List<Map<String, dynamic>> items, {required bool isFollowerTab}) {
+  Widget _buildUserList(
+    List<Map<String, dynamic>> items, {
+    required bool isFollowerTab,
+  }) {
     final scheme = Theme.of(context).colorScheme;
 
     if (items.isEmpty && !_loading) {
@@ -2927,11 +3104,20 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.person_search_rounded, size: 48, color: scheme.outline),
+              Icon(
+                Icons.person_search_rounded,
+                size: 48,
+                color: scheme.outline,
+              ),
               const SizedBox(height: 12),
               Text(
-                isFollowerTab ? 'No followers yet' : 'You are not following anyone yet',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                isFollowerTab
+                    ? 'No followers yet'
+                    : 'You are not following anyone yet',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -2957,19 +3143,31 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
         final name = profile?['full_name'] as String? ?? 'Pet Parent';
         final city = profile?['city'] as String? ?? 'Community Member';
         final avatar = profile?['avatar_url'] as String?;
-        final targetId = (isFollowerTab ? item['follower_id'] : item['following_id']) as String?;
-        final isFollowingThisUser = _following.any((f) => f['following_id'] == targetId);
+        final targetId =
+            (isFollowerTab ? item['follower_id'] : item['following_id'])
+                as String?;
+        final isFollowingThisUser = _following.any(
+          (f) => f['following_id'] == targetId,
+        );
 
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: scheme.primaryContainer,
-            backgroundImage: (avatar != null && avatar.isNotEmpty) ? NetworkImage(avatar) : null,
+            backgroundImage: (avatar != null && avatar.isNotEmpty)
+                ? NetworkImage(avatar)
+                : null,
             child: (avatar == null || avatar.isEmpty)
                 ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'P')
                 : null,
           ),
-          title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          subtitle: Text(city, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+          title: Text(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
+          subtitle: Text(
+            city,
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2977,7 +3175,10 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
                 OutlinedButton(
                   onPressed: () => _unfollowUser(targetId, name),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     side: BorderSide(color: scheme.outlineVariant),
                   ),
                   child: const Text('Unfollow', style: TextStyle(fontSize: 12)),
@@ -2987,17 +3188,29 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
                   FilledButton.tonal(
                     onPressed: () => _unfollowUser(targetId, name),
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                     ),
-                    child: const Text('Following', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      'Following',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   )
                 else
                   FilledButton(
                     onPressed: () => _followUser(targetId, name),
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                     ),
-                    child: const Text('+ Follow', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      '+ Follow',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
               ],
               const SizedBox(width: 4),
@@ -3007,7 +3220,9 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
                 onPressed: () {
                   Navigator.pop(context);
                   if (targetId != null && targetId.isNotEmpty) {
-                    context.push('${RoutePaths.ownerCommunityMessages}?otherUserId=$targetId');
+                    context.push(
+                      '${RoutePaths.ownerCommunityMessages}?otherUserId=$targetId',
+                    );
                   } else {
                     context.push(RoutePaths.ownerCommunityMessages);
                   }
@@ -3023,10 +3238,7 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
 
 /// In-Feed Live Follow Button for Community Post Headers
 class _FeedFollowButton extends ConsumerStatefulWidget {
-  const _FeedFollowButton({
-    required this.authorId,
-    required this.authorName,
-  });
+  const _FeedFollowButton({required this.authorId, required this.authorName});
 
   final String? authorId;
   final String? authorName;
@@ -3050,7 +3262,10 @@ class _FeedFollowButtonState extends ConsumerState<_FeedFollowButton> {
     final currentUserId = client.auth.currentUser?.id;
     final targetId = widget.authorId;
 
-    if (currentUserId == null || targetId == null || targetId == currentUserId || targetId.isEmpty) {
+    if (currentUserId == null ||
+        targetId == null ||
+        targetId == currentUserId ||
+        targetId.isEmpty) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -3078,7 +3293,12 @@ class _FeedFollowButtonState extends ConsumerState<_FeedFollowButton> {
     final currentUserId = client.auth.currentUser?.id;
     final targetId = widget.authorId;
 
-    if (currentUserId == null || targetId == null || targetId.isEmpty || targetId == currentUserId) return;
+    if (currentUserId == null ||
+        targetId == null ||
+        targetId.isEmpty ||
+        targetId == currentUserId) {
+      return;
+    }
 
     await HapticFeedback.mediumImpact();
 
@@ -3121,7 +3341,10 @@ class _FeedFollowButtonState extends ConsumerState<_FeedFollowButton> {
     final currentUserId = client.auth.currentUser?.id;
     final targetId = widget.authorId;
 
-    if (targetId == null || targetId.isEmpty || targetId == currentUserId || _loading) {
+    if (targetId == null ||
+        targetId.isEmpty ||
+        targetId == currentUserId ||
+        _loading) {
       return const SizedBox.shrink();
     }
 
@@ -3160,7 +3383,9 @@ class _FeedFollowButtonState extends ConsumerState<_FeedFollowButton> {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.bold,
-                  color: _isFollowing ? scheme.onSurfaceVariant : scheme.primary,
+                  color: _isFollowing
+                      ? scheme.onSurfaceVariant
+                      : scheme.primary,
                 ),
               ),
             ],

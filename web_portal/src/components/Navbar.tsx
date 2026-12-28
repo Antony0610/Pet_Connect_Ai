@@ -17,40 +17,53 @@ const NAV_LINKS = [
   { label: 'Registry', route: 'verify' },
 ];
 
+function readInitialTheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light';
+  return document.documentElement.getAttribute('data-theme') === 'dark'
+    ? 'dark'
+    : 'light';
+}
+
 export const Navbar: React.FC<NavbarProps> = ({
   currentRoute,
   navigate,
   onOpenQrSimulator,
 }) => {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [sliderStyle, setSliderStyle] = useState<{ left: number; width: number; ready: boolean }>({
+  const [sliderStyle, setSliderStyle] = useState<{
+    left: number;
+    width: number;
+    ready: boolean;
+  }>({
     left: 0,
     width: 0,
     ready: false,
   });
 
   useEffect(() => {
-    let initial: 'light' | 'dark' = 'light';
-    try {
-      const saved = localStorage.getItem('petconnect_theme');
-      if (saved === 'dark' || saved === 'light') initial = saved;
-    } catch {
-      // Ignore storage errors in restricted browsing contexts.
-    }
-    setTheme(initial);
-    document.documentElement.setAttribute('data-theme', initial);
+    const syncTheme = () => {
+      const current = readInitialTheme();
+      setTheme(current);
+      document.documentElement.style.colorScheme = current;
+    };
+    syncTheme();
   }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
+    const onPopState = () => setIsMobileMenuOpen(false);
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('popstate', onPopState);
     onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -70,7 +83,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
     updateSlider();
     window.addEventListener('resize', updateSlider);
-    return () => window.removeEventListener('resize', updateSlider);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && trackRef.current) {
+      resizeObserver = new ResizeObserver(updateSlider);
+      resizeObserver.observe(trackRef.current);
+    }
+
+    let cancelled = false;
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateSlider();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', updateSlider);
+      resizeObserver?.disconnect();
+    };
   }, [currentRoute]);
 
   const toggleTheme = () => {
@@ -82,8 +113,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       // Ignore storage errors in restricted browsing contexts.
     }
     document.documentElement.setAttribute('data-theme', next);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'dark' ? '#0E1210' : '#F6F3EC');
+    document.documentElement.style.colorScheme = next;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', next === 'dark' ? '#0E1210' : '#F6F3EC');
+    });
   };
 
   const handleNav = (route: string) => {
@@ -98,22 +131,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           maxWidth: '1240px',
           margin: '0 auto',
           padding: '0 24px',
-          height: '68px',
+          height: '66px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '16px',
+          gap: '14px',
         }}
       >
-        {/* Brand Mark + Fraunces Wordmark (matches mobile app icon) */}
         <button
+          type="button"
           onClick={() => handleNav('home')}
           aria-label="PetConnect Home"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            userSelect: 'none',
-          }}
+          style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}
         >
           <BrandLogo size={32} wordmarkSize="1.25rem" />
         </button>
@@ -126,15 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           {sliderStyle.ready && (
             <span
+              aria-hidden="true"
               className="nav-pill-slider"
               style={{
                 width: `${sliderStyle.width}px`,
-                transform: `translateX(${sliderStyle.left - 4}px)`,
+                transform: `translateX(${sliderStyle.left}px)`,
               }}
             />
           )}
           {NAV_LINKS.map((link) => (
             <button
+              type="button"
               key={link.route}
               ref={(el) => {
                 itemRefs.current[link.route] = el;
@@ -149,63 +180,68 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         {/* Right Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           <button
+            type="button"
             onClick={onOpenQrSimulator}
-            className="btn-secondary desktop-nav-only"
-            style={{ padding: '8px 14px', fontSize: '0.82rem' }}
+            aria-label="Open Tag Simulator"
+            title="Test Interactive Collar Tag Simulator"
+            className="icon-btn-circle desktop-nav-only"
           >
-            <QrCode size={14} />
-            <span>Tag Simulator</span>
+            <QrCode size={16} />
           </button>
 
+          <a
+            href={APP_APK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary desktop-nav-only"
+            style={{
+              minHeight: '38px',
+              padding: '7px 14px',
+              fontSize: '0.82rem',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Download size={14} />
+            <span>Get App</span>
+          </a>
+
           <button
+            type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
             title={`Switch to ${theme === 'light' ? 'Obsidian Pine (Dark)' : 'Warm Bone (Light)'}`}
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-secondary)',
-              transition: 'border-color var(--transition-fast), transform var(--transition-spring)',
-            }}
+            className="icon-btn-circle"
           >
-            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            <span key={theme} className="theme-icon-swap">
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </span>
           </button>
 
           <button
-            className="mobile-menu-only"
+            type="button"
+            className="icon-btn-circle mobile-menu-only"
             onClick={() => setIsMobileMenuOpen((v) => !v)}
             aria-label="Toggle navigation menu"
             aria-expanded={isMobileMenuOpen}
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-primary)',
-            }}
+            aria-controls="mobile-nav-drawer"
           >
-            {isMobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
+            {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </div>
 
-      {/* Animated Mobile Drawer */}
-      <div className={`mobile-drawer mobile-menu-only ${isMobileMenuOpen ? 'is-open' : ''}`}>
+      {/* Animated Mobile Drawer (hidden & non-focusable when closed) */}
+      <div
+        id="mobile-nav-drawer"
+        aria-hidden={!isMobileMenuOpen}
+        inert={!isMobileMenuOpen}
+        className={`mobile-drawer mobile-menu-only ${isMobileMenuOpen ? 'is-open' : ''}`}
+      >
         <div
           style={{
-            padding: '12px 24px 22px',
+            padding: '12px 20px 20px',
             borderTop: '1px solid var(--border-subtle)',
             backgroundColor: 'var(--bg-surface)',
             display: 'flex',
@@ -215,30 +251,39 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           {NAV_LINKS.map((link) => (
             <button
+              type="button"
               key={link.route}
               onClick={() => handleNav(link.route)}
+              aria-current={currentRoute === link.route ? 'page' : undefined}
               style={{
                 textAlign: 'left',
-                padding: '11px 14px',
+                padding: '12px 14px',
+                minHeight: '44px',
                 borderRadius: 'var(--radius-md)',
                 fontSize: '0.94rem',
                 fontWeight: currentRoute === link.route ? 600 : 500,
-                color: currentRoute === link.route ? 'var(--primary)' : 'var(--text-primary)',
+                color:
+                  currentRoute === link.route
+                    ? 'var(--primary)'
+                    : 'var(--text-primary)',
                 backgroundColor:
-                  currentRoute === link.route ? 'var(--primary-subtle)' : 'transparent',
+                  currentRoute === link.route
+                    ? 'var(--primary-subtle)'
+                    : 'transparent',
               }}
             >
               {link.label}
             </button>
           ))}
-          <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 onOpenQrSimulator();
               }}
               className="btn-secondary"
-              style={{ flex: 1, fontSize: '0.84rem' }}
+              style={{ flex: '1 1 130px', fontSize: '0.84rem' }}
             >
               <QrCode size={14} />
               <span>Simulator</span>
@@ -248,10 +293,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary"
-              style={{ flex: 1, fontSize: '0.84rem' }}
+              style={{ flex: '1 1 130px', fontSize: '0.84rem' }}
             >
               <Download size={14} />
-              <span>App APK</span>
+              <span>Get App</span>
             </a>
           </div>
         </div>

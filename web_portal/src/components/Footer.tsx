@@ -1,6 +1,12 @@
 import React from 'react';
 import { ShieldCheck, ArrowUpRight } from 'lucide-react';
-import { APP_APK_URL, APP_VERSION, GITHUB_REPO_URL } from '../lib/constants';
+import {
+  APP_APK_URL,
+  APP_VERSION,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+} from '../lib/constants';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { BrandLogo } from './BrandLogo';
 
 interface FooterProps {
@@ -8,151 +14,175 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ navigate }) => {
+  const linkStyle: React.CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    minHeight: '34px',
+    color: 'var(--text-secondary)',
+    fontSize: '0.88rem',
+    transition: 'color var(--transition-fast)',
+  };
+
   return (
     <footer
       style={{
         marginTop: 'auto',
         borderTop: '1px solid var(--border-subtle)',
         backgroundColor: 'var(--bg-canvas)',
-        padding: '50px 24px 32px',
+        padding: '44px 24px 28px',
         color: 'var(--text-secondary)',
       }}
     >
       <div
         style={{
-          maxWidth: '1280px',
+          maxWidth: '1240px',
           margin: '0 auto',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '40px',
-          marginBottom: '40px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+          gap: '32px',
+          marginBottom: '32px',
         }}
       >
-        {/* Brand & Description */}
+        {/* Brand & Status */}
         <div>
-          <div style={{ marginBottom: '14px' }}>
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            aria-label="Go to PetConnect Home"
+            style={{ marginBottom: '14px', display: 'inline-flex' }}
+          >
             <BrandLogo size={28} wordmarkSize="1.15rem" />
-          </div>
-          <p style={{ fontSize: '0.88rem', lineHeight: '1.6', color: 'var(--text-muted)', marginBottom: '16px' }}>
-            Connected health monitoring, verified emergency passes, and community lost pet network.
+          </button>
+          <p
+            style={{
+              fontSize: '0.88rem',
+              lineHeight: 1.6,
+              color: 'var(--text-muted)',
+              marginBottom: '14px',
+              maxWidth: '300px',
+            }}
+          >
+            Companion health records, verified emergency passes, adoptions, and community lost-pet recovery.
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{
-              width: '6px',
-              height: '6px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--primary)'
-            }} />
-            <span style={{ fontSize: '0.78rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-              Supabase Cloud Connected
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <span
+              aria-hidden="true"
+              style={{
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                backgroundColor: isSupabaseConfigured
+                  ? 'var(--primary)'
+                  : 'var(--accent-amber)',
+              }}
+            />
+            <span
+              style={{
+                fontSize: '0.76rem',
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              {isSupabaseConfigured
+                ? 'Supabase Registry Configured'
+                : 'Registry Unconfigured'}
             </span>
           </div>
         </div>
 
-        {/* Directory Links */}
+        {/* Portal Services */}
         <div>
-          <h4 style={{ color: 'var(--text-primary)', fontSize: '0.86rem', fontWeight: 700, marginBottom: '14px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            PORTAL SERVICES
+          <h4
+            style={{
+              color: 'var(--text-primary)',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              marginBottom: '10px',
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            Portal Services
           </h4>
-          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem' }}>
-            <li>
-              <a
-                href="/emergency"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('emergency');
-                }}
-                style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
-                onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-                onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
-              >
-                Emergency Health Pass (QR Scan)
-              </a>
-            </li>
-            <li>
-              <a
-                href="/missing"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('missing');
-                }}
-                style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
-                onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-                onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
-              >
-                Lost Pet Community Radar
-              </a>
-            </li>
-            <li>
-              <a
-                href="/adopt"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('adopt');
-                }}
-                style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
-                onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-                onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
-              >
-                Adoption Directory
-              </a>
-            </li>
-            <li>
-              <a
-                href="/verify"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('verify');
-                }}
-                style={{ cursor: 'pointer', transition: 'color var(--transition-fast)' }}
-                onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-                onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
-              >
-                Vaccine & Rabies Registry
-              </a>
-            </li>
+          <ul
+            style={{
+              listStyle: 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '2px',
+            }}
+          >
+            {[
+              { label: 'Emergency Health Pass (QR)', route: 'emergency', href: '/emergency' },
+              { label: 'Lost Pet Community Radar', route: 'missing', href: '/missing' },
+              { label: 'Adoption Directory', route: 'adopt', href: '/adopt' },
+              { label: 'Vaccine & Rabies Registry', route: 'verify', href: '/verify' },
+            ].map((item) => (
+              <li key={item.route}>
+                <a
+                  href={item.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.route);
+                  }}
+                  style={linkStyle}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
 
-        {/* Repository & App */}
+        {/* App & Source */}
         <div>
-          <h4 style={{ color: 'var(--text-primary)', fontSize: '0.86rem', fontWeight: 700, marginBottom: '14px', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            RESOURCES
+          <h4
+            style={{
+              color: 'var(--text-primary)',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              marginBottom: '10px',
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            Mobile App &amp; Source
           </h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <a
               href={APP_APK_URL}
               target="_blank"
               rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--text-secondary)',
-                fontSize: '0.88rem',
-                transition: 'color var(--transition-fast)',
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-              onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
+              style={linkStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
             >
               <span>Download Android APK ({APP_VERSION})</span>
               <ArrowUpRight size={14} />
             </a>
-
+            <a
+              href={GITHUB_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={linkStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
+            >
+              <span>All Releases &amp; Changelog</span>
+              <ArrowUpRight size={14} />
+            </a>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--text-secondary)',
-                fontSize: '0.88rem',
-                transition: 'color var(--transition-fast)',
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
-              onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
+              style={linkStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
             >
               <span>GitHub Repository</span>
               <ArrowUpRight size={14} />
@@ -164,26 +194,26 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
       {/* Bottom Bar */}
       <div
         style={{
-          maxWidth: '1280px',
+          maxWidth: '1240px',
           margin: '0 auto',
-          paddingTop: '20px',
+          paddingTop: '18px',
           borderTop: '1px solid var(--border-subtle)',
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '12px',
+          gap: '10px',
           fontSize: '0.8rem',
           color: 'var(--text-muted)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <ShieldCheck size={14} />
-          <span>PetConnect AI • Scoped Emergency Verification Portal</span>
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>PetConnect AI · Scoped Emergency Verification Portal</span>
         </div>
-        <div>
-          <span>Microchip Reference Registry</span>
-        </div>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem' }}>
+          Public companion web · Android {APP_VERSION}
+        </span>
       </div>
     </footer>
   );

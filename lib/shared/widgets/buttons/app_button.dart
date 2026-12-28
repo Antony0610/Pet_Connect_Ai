@@ -179,10 +179,20 @@ class AppButton extends StatelessWidget {
       padding: WidgetStatePropertyAll(padding),
       minimumSize: WidgetStatePropertyAll(Size(0, height ?? defaultHeight)),
       backgroundColor: backgroundColor != null
-          ? WidgetStatePropertyAll(backgroundColor)
+          ? WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return backgroundColor!.withValues(alpha: 0.45);
+              }
+              return backgroundColor;
+            })
           : null,
       foregroundColor: textColor != null
-          ? WidgetStatePropertyAll(textColor)
+          ? WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return textColor!.withValues(alpha: 0.72);
+              }
+              return textColor;
+            })
           : null,
       shape: borderRadius == null
           ? null
@@ -194,15 +204,24 @@ class AppButton extends StatelessWidget {
 
   Widget _buildChild(BuildContext context) {
     if (isLoading) {
-      return const SizedBox(
+      final spinnerColor =
+          textColor ??
+          (variant == AppButtonVariant.filled
+              ? Theme.of(context).colorScheme.onPrimary
+              : Theme.of(context).colorScheme.primary);
+      return SizedBox(
         width: 18.0,
         height: 18.0,
-        child: CircularProgressIndicator(strokeWidth: 2),
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
+        ),
       );
     }
 
     final effectiveLabel = _getEffectiveLabel();
-    final labelWidget = child ??
+    final labelWidget =
+        child ??
         Text(
           effectiveLabel,
           overflow: TextOverflow.ellipsis,
@@ -219,7 +238,11 @@ class AppButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: iconAlignment == IconAlignment.start
           ? [iconWidget, const SizedBox(width: 8), Flexible(child: labelWidget)]
-          : [Flexible(child: labelWidget), const SizedBox(width: 8), iconWidget],
+          : [
+              Flexible(child: labelWidget),
+              const SizedBox(width: 8),
+              iconWidget,
+            ],
     );
   }
 }

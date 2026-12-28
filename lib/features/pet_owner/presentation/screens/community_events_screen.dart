@@ -698,8 +698,11 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: isRegistered
-                      ? const Color(0xFF10B981)
+                      ? const Color(0xFF0F4C3A)
                       : scheme.primary,
+                  foregroundColor: isRegistered
+                      ? Colors.white
+                      : scheme.onPrimary,
                 ),
               ),
               AppSpacing.hGapSm,
@@ -952,8 +955,11 @@ class _CommunityEventsScreenState extends ConsumerState<CommunityEventsScreen> {
                       label: Text(isRegistered ? 'Going' : 'RSVP'),
                       style: FilledButton.styleFrom(
                         backgroundColor: isRegistered
-                            ? const Color(0xFF10B981)
+                            ? const Color(0xFF0F4C3A)
                             : scheme.primary,
+                        foregroundColor: isRegistered
+                            ? Colors.white
+                            : scheme.onPrimary,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 8,

@@ -252,20 +252,20 @@ class PetEmergencyQrModal extends ConsumerWidget {
                 child: AppButton.filled(
                   label: (ownerPhone != null && ownerPhone.isNotEmpty)
                       ? 'Call Guardian'
-                      : 'Call Emergency',
+                      : 'No Phone Set',
                   icon: Icons.phone,
-                  backgroundColor: const Color(0xFF0F766E),
-                  textColor: Colors.white,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    if (ownerPhone != null && ownerPhone.isNotEmpty) {
-                      ExternalActions.callPhoneNumber(ownerPhone);
-                    } else {
-                      context.showSnackbar(
-                        'Please add your contact number in Profile to enable direct calling.',
-                      );
-                    }
-                  },
+                  backgroundColor: (ownerPhone != null && ownerPhone.isNotEmpty)
+                      ? const Color(0xFF0F4C3A)
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  textColor: (ownerPhone != null && ownerPhone.isNotEmpty)
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  onPressed: (ownerPhone != null && ownerPhone.isNotEmpty)
+                      ? () {
+                          HapticFeedback.lightImpact();
+                          ExternalActions.callPhoneNumber(ownerPhone);
+                        }
+                      : null,
                 ),
               ),
             ],

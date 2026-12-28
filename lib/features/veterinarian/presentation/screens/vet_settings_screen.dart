@@ -852,10 +852,10 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.2),
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
         ),
         boxShadow: [
           BoxShadow(
@@ -874,7 +874,7 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
               gradient: LinearGradient(
                 colors: [
                   scheme.primary,
-                  scheme.primary.withValues(alpha: 0.75),
+                  scheme.primary.withValues(alpha: 0.78),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -884,8 +884,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
             child: Center(
               child: Text(
                 doctorName.isNotEmpty ? doctorName[0].toUpperCase() : 'V',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: scheme.onPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
@@ -986,6 +986,10 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     bool isDestructive = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Material(
       color: Colors.transparent,
@@ -1002,10 +1006,13 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Icon(icon, color: iconFg, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1017,7 +1024,7 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: isDestructive ? const Color(0xFFEF4444) : scheme.onSurface,
+                        color: isDestructive ? scheme.error : scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1055,6 +1062,10 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     required ValueChanged<bool> onChanged,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1064,10 +1075,13 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: iconBgColor,
+              color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Icon(icon, color: iconFg, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(

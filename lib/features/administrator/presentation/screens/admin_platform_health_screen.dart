@@ -262,20 +262,20 @@ class _AdminPlatformHealthScreenState
 
     final (color, title, subtitle, icon) = hasUnavailable
         ? (
-            const Color(0xFFE11D48),
+            isDark ? const Color(0xFFF08A65) : const Color(0xFF9E3A1C),
             'Platform Disruption Detected',
             'One or more critical services are currently unreachable. Check Supabase cluster status.',
             Icons.warning_amber_rounded,
           )
         : (!allOperational
               ? (
-                  const Color(0xFFD97706),
+                  isDark ? const Color(0xFFE0BA68) : const Color(0xFF785312),
                   'Degraded Performance Detected',
                   'One or more services responded with elevated latency.',
                   Icons.speed_rounded,
                 )
               : (
-                  const Color(0xFF059669),
+                  isDark ? const Color(0xFF5CC4A0) : const Color(0xFF0F4C3A),
                   'All Systems Fully Operational',
                   'Live latency probes to PostgreSQL, Auth, Storage, and Edge clusters nominal.',
                   Icons.check_circle_rounded,
@@ -284,7 +284,7 @@ class _AdminPlatformHealthScreenState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -294,7 +294,7 @@ class _AdminPlatformHealthScreenState
           ),
         ],
         border: Border.all(
-          color: color.withValues(alpha: isDark ? 0.35 : 0.2),
+          color: color.withValues(alpha: isDark ? 0.35 : 0.25),
           width: 1.5,
         ),
       ),
@@ -307,7 +307,14 @@ class _AdminPlatformHealthScreenState
               color: color,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: Colors.white, size: 26),
+            child: Icon(
+              icon,
+              color:
+                  ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                  ? Colors.white
+                  : const Color(0xFF0E1210),
+              size: 26,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -344,20 +351,14 @@ class _AdminPlatformHealthScreenState
     ColorScheme colorScheme,
     Map<String, int> counts,
   ) {
-    final isDark = theme.brightness == Brightness.dark;
-
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,19 +369,21 @@ class _AdminPlatformHealthScreenState
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
+                  color: colorScheme.secondary,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.storage_rounded,
-                  color: Colors.white,
+                  color: colorScheme.onSecondary,
                   size: 18,
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
-                'Supabase PostgreSQL Live Table Registry',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              const Expanded(
+                child: Text(
+                  'Supabase PostgreSQL Live Table Registry',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ],
           ),

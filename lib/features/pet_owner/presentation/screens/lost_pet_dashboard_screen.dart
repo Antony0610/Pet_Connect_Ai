@@ -21,7 +21,8 @@ class LostPetDashboardScreen extends ConsumerStatefulWidget {
   const LostPetDashboardScreen({super.key});
 
   @override
-  ConsumerState<LostPetDashboardScreen> createState() => _LostPetDashboardScreenState();
+  ConsumerState<LostPetDashboardScreen> createState() =>
+      _LostPetDashboardScreenState();
 }
 
 class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
@@ -36,7 +37,17 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
     _sonarController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _sonarController.stop();
+    } else if (!_sonarController.isAnimating) {
+      _sonarController.repeat();
+    }
   }
 
   @override
@@ -65,7 +76,10 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0F4C3A),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Confirm: Safe at Home'),
           ),
@@ -88,7 +102,9 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
         return;
       }
       ref.invalidate(activeLostAlertProvider(pet.id));
-      context.showSnackbar('🎉 Fantastic news! ${pet.name} marked as safe and Lost Mode deactivated.');
+      context.showSnackbar(
+        '🎉 Fantastic news! ${pet.name} marked as safe and Lost Mode deactivated.',
+      );
     } catch (e) {
       if (mounted) context.showSnackbar('Resolution error: $e');
     } finally {
@@ -102,23 +118,34 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
     final scheme = theme.colorScheme;
     final selectedPet = ref.watch(selectedPetProvider);
     final allPets = ref.watch(petsProvider).asData?.value;
-    final pet = selectedPet ?? (allPets != null && allPets.isNotEmpty ? allPets.first : null);
+    final pet =
+        selectedPet ??
+        (allPets != null && allPets.isNotEmpty ? allPets.first : null);
     final petName = pet?.name ?? 'Companion';
     final petBreed = pet?.breed ?? 'Pet';
     final petId = pet?.id ?? '';
 
-    final activeAlertAsync = petId.isNotEmpty ? ref.watch(activeLostAlertProvider(petId)) : null;
+    final activeAlertAsync = petId.isNotEmpty
+        ? ref.watch(activeLostAlertProvider(petId))
+        : null;
     final sightingsAsync = ref.watch(communitySightingsProvider(petId));
 
     final isLostActive = activeAlertAsync?.asData?.value != null;
-    final radiusKm = (activeAlertAsync?.asData?.value?['broadcast_radius_km'] as num?) ?? 15;
+    final radiusKm =
+        (activeAlertAsync?.asData?.value?['broadcast_radius_km'] as num?) ?? 15;
 
     return Scaffold(
       appBar: OwnerGlassAppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Back',
-          onPressed: () => GoRouter.of(context).pop(),
+          onPressed: () {
+            if (context.canPop()) {
+              GoRouter.of(context).pop();
+            } else {
+              context.goNamed(RouteNames.ownerHome);
+            }
+          },
         ),
         title: Text(
           'Emergency Command Center',
@@ -143,7 +170,12 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          context.viewPadding.bottom + AppSpacing.xl,
+        ),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -152,7 +184,14 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ── Hero Radar Sonar Banner ───────────────────────
-                _buildRadarCard(theme, scheme, petName, petBreed, isLostActive, radiusKm),
+                _buildRadarCard(
+                  theme,
+                  scheme,
+                  petName,
+                  petBreed,
+                  isLostActive,
+                  radiusKm,
+                ),
                 AppSpacing.vGapLg,
 
                 // ── Emergency Action Toolkit (Poster & QR) ────────
@@ -170,8 +209,7 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                 AppSpacing.vGapLg,
 
                 // ── Resolution Bar (Found Pet) ─────────────────────
-                if (pet != null)
-                  _buildResolutionBar(theme, scheme, pet),
+                if (pet != null) _buildResolutionBar(theme, scheme, pet),
 
                 AppSpacing.vGapXl,
               ],
@@ -213,13 +251,19 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                  label: const Text('Export Poster', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  label: const Text(
+                    'Export Poster',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   onPressed: () => LostPetPosterDialog.show(context, pet: pet),
                 ),
               ),
@@ -229,13 +273,19 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF3B82F6),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   icon: const Icon(Icons.qr_code_rounded, size: 18),
-                  label: const Text('Pet QR Pass', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  label: const Text(
+                    'Pet QR Pass',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   onPressed: () => PetEmergencyQrModal.show(context, pet),
                 ),
               ),
@@ -259,7 +309,9 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
         color: const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: isLostActive ? scheme.error.withValues(alpha: 0.8) : scheme.outlineVariant,
+          color: isLostActive
+              ? scheme.error.withValues(alpha: 0.8)
+              : scheme.outlineVariant,
           width: 1.5,
         ),
         boxShadow: isLostActive
@@ -279,11 +331,16 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.error.withValues(alpha: 0.20),
                   borderRadius: BorderRadius.circular(AppRadius.full),
-                  border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -375,7 +432,8 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                     backgroundColor: scheme.error,
                     foregroundColor: scheme.onError,
                   ),
-                  onPressed: () => context.goNamed(RouteNames.ownerCollarTracking),
+                  onPressed: () =>
+                      context.goNamed(RouteNames.ownerCollarTracking),
                   icon: const Icon(Icons.satellite_alt, size: 16),
                   label: const Text('Live GPS Radar Map'),
                 ),
@@ -387,7 +445,8 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white30),
                   ),
-                  onPressed: () => context.goNamed(RouteNames.ownerCommunitySightings),
+                  onPressed: () =>
+                      context.goNamed(RouteNames.ownerCommunitySightings),
                   icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
                   label: const Text('Community Sightings'),
                 ),
@@ -399,7 +458,11 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
     );
   }
 
-  Widget _buildVolunteerResponseBanner(ThemeData theme, ColorScheme scheme, num radiusKm) {
+  Widget _buildVolunteerResponseBanner(
+    ThemeData theme,
+    ColorScheme scheme,
+    num radiusKm,
+  ) {
     return AppCard(
       backgroundColor: scheme.primaryContainer.withValues(alpha: 0.35),
       child: Row(
@@ -419,11 +482,15 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
               children: [
                 Text(
                   'Volunteer Rescue Network Dispatched',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   'Emergency push broadcast active to registered searchers in the $radiusKm km corridor.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -446,10 +513,13 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
           children: [
             Text(
               'Recent Community Sighting Reports',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: AppTypography.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: AppTypography.bold,
+              ),
             ),
             TextButton.icon(
-              onPressed: () => context.goNamed(RouteNames.ownerCommunitySightings),
+              onPressed: () =>
+                  context.goNamed(RouteNames.ownerCommunitySightings),
               icon: const Icon(Icons.open_in_new, size: 14),
               label: const Text('View All'),
             ),
@@ -469,17 +539,25 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.radar, size: 36, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.radar,
+                        size: 36,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       AppSpacing.vGapSm,
                       Text(
                         'Scanning for Community Sightings',
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       AppSpacing.vGapXs,
                       Text(
                         'No matching sightings reported in the last 24h. Local volunteers are keeping active watch.',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -494,12 +572,17 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: AppCard(
-                    onTap: () => context.goNamed(RouteNames.ownerCommunitySightings),
+                    onTap: () =>
+                        context.goNamed(RouteNames.ownerCommunitySightings),
                     child: Row(
                       children: [
                         CircleAvatar(
                           backgroundColor: scheme.errorContainer,
-                          child: Icon(Icons.remove_red_eye, color: scheme.onErrorContainer, size: 18),
+                          child: Icon(
+                            Icons.remove_red_eye,
+                            color: scheme.onErrorContainer,
+                            size: 18,
+                          ),
                         ),
                         AppSpacing.hGapMd,
                         Expanded(
@@ -508,11 +591,15 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                             children: [
                               Text(
                                 loc,
-                                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               Text(
                                 notes,
-                                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -542,7 +629,11 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
               color: const Color(0xFF10B981).withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 24),
+            child: const Icon(
+              Icons.check_circle_rounded,
+              color: Color(0xFF10B981),
+              size: 24,
+            ),
           ),
           AppSpacing.hGapMd,
           Expanded(
@@ -551,17 +642,25 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
               children: [
                 Text(
                   'Found your companion?',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   'Deactivate Lost Mode to stop emergency beacon broadcasts.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
           if (_isResolving)
-            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
           else
             FilledButton(
               style: FilledButton.styleFrom(
@@ -579,7 +678,8 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
 
 /// Custom painter for the glowing sonar radar concentric animation
 class _SonarRadarPainter extends CustomPainter {
-  _SonarRadarPainter({required this.animation, required this.color}) : super(repaint: animation);
+  _SonarRadarPainter({required this.animation, required this.color})
+    : super(repaint: animation);
 
   final Animation<double> animation;
   final Color color;

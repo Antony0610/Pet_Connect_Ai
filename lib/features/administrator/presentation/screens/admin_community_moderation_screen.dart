@@ -409,33 +409,33 @@ class _AdminCommunityModerationScreenState
                 ),
               ),
               const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  if (authorId.isNotEmpty) ...[
+                  if (authorId.isNotEmpty)
                     OutlinedButton.icon(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.block_rounded,
                         size: 14,
-                        color: Color(0xFFD97706),
+                        color: colorScheme.tertiary,
                       ),
-                      label: const Text(
+                      label: Text(
                         'Suspend Author',
                         style: TextStyle(
-                          color: Color(0xFFD97706),
+                          color: colorScheme.tertiary,
                           fontSize: 12,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFD97706)),
+                        side: BorderSide(color: colorScheme.tertiary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       onPressed: () => _suspendAuthor(authorId, authorName),
                     ),
-                    const SizedBox(width: 8),
-                  ],
                   OutlinedButton.icon(
                     icon: const Icon(Icons.check, size: 16),
                     label: const Text('Approve'),

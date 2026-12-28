@@ -24,29 +24,47 @@ class UserAvatar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final effectiveBackgroundColor =
         backgroundColor ?? colorScheme.primaryContainer;
+    final effectiveForegroundColor = backgroundColor != null
+        ? (ThemeData.estimateBrightnessForColor(backgroundColor!) ==
+                  Brightness.dark
+              ? Colors.white
+              : const Color(0xFF171916))
+        : colorScheme.onPrimaryContainer;
     final effectiveSize = radius != null ? radius! * 2 : size;
     final effectiveInitials =
         initials ??
         (name != null && name!.isNotEmpty ? name![0].toUpperCase() : null);
 
-    if (imageUrl != null && imageUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: effectiveSize / 2,
-        backgroundImage: NetworkImage(imageUrl!),
-        backgroundColor: effectiveBackgroundColor,
+    Widget fallback() {
+      if (effectiveInitials != null && effectiveInitials.isNotEmpty) {
+        return Text(
+          effectiveInitials,
+          style: TextStyle(
+            color: effectiveForegroundColor,
+            fontSize: effectiveSize * 0.4,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+      }
+      return Icon(
+        Icons.person_rounded,
+        size: effectiveSize * 0.6,
+        color: effectiveForegroundColor,
       );
     }
 
-    if (effectiveInitials != null && effectiveInitials.isNotEmpty) {
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
       return CircleAvatar(
         radius: effectiveSize / 2,
         backgroundColor: effectiveBackgroundColor,
-        child: Text(
-          effectiveInitials,
-          style: TextStyle(
-            color: colorScheme.onPrimaryContainer,
-            fontSize: effectiveSize * 0.4,
-            fontWeight: FontWeight.w600,
+        child: ClipOval(
+          child: SizedBox.square(
+            dimension: effectiveSize,
+            child: Image.network(
+              imageUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(child: fallback()),
+            ),
           ),
         ),
       );
@@ -55,11 +73,7 @@ class UserAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: effectiveSize / 2,
       backgroundColor: effectiveBackgroundColor,
-      child: Icon(
-        Icons.person_rounded,
-        size: effectiveSize * 0.6,
-        color: colorScheme.onPrimaryContainer,
-      ),
+      child: fallback(),
     );
   }
 }

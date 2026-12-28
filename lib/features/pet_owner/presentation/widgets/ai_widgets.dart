@@ -17,6 +17,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
+import 'package:petconnect_ai/router/route_paths.dart';
 
 /// Builds the frozen AI glass app bar: a back button, a `primary` bold title
 /// and optional trailing [actions].
@@ -29,7 +30,13 @@ OwnerGlassAppBar aiAppBar(
     leading: IconButton(
       icon: const Icon(Icons.arrow_back),
       tooltip: 'Back',
-      onPressed: () => GoRouter.of(context).pop(),
+      onPressed: () {
+        if (context.canPop()) {
+          GoRouter.of(context).pop();
+        } else {
+          context.goNamed(RouteNames.ownerHome);
+        }
+      },
     ),
     title: Text(
       title,
@@ -93,26 +100,34 @@ class AiGradientBorderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
 
-    final card = DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill ?? scheme.surfaceContainerLowest,
-        borderRadius: AppRadius.brCard,
-        border: Border.all(
-          color: scheme.outlineVariant,
-          width: borderWidth,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: AppRadius.brCard,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: scheme.primary, width: 3.0),
+    final card = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill ?? scheme.surfaceContainerLowest,
+              borderRadius: AppRadius.brCard,
+              border: Border.all(
+                color: scheme.outlineVariant,
+                width: borderWidth,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: AppRadius.brCard,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: scheme.primary, width: 3.0),
+                  ),
+                ),
+                child: const SizedBox.expand(),
+              ),
             ),
           ),
-          child: Padding(padding: padding, child: child),
         ),
-      ),
+        Padding(padding: padding, child: child),
+      ],
     );
 
     if (onTap == null) return card;
@@ -130,42 +145,40 @@ class AiGradientBorderCard extends StatelessWidget {
 class AiConfidenceBadge extends StatelessWidget {
   const AiConfidenceBadge({
     String? label,
-    Color? background,
-    Color? foreground,
+    this.background,
+    this.foreground,
     String? percentage,
     this.icon = Icons.verified_rounded,
     super.key,
   }) : label =
            label ??
-           (percentage != null ? '$percentage Match' : 'High Confidence'),
-       background = background ?? const Color(0xFFE8F5E9),
-       foreground = foreground ?? const Color(0xFF2E7D32);
+           (percentage != null ? '$percentage Match' : 'High Confidence');
 
   final String label;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final bg = background ?? scheme.primaryContainer;
+    final fg = foreground ?? scheme.onPrimaryContainer;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.base,
       ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: AppRadius.brPill,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.brPill),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: AppIconSizes.xs, color: foreground),
+          Icon(icon, size: AppIconSizes.xs, color: fg),
           AppSpacing.hGapXs,
           Text(
             label,
             style: context.textTheme.labelMedium?.copyWith(
-              color: foreground,
+              color: fg,
               fontWeight: AppTypography.semiBold,
             ),
           ),

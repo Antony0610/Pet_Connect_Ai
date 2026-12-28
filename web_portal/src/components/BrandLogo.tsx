@@ -38,8 +38,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           borderRadius: `${radius}px`,
           objectFit: 'cover',
           flexShrink: 0,
-          boxShadow: '0 2px 8px rgba(15, 76, 58, 0.22)',
-          border: '1px solid rgba(15, 76, 58, 0.14)',
+          boxShadow: 'var(--shadow-sm)',
+          border: '1px solid var(--border-medium)',
           display: 'block',
         }}
       />

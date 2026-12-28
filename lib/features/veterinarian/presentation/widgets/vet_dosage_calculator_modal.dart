@@ -322,8 +322,8 @@ class _VetDosageCalculatorModalState extends State<VetDosageCalculatorModal> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87)),
-          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.onSurface)),
         ],
       ),
     );

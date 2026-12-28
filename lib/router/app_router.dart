@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/portal_theme.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_audit_logs_screen.dart';
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_community_moderation_screen.dart';
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_content_management_screen.dart';
@@ -107,15 +108,14 @@ import 'package:petconnect_ai/features/volunteer_rescue/presentation/screens/vol
 import 'package:petconnect_ai/router/route_guard.dart';
 import 'package:petconnect_ai/router/route_observer.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
-import 'package:petconnect_ai/shared/widgets/placeholder_screen.dart';
+import 'package:petconnect_ai/router/route_transitions.dart';
 import 'package:petconnect_ai/shared/widgets/screens/public_qr_landing_screen.dart';
 
 /// The app's [GoRouter], exposed via Riverpod.
 ///
-/// FOUNDATION SCOPE: this declares the complete navigation graph for all four
-/// portals with every destination pointing at a [PlaceholderScreen]. Feature
-/// phases replace the `builder` of their routes with real screens; the paths,
-/// names, and structure defined here stay stable.
+/// Declares the complete navigation graph for all four portals. Feature screens
+/// replace any legacy placeholder stubs while paths, names, and structure stay
+/// stable.
 ///
 /// Auth redirect logic lives in [RouteGuard] (currently permissive — no
 /// gating until the Auth feature phase wires real session state).
@@ -131,21 +131,49 @@ final routerProvider = Provider<GoRouter>((ref) {
     observers: [AppRouteObserver(logger)],
     refreshListenable: GoRouterRefreshStream(client.auth.onAuthStateChange),
     redirect: guard.redirect,
-    errorBuilder: (context, state) => PlaceholderScreen(
-      title: 'Not Found',
-      subtitle: 'No route for "${state.uri}".',
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(title: const Text('Page Not Found')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.explore_off_outlined, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                'We could not find "${state.uri.path}".',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => context.go(RoutePaths.ownerHome),
+                child: const Text('Go to Home'),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
     routes: [
       // ── Root / shared ──────────────────────────────────────────
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
-        builder: (context, state) => const SplashScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const SplashScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.onboarding,
         name: RouteNames.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const OnboardingScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.globalSearch,
@@ -204,45 +232,76 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.login,
         name: RouteNames.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.register,
         name: RouteNames.register,
-        builder: (context, state) => const CreateAccountScreen(),
+        pageBuilder: (context, state) => editorialSlideFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const CreateAccountScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.forgotPassword,
         name: RouteNames.forgotPassword,
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) => editorialSlideFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const ForgotPasswordScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.roleSelection,
         name: RouteNames.roleSelection,
-        builder: (context, state) => const RoleSelectionScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const RoleSelectionScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.otpVerification,
         name: RouteNames.otpVerification,
-        builder: (context, state) => const OtpVerificationScreen(),
+        pageBuilder: (context, state) => editorialSlideFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const OtpVerificationScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.welcomeSuccess,
         name: RouteNames.welcomeSuccess,
-        builder: (context, state) => const WelcomeSuccessScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const WelcomeSuccessScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.initialPetSetup,
         name: RouteNames.initialPetSetup,
-        builder: (context, state) => const InitialPetSetupScreen(),
+        pageBuilder: (context, state) => editorialSlideFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const InitialPetSetupScreen(),
+        ),
       ),
 
       // ── Pet Owner portal ───────────────────────────────────────
       GoRoute(
         path: RoutePaths.ownerHome,
         name: RouteNames.ownerHome,
-        pageBuilder: (context, state) => const NoTransitionPage(
-          child: HomeDashboardScreen(),
+        pageBuilder: (context, state) => editorialFadePage(
+          key: state.pageKey,
+          name: state.name,
+          duration: AppDurations.short4,
+          child: const HomeDashboardScreen(),
         ),
         routes: [
           GoRoute(
@@ -253,8 +312,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pets',
             name: RouteNames.ownerPets,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: MyPetsListScreen(),
+            pageBuilder: (context, state) => editorialFadePage(
+              key: state.pageKey,
+              name: state.name,
+              duration: AppDurations.short4,
+              child: const MyPetsListScreen(),
             ),
             routes: [
               GoRoute(
@@ -336,23 +398,39 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Direct sibling so /owner/ai/chat NEVER injects a phantom AiHub
+          // route between Home and AI Chat (unlocks real Home <-> Chat Hero!).
+          GoRoute(
+            path: 'ai/chat',
+            name: RouteNames.ownerAiChat,
+            pageBuilder: (context, state) {
+              final convId = state.uri.queryParameters['conversationId'];
+              final prompt =
+                  state.uri.queryParameters['prompt'] ??
+                  state.uri.queryParameters['q'];
+              final fromHub = state.uri.queryParameters['from'] == 'hub';
+              return editorialFadePage(
+                key: state.pageKey,
+                name: state.name,
+                duration: AppDurations.medium2,
+                child: AiAssistantChatScreen(
+                  initialConversationId: convId,
+                  initialPrompt: prompt,
+                  openedFromHub: fromHub,
+                ),
+              );
+            },
+          ),
           GoRoute(
             path: 'ai',
             name: RouteNames.ownerAiAssistant,
-            builder: (context, state) => const AiHubDashboardScreen(),
+            pageBuilder: (context, state) => editorialFadePage(
+              key: state.pageKey,
+              name: state.name,
+              duration: AppDurations.medium2,
+              child: const AiHubDashboardScreen(),
+            ),
             routes: [
-              GoRoute(
-                path: 'chat',
-                name: RouteNames.ownerAiChat,
-                builder: (context, state) {
-                  final convId = state.uri.queryParameters['conversationId'];
-                  final prompt = state.uri.queryParameters['prompt'] ?? state.uri.queryParameters['q'];
-                  return AiAssistantChatScreen(
-                    initialConversationId: convId,
-                    initialPrompt: prompt,
-                  );
-                },
-              ),
               GoRoute(
                 path: 'insights',
                 name: RouteNames.ownerAiInsights,
@@ -391,15 +469,19 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'toxicity',
                 name: RouteNames.ownerAiToxicity,
-                builder: (context, state) => const IngredientPlantToxicityScreen(),
+                builder: (context, state) =>
+                    const IngredientPlantToxicityScreen(),
               ),
             ],
           ),
           GoRoute(
             path: 'collar',
             name: RouteNames.ownerCollar,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: SmartCollarDashboardScreen(),
+            pageBuilder: (context, state) => editorialFadePage(
+              key: state.pageKey,
+              name: state.name,
+              duration: AppDurations.short4,
+              child: const SmartCollarDashboardScreen(),
             ),
             routes: [
               GoRoute(
@@ -443,7 +525,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'community',
             name: RouteNames.ownerCommunity,
-            pageBuilder: (context, state) => NoTransitionPage(
+            pageBuilder: (context, state) => editorialFadePage(
+              key: state.pageKey,
+              name: state.name,
+              duration: AppDurations.short4,
               child: CommunityHubScreen(
                 initialPostId: state.uri.queryParameters['postId'],
                 initialCommentId: state.uri.queryParameters['commentId'],
@@ -489,7 +574,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'messages',
                 name: RouteNames.ownerCommunityMessages,
                 builder: (context, state) => CommunityMessagesScreen(
-                  initialOtherUserId: state.uri.queryParameters['otherUserId'] ??
+                  initialOtherUserId:
+                      state.uri.queryParameters['otherUserId'] ??
                       (state.extra is String ? state.extra as String : null),
                 ),
               ),
@@ -524,8 +610,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'profile',
             name: RouteNames.ownerProfile,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ProfileScreen(),
+            pageBuilder: (context, state) => editorialFadePage(
+              key: state.pageKey,
+              name: state.name,
+              duration: AppDurations.short4,
+              child: const ProfileScreen(),
             ),
           ),
           GoRoute(
@@ -585,12 +674,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) {
               final pathId = state.pathParameters['appointmentId'];
               final queryId = state.uri.queryParameters['appointmentId'];
-              final id = (pathId != null && pathId != ':appointmentId' && pathId.isNotEmpty)
+              final id =
+                  (pathId != null &&
+                      pathId != ':appointmentId' &&
+                      pathId.isNotEmpty)
                   ? pathId
                   : (queryId ?? 'c1');
-              return ConsultationWorkspaceScreen(
-                appointmentId: id,
-              );
+              return ConsultationWorkspaceScreen(appointmentId: id);
             },
           ),
           GoRoute(
@@ -602,7 +692,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'treatment-plan',
             name: RouteNames.vetTreatmentPlan,
             builder: (context, state) => VetTreatmentPlanScreen(
-              patientId: (state.extra is String ? state.extra as String : null) ??
+              patientId:
+                  (state.extra is String ? state.extra as String : null) ??
                   state.uri.queryParameters['patientId'],
             ),
           ),
@@ -634,9 +725,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'community',
             name: RouteNames.vetCommunity,
-            builder: (context, state) => const CommunityHubScreen(
-              portalRole: AppPortal.veterinarian,
-            ),
+            builder: (context, state) =>
+                const CommunityHubScreen(portalRole: AppPortal.veterinarian),
           ),
           GoRoute(
             path: 'community/messages',
@@ -648,9 +738,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'notifications',
             name: RouteNames.vetNotifications,
-            builder: (context, state) => const NotificationsScreen(
-              portalRole: AppPortal.veterinarian,
-            ),
+            builder: (context, state) =>
+                const NotificationsScreen(portalRole: AppPortal.veterinarian),
           ),
         ],
       ),
@@ -743,9 +832,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'community',
             name: RouteNames.rescueCommunity,
-            builder: (context, state) => const CommunityHubScreen(
-              portalRole: AppPortal.volunteerRescue,
-            ),
+            builder: (context, state) =>
+                const CommunityHubScreen(portalRole: AppPortal.volunteerRescue),
           ),
           GoRoute(
             path: 'community/messages',

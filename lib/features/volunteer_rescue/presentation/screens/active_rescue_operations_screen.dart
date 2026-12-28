@@ -517,40 +517,51 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Target Coordinates',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                    Text(
-                      mission.latitude != null && mission.longitude != null
-                          ? '${mission.latitude!.toStringAsFixed(4)}°N, ${mission.longitude!.toStringAsFixed(4)}°E'
-                          : 'Not recorded',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Target Coordinates',
+                        style: TextStyle(fontSize: 11, color: Colors.grey),
                       ),
-                    ),
-                  ],
+                      Text(
+                        mission.latitude != null && mission.longitude != null
+                            ? '${mission.latitude!.toStringAsFixed(4)}°N, ${mission.longitude!.toStringAsFixed(4)}°E'
+                            : 'Not recorded',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text(
-                      'Last Location',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                    Text(
-                      mission.lastSeenLocation,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Text(
+                        'Last Location',
+                        style: TextStyle(fontSize: 11, color: Colors.grey),
                       ),
-                    ),
-                  ],
+                      Text(
+                        mission.lastSeenLocation,
+                        textAlign: TextAlign.end,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -686,14 +697,15 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.amber.shade100,
+                        color: context.colorScheme.tertiaryContainer,
                         borderRadius: AppRadius.brPill,
                       ),
-                      child: const Text(
+                      child: Text(
                         'LEAD',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
+                          color: context.colorScheme.onTertiaryContainer,
                         ),
                       ),
                     ),

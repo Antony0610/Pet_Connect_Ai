@@ -108,25 +108,25 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
 
     final (color, title, subtitle, icon) = switch (posture.postureRating) {
       'CRITICAL' => (
-        const Color(0xFFE11D48),
+        isDark ? const Color(0xFFF08A65) : const Color(0xFF9E3A1C),
         'Security Posture: CRITICAL ATTENTION REQUIRED',
         '${posture.criticalEvents24h} critical security events detected in the last 24 hours.',
         Icons.gpp_bad_rounded,
       ),
       'ELEVATED_RISK' => (
-        const Color(0xFFD97706),
+        isDark ? const Color(0xFFE0BA68) : const Color(0xFF785312),
         'Security Posture: Elevated Warning Level',
         '${posture.warningEvents24h} warning events detected in the last 24 hours. Review audit trail.',
         Icons.gpp_maybe_rounded,
       ),
       'MONITORING' => (
-        const Color(0xFF2563EB),
+        isDark ? const Color(0xFF74B3EB) : const Color(0xFF1E4E79),
         'Security Posture: Active Monitoring',
         '${posture.warningEvents24h} warning events recorded. All core controls operational.',
         Icons.shield_outlined,
       ),
       _ => (
-        const Color(0xFF059669),
+        isDark ? const Color(0xFF5CC4A0) : const Color(0xFF0F4C3A),
         'Overall Security Posture: Optimal',
         'All 31 database tables protected by RLS. 0 critical threat vectors detected in the last 24h.',
         Icons.verified_user_rounded,
@@ -136,7 +136,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -146,7 +146,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
           ),
         ],
         border: Border.all(
-          color: color.withValues(alpha: isDark ? 0.35 : 0.2),
+          color: color.withValues(alpha: isDark ? 0.35 : 0.25),
           width: 1.5,
         ),
       ),
@@ -159,7 +159,14 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
               color: color,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: Colors.white, size: 26),
+            child: Icon(
+              icon,
+              color:
+                  ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                  ? Colors.white
+                  : const Color(0xFF0E1210),
+              size: 26,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -537,7 +544,9 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
       _ => AppColors.info,
     };
 
-    final ist = log.createdAt.toUtc().add(const Duration(hours: 5, minutes: 30));
+    final ist = log.createdAt.toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
     final timeStr =
         '${ist.hour.toString().padLeft(2, '0')}:'
         '${ist.minute.toString().padLeft(2, '0')} IST';

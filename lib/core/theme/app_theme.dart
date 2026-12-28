@@ -33,9 +33,19 @@ abstract final class AppTheme {
 
   /// Dynamic Light theme with custom accent color palette.
   static ThemeData lightWithAccent(Color primary, Color container) {
+    final onPrimary =
+        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+            ? const Color(0xFFFCFBF7)
+            : const Color(0xFF111412);
+    final onPrimaryContainer =
+        ThemeData.estimateBrightnessForColor(container) == Brightness.dark
+            ? const Color(0xFFFCFBF7)
+            : const Color(0xFF111412);
     final customScheme = AppColorScheme.light.copyWith(
       primary: primary,
+      onPrimary: onPrimary,
       primaryContainer: container,
+      onPrimaryContainer: onPrimaryContainer,
     );
     return _buildTheme(colorScheme: customScheme, brightness: Brightness.light);
   }
@@ -247,14 +257,28 @@ abstract final class AppTheme {
         }),
       ),
 
-      // Snackbar
+      // Snackbar (uses elevated surface + onSurface in dark mode so custom
+      // dark backgrounds never inherit near-black onInverseSurface text)
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
-        backgroundColor: colorScheme.inverseSurface,
+        backgroundColor: brightness == Brightness.dark
+            ? colorScheme.surfaceContainerHighest
+            : colorScheme.inverseSurface,
         contentTextStyle: AppTypography.textTheme.bodyMedium?.copyWith(
-          color: colorScheme.onInverseSurface,
+          color: brightness == Brightness.dark
+              ? colorScheme.onSurface
+              : colorScheme.onInverseSurface,
         ),
+        actionTextColor: colorScheme.primary,
+      ),
+
+      // Tab Bar
+      tabBarTheme: TabBarThemeData(
+        labelColor: colorScheme.primary,
+        unselectedLabelColor: colorScheme.onSurfaceVariant,
+        indicatorColor: colorScheme.primary,
+        dividerColor: colorScheme.outlineVariant.withValues(alpha: 0.45),
       ),
 
       // Switch
@@ -263,13 +287,19 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return colorScheme.onPrimary;
           }
-          return colorScheme.outline;
+          return colorScheme.onSurfaceVariant;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return colorScheme.primary;
           }
           return colorScheme.surfaceContainerHighest;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.transparent;
+          }
+          return colorScheme.outline.withValues(alpha: 0.75);
         }),
       ),
 

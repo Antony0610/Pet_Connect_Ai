@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
@@ -16,9 +17,11 @@ import 'package:petconnect_ai/features/ai_services/domain/entities/ai_action_mod
 import 'package:petconnect_ai/features/ai_services/presentation/providers/ai_providers.dart';
 import 'package:petconnect_ai/features/ai_services/presentation/services/ai_action_dispatcher.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/mascot_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_mascot_companion.dart';
 import 'package:petconnect_ai/features/smart_collar/presentation/providers/smart_collar_providers.dart';
+import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 /// The author of a chat message.
@@ -58,10 +61,12 @@ class AiAssistantChatScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialConversationId,
     this.initialPrompt,
+    this.openedFromHub = false,
   });
 
   final String? initialConversationId;
   final String? initialPrompt;
+  final bool openedFromHub;
 
   @override
   ConsumerState<AiAssistantChatScreen> createState() =>
@@ -1076,16 +1081,33 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen>
         ),
       ),
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back',
+          onPressed: () {
+            if (context.canPop()) {
+              GoRouter.of(context).pop();
+            } else {
+              context.goNamed(RouteNames.ownerHome);
+            }
+          },
+        ),
+        titleSpacing: 0,
         title: Row(
           children: [
-            const Hero(
-              tag: 'ai-mascot-avatar-hero',
-              child: AiMascotCompanion(
-                size: 32,
-                isAppBarMode: true,
-                showSpeechBubble: false,
-                showSwitcherBadge: false,
-              ),
+            AiMascotCompanion(
+              size: 34,
+              isAppBarMode: true,
+              showSpeechBubble: false,
+              showSwitcherBadge: false,
+              enableHero: true,
+              onTap: () {
+                if (widget.openedFromHub && context.canPop()) {
+                  GoRouter.of(context).pop();
+                } else {
+                  context.pushNamed(RouteNames.ownerAiAssistant);
+                }
+              },
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -1104,34 +1126,34 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                    color: scheme.primary.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.bolt_rounded,
                       size: 12,
-                      color: Color(0xFF10B981),
+                      color: scheme.onPrimaryContainer,
                     ),
                     const SizedBox(width: 2),
                     Text(
                       _activeModelLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF10B981),
+                        color: scheme.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(width: 2),
-                    const Icon(
+                    Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 13,
-                      color: Color(0xFF10B981),
+                      color: scheme.onPrimaryContainer,
                     ),
                   ],
                 ),
@@ -1170,6 +1192,37 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen>
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            tooltip: 'Change 3D companion',
+            onPressed: () {
+              final current = ref.read(mascotStyleProvider);
+              showAiMascotSwitcherModal(
+                context,
+                currentStyle: current,
+                onSelect: (style) =>
+                    ref.read(mascotStyleProvider.notifier).setStyle(style),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.grid_view_rounded),
+            tooltip: 'AI Hub',
+            onPressed: () {
+              if (widget.openedFromHub && context.canPop()) {
+                GoRouter.of(context).pop();
+              } else {
+                context.pushNamed(RouteNames.ownerAiAssistant);
+              }
+            },
+          ),
+          Builder(
+            builder: (ctx) => IconButton(
+              icon: const Icon(Icons.history_rounded),
+              tooltip: 'Conversations',
+              onPressed: () => Scaffold.of(ctx).openDrawer(),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_outlined),
             tooltip: 'New Conversation',
@@ -1664,10 +1717,7 @@ class _AiCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  SculptedMascotAvatar(
-                    style: MascotChangeNotifier.instance.currentStyle,
-                    size: 24,
-                  ),
+                  const SculptedMascotAvatar(size: 24),
                   AppSpacing.hGapXs,
                   Text(
                     'PetConnect AI',
@@ -1744,13 +1794,19 @@ class _AiActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final accent = action.type.accentColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rawAccent = action.type.accentColor;
+    final accent = isDark
+        ? (Color.lerp(rawAccent, Colors.white, 0.45) ?? rawAccent)
+        : rawAccent;
+    final okColor = isDark ? const Color(0xFF5CC4A0) : const Color(0xFF0F4C3A);
+    final failColor = isDark ? const Color(0xFFF08A65) : const Color(0xFF9E3A1C);
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
+        color: accent.withValues(alpha: isDark ? 0.12 : 0.08),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: accent.withValues(alpha: 0.35), width: 1.2),
       ),
@@ -1798,7 +1854,7 @@ class _AiActionCard extends StatelessWidget {
               if (action.status == ActionExecutionStatus.pending) ...[
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: accent.withValues(alpha: 0.2),
+                    backgroundColor: accent.withValues(alpha: 0.18),
                     foregroundColor: accent,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -1822,24 +1878,26 @@ class _AiActionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Text('Executing...', style: TextStyle(fontSize: 12)),
               ] else if (action.status == ActionExecutionStatus.completed) ...[
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
-                  color: Color(0xFF10B981),
+                  color: okColor,
                   size: 16,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  action.statusMessage ?? 'Action completed',
-                  style: const TextStyle(
-                    color: Color(0xFF10B981),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    action.statusMessage ?? 'Action completed',
+                    style: TextStyle(
+                      color: okColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ] else if (action.status == ActionExecutionStatus.failed) ...[
-                const Icon(
+                Icon(
                   Icons.error_outline_rounded,
-                  color: Color(0xFFEF4444),
+                  color: failColor,
                   size: 16,
                 ),
                 const SizedBox(width: 4),

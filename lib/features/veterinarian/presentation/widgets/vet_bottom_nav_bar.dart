@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -59,10 +57,7 @@ enum VetTab {
 
 /// The floating glassmorphic bottom navigation bar shared by Veterinarian screens.
 class VetBottomNavBar extends StatelessWidget {
-  const VetBottomNavBar({
-    required this.currentTab,
-    super.key,
-  });
+  const VetBottomNavBar({required this.currentTab, super.key});
 
   final VetTab currentTab;
 
@@ -82,52 +77,45 @@ class VetBottomNavBar extends StatelessWidget {
           AppSpacing.md,
         ),
         child: DecoratedBox(
-        decoration: const BoxDecoration(
-          borderRadius: AppRadius.brPill,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 20,
-              offset: Offset(0, -4),
+          decoration: const BoxDecoration(
+            borderRadius: AppRadius.brPill,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x1A000000),
+                blurRadius: 20,
+                offset: Offset(0, -4),
+              ),
+            ],
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            decoration: BoxDecoration(
+              color: isDark ? scheme.surfaceContainerLow : scheme.surface,
+              borderRadius: AppRadius.brPill,
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.45),
+              ),
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.brPill,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: (isDark ? scheme.surfaceContainerLowest : scheme.surface)
-                    .withValues(alpha: 0.85),
-                borderRadius: AppRadius.brPill,
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.15),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final tab in VetTab.values)
-                    _VetNavItem(
-                      tab: tab,
-                      isActive: tab == currentTab,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        if (tab == currentTab) return;
-                        context.go(tab.routePath);
-                      },
-                    ),
-                ],
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                for (final tab in VetTab.values)
+                  _VetNavItem(
+                    tab: tab,
+                    isActive: tab == currentTab,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (tab == currentTab) return;
+                      context.go(tab.routePath);
+                    },
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _VetNavItem extends StatelessWidget {

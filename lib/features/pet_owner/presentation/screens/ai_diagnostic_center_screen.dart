@@ -465,57 +465,56 @@ class _AiDiagnosticCenterScreenState
                   ),
                 ),
                 AppSpacing.vGapXs,
-                Row(
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
                   children: _durations.map((dur) {
                     final isSelected = _selectedDuration == dur;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.sm),
-                      child: FilterChip(
-                        avatar: Icon(
-                          Icons.timer_outlined,
-                          size: 16,
-                          color: isSelected
-                              ? (isDark
-                                    ? scheme.primary
-                                    : scheme.onPrimaryContainer)
-                              : (isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B)),
-                        ),
-                        label: Text(dur),
-                        selected: isSelected,
-                        selectedColor: isDark
-                            ? scheme.primary.withValues(alpha: 0.25)
-                            : scheme.primaryContainer,
-                        backgroundColor: isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFF1F5F9),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.w600,
-                          color: isSelected
-                              ? (isDark
-                                    ? Colors.white
-                                    : scheme.onPrimaryContainer)
-                              : (isDark
-                                    ? const Color(0xFFCBD5E1)
-                                    : const Color(0xFF0F172A)),
-                        ),
-                        side: BorderSide(
-                          color: isSelected
-                              ? scheme.primary
-                              : (isDark
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFCBD5E1)),
-                        ),
-                        onSelected: (selected) {
-                          if (selected) {
-                            setState(() => _selectedDuration = dur);
-                          }
-                        },
+                    return FilterChip(
+                      avatar: Icon(
+                        Icons.timer_outlined,
+                        size: 16,
+                        color: isSelected
+                            ? (isDark
+                                  ? scheme.primary
+                                  : scheme.onPrimaryContainer)
+                            : (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                       ),
+                      label: Text(dur),
+                      selected: isSelected,
+                      selectedColor: isDark
+                          ? scheme.primary.withValues(alpha: 0.25)
+                          : scheme.primaryContainer,
+                      backgroundColor: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? (isDark
+                                  ? Colors.white
+                                  : scheme.onPrimaryContainer)
+                            : (isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF0F172A)),
+                      ),
+                      side: BorderSide(
+                        color: isSelected
+                            ? scheme.primary
+                            : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
+                      ),
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() => _selectedDuration = dur);
+                        }
+                      },
                     );
                   }).toList(),
                 ),
@@ -557,6 +556,7 @@ class _AiDiagnosticCenterScreenState
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -638,10 +638,11 @@ class _AiDiagnosticCenterScreenState
                       TextButton.icon(
                         icon: const Icon(Icons.share, size: 16),
                         label: const Text('Share Record'),
-                        onPressed: () {
-                          if (_liveResult != null) {
-                            final shareText =
-                                '''
+                        onPressed: _liveResult == null
+                            ? null
+                            : () {
+                                final shareText =
+                                    '''
 🩺 PetConnect AI Clinical Assessment
 Patient: $petName
 Symptoms: ${_selectedSymptoms.join(", ")}
@@ -652,12 +653,11 @@ Primary Condition: ${_liveResult!.primaryCondition}
 Clinical Findings:
 ${_liveResult!.summary}
 ''';
-                            ExternalActions.shareText(
-                              shareText,
-                              subject: 'Clinical Triage Record: $petName',
-                            );
-                          }
-                        },
+                                ExternalActions.shareText(
+                                  shareText,
+                                  subject: 'Clinical Triage Record: $petName',
+                                );
+                              },
                       ),
                     ],
                   ),
@@ -681,8 +681,14 @@ ${_liveResult!.summary}
     final isLowRisk = data.riskLevel.contains('LOW');
 
     final riskColor = isEmergency
-        ? const Color(0xFFEF4444)
-        : (isLowRisk ? const Color(0xFF10B981) : const Color(0xFFF59E0B));
+        ? (isDark ? const Color(0xFFF08A65) : const Color(0xFF9E3A1C))
+        : (isLowRisk
+              ? (isDark ? const Color(0xFF5CC4A0) : const Color(0xFF0F4C3A))
+              : (isDark ? const Color(0xFFE0BA68) : const Color(0xFF785312)));
+    final riskFg =
+        ThemeData.estimateBrightnessForColor(riskColor) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF111412);
 
     return Container(
       decoration: BoxDecoration(
@@ -757,8 +763,8 @@ ${_liveResult!.summary}
                 ),
                 child: Text(
                   data.riskLevel,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: riskFg,
                     fontWeight: FontWeight.bold,
                     fontSize: 10,
                     letterSpacing: 0.5,

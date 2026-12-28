@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/portal_theme.dart';
@@ -13,6 +14,8 @@ import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
 import 'package:petconnect_ai/shared/widgets/chips/app_chip.dart';
 import 'package:petconnect_ai/shared/widgets/inputs/app_text_field.dart';
+import 'package:petconnect_ai/shared/widgets/states/error_view.dart';
+import 'package:petconnect_ai/shared/widgets/states/skeleton_loader.dart';
 
 /// Administrator User Management Screen (Stitch ID: `90f420782f0b4c42b1a4111777856fbd`,
 /// Dark Reference: `76849ff817fc49f89f25233f3cc7c9ef`).
@@ -115,8 +118,14 @@ class _AdminUserManagementScreenState
         actions: [
           IconButton(
             icon: const Icon(Icons.download_outlined),
-            onPressed: () {
+            onPressed: () async {
               final users = usersAsync.valueOrNull ?? [];
+              if (users.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No accounts to export.')),
+                );
+                return;
+              }
               final csvBuffer = StringBuffer(
                 'ID,Full Name,Email,Role,Created At\n',
               );
@@ -125,16 +134,19 @@ class _AdminUserManagementScreenState
                   '"${u.id}","${u.fullName}","${u.email ?? ''}","${u.role}","${u.createdAt.toIso8601String()}"',
                 );
               }
+              await Clipboard.setData(
+                ClipboardData(text: csvBuffer.toString()),
+              );
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Exported ${users.length} accounts to user_directory.csv',
+                    'Copied CSV for ${users.length} accounts to clipboard.',
                   ),
-                  action: SnackBarAction(label: 'OK', onPressed: () {}),
                 ),
               );
             },
-            tooltip: 'Export Directory CSV',
+            tooltip: 'Copy Directory CSV',
           ),
           IconButton(
             icon: const Icon(Icons.person_add_outlined),
@@ -143,7 +155,7 @@ class _AdminUserManagementScreenState
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push(RoutePaths.adminSettings),
+            onPressed: () => context.go(RoutePaths.adminSettings),
             tooltip: 'Platform Settings',
           ),
           IconButton(
@@ -154,8 +166,16 @@ class _AdminUserManagementScreenState
         ],
       ),
       body: usersAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        loading: () => ListView.separated(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          itemCount: 6,
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+          itemBuilder: (_, __) => const SkeletonLoader(height: 76),
+        ),
+        error: (_, __) => ErrorView(
+          message: 'Unable to load user directory. Please try again.',
+          onRetry: () => ref.invalidate(adminUserDirectoryProvider),
+        ),
         data: (users) =>
             _buildUserDirectoryBody(theme, colorScheme, adminAccent, users),
       ),
@@ -186,9 +206,15 @@ class _AdminUserManagementScreenState
         .where((u) => u.role == 'volunteer_rescue' || u.role == 'volunteer')
         .length;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Center(
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(adminUserDirectoryProvider);
+        await ref.read(adminUserDirectoryProvider.future).catchError((_) => <AdminUserEntry>[]);
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
           child: Column(
@@ -260,6 +286,7 @@ class _AdminUserManagementScreenState
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1082,6 +1109,7 @@ class _AdminUserManagementScreenState
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () async {
               Navigator.pop(ctx);

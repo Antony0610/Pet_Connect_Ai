@@ -9,6 +9,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/ai_services/presentation/providers/ai_providers.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/mascot_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_mascot_companion.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_widgets.dart';
@@ -33,9 +34,34 @@ class AiHubDashboardScreen extends StatelessWidget {
     final bottomPad = context.viewPadding.bottom + AppSpacing.xl;
     final sectionGap = isMobile ? AppSpacing.vGapMd : AppSpacing.vGapLg;
 
+    final appBar = aiAppBar(
+      context,
+      title: 'AI Hub',
+      actions: [
+        Consumer(
+          builder: (context, ref, _) {
+            final current = ref.watch(mascotStyleProvider);
+            return IconButton(
+              icon: const Icon(Icons.auto_awesome_outlined),
+              tooltip: 'Change 3D companion',
+              onPressed: () {
+                showAiMascotSwitcherModal(
+                  context,
+                  currentStyle: current,
+                  onSelect: (style) =>
+                      ref.read(mascotStyleProvider.notifier).setStyle(style),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: aiAppBar(context, title: 'AI Hub'),
+      extendBodyBehindAppBar: true,
+      appBar: appBar,
       body: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
@@ -45,7 +71,9 @@ class AiHubDashboardScreen extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 margin,
-                AppSpacing.md,
+                context.viewPadding.top +
+                    appBar.preferredSize.height +
+                    AppSpacing.md,
                 margin,
                 bottomPad,
               ),
@@ -134,30 +162,26 @@ class _AssistantHero extends ConsumerWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
+                        horizontal: 10,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
+                        color: scheme.primaryContainer,
                         borderRadius: AppRadius.brPill,
-                        border: Border.all(
-                          color: const Color(0xFF06B6D4),
-                          width: 1,
-                        ),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.auto_awesome,
                             size: 12,
-                            color: Color(0xFF06B6D4),
+                            color: scheme.onPrimaryContainer,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            '3D Companion Active',
+                            '3D Companion Ready',
                             style: TextStyle(
-                              color: Color(0xFF06B6D4),
+                              color: scheme.onPrimaryContainer,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -193,22 +217,28 @@ class _AssistantHero extends ConsumerWidget {
                     borderRadius: AppRadius.brPill,
                     backgroundColor: scheme.primary,
                     textColor: scheme.onPrimary,
-                    onPressed: () => context.goNamed(RouteNames.ownerAiChat),
+                    onPressed: () => context.pushNamed(
+                      RouteNames.ownerAiChat,
+                      queryParameters: const {'from': 'hub'},
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          // Smooth 3D Mascot Companion with discoverable switcher badge
+          // Smooth freestanding 3D Mascot Companion (Hero-linked to AI Chat!)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 2),
             child: AiMascotCompanion(
-              size: AppBreakpoints.isMobile(context.screenWidth) ? 60 : 80,
-              showSpeechBubble: true,
-              showSwitcherBadge: true,
-              enableHero: false,
-              onTap: () => context.goNamed(RouteNames.ownerAiChat),
+              size: isMobile ? 70 : 90,
+              showSpeechBubble: false,
+              showSwitcherBadge: false,
+              enableHero: true,
+              onTap: () => context.pushNamed(
+                RouteNames.ownerAiChat,
+                queryParameters: const {'from': 'hub'},
+              ),
             ),
           ),
         ],
@@ -428,7 +458,7 @@ class _RecentActivity extends ConsumerWidget {
           'Search & verify safe household ingredients',
           'Active',
           _Tint.tertiary,
-          route: RoutePaths.ownerAi,
+          route: RoutePaths.ownerAiToxicity,
         ),
       ]);
     }
@@ -446,7 +476,7 @@ class _RecentActivity extends ConsumerWidget {
             ),
             const Spacer(),
             TextButton(
-              onPressed: () => context.goNamed(RouteNames.ownerAiHistory),
+              onPressed: () => context.pushNamed(RouteNames.ownerAiHistory),
               style: TextButton.styleFrom(foregroundColor: scheme.primary),
               child: const Text('View All'),
             ),

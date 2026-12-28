@@ -58,8 +58,9 @@ enum OwnerTab {
 }
 
 /// Floating frosted-paper bottom navigation bar with a **sliding spring pill**
-/// indicator that glides smoothly between active tabs with subtle haptics.
-class OwnerBottomNavBar extends StatelessWidget {
+/// indicator that glides smoothly from the previously active tab index even
+/// when screens mount separate [OwnerScaffold] instances.
+class OwnerBottomNavBar extends StatefulWidget {
   const OwnerBottomNavBar({
     required this.currentTab,
     required this.onTabSelected,
@@ -70,12 +71,45 @@ class OwnerBottomNavBar extends StatelessWidget {
   final ValueChanged<OwnerTab> onTabSelected;
 
   @override
+  State<OwnerBottomNavBar> createState() => _OwnerBottomNavBarState();
+}
+
+class _OwnerBottomNavBarState extends State<OwnerBottomNavBar> {
+  static int _lastKnownIndex = 0;
+  late int _displayIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    final targetIndex = OwnerTab.values.indexOf(widget.currentTab);
+    _displayIndex = _lastKnownIndex;
+    if (_displayIndex != targetIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _displayIndex = targetIndex;
+          _lastKnownIndex = targetIndex;
+        });
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OwnerBottomNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final targetIndex = OwnerTab.values.indexOf(widget.currentTab);
+    if (oldWidget.currentTab != widget.currentTab) {
+      _displayIndex = targetIndex;
+      _lastKnownIndex = targetIndex;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final palette = PortalPalettes.of(AppPortal.petOwner);
     final brightness = context.theme.brightness;
     final reduced = AppDurations.prefersReducedMotion(context);
-    final activeIndex = OwnerTab.values.indexOf(currentTab);
     final tabCount = OwnerTab.values.length;
 
     return SafeArea(
@@ -109,7 +143,7 @@ class OwnerBottomNavBar extends StatelessWidget {
                 height: 64,
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLowest.withValues(alpha: 0.88),
+                  color: scheme.surfaceContainerLowest.withValues(alpha: 0.90),
                   borderRadius: AppRadius.brPill,
                   border: Border.all(
                     color: scheme.outlineVariant.withValues(alpha: 0.8),
@@ -120,13 +154,13 @@ class OwnerBottomNavBar extends StatelessWidget {
                     final itemWidth = constraints.maxWidth / tabCount;
                     return Stack(
                       children: [
-                        // Sliding active pill indicator
+                        // Sliding active pill indicator (glides from prior tab!)
                         AnimatedPositioned(
                           duration: reduced
                               ? Duration.zero
-                              : AppDurations.medium3,
+                              : AppDurations.medium2,
                           curve: AppDurations.standard,
-                          left: itemWidth * activeIndex,
+                          left: itemWidth * _displayIndex,
                           top: 0,
                           bottom: 0,
                           width: itemWidth,
@@ -143,15 +177,15 @@ class OwnerBottomNavBar extends StatelessWidget {
                             for (final tab in OwnerTab.values)
                               _OwnerNavItem(
                                 tab: tab,
-                                isActive: tab == currentTab,
+                                isActive: tab == widget.currentTab,
                                 activeColor: palette.onAccentContainer(
                                   brightness,
                                 ),
                                 onTap: () {
-                                  if (tab != currentTab) {
+                                  if (tab != widget.currentTab) {
                                     HapticFeedback.selectionClick();
                                   }
-                                  onTabSelected(tab);
+                                  widget.onTabSelected(tab);
                                 },
                               ),
                           ],

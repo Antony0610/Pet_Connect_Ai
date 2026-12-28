@@ -1302,14 +1302,15 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
+                    tooltip: 'Close',
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
               ),
               const TabBar(
                 tabs: [
-                  Tab(text: 'Applications Sent'),
-                  Tab(text: 'Inquiries Received (My Pets)'),
+                  Tab(text: 'Sent'),
+                  Tab(text: 'Received'),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1396,16 +1397,18 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.15),
+              color: context.colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF10B981)),
+              border: Border.all(
+                color: context.colorScheme.primary.withValues(alpha: 0.35),
+              ),
             ),
             child: Text(
               status,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF047857),
+                color: context.colorScheme.onPrimaryContainer,
               ),
             ),
           ),
@@ -1452,9 +1455,11 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF9FAFB),
+            color: context.colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(
+              color: context.colorScheme.outlineVariant.withValues(alpha: 0.55),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1462,38 +1467,44 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFFA7F3D0)),
-                        ),
-                        child: const Text(
-                          'WEB INQUIRY',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF065F46),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: context.colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'WEB INQUIRY',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: context.colorScheme.onPrimaryContainer,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        'Inquiry for $petName',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF1F2937),
+                        Expanded(
+                          child: Text(
+                            'Inquiry for $petName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: context.colorScheme.onSurface,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1501,8 +1512,8 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: status == 'Approved'
-                          ? const Color(0xFFD1FAE5)
-                          : const Color(0xFFFEF3C7),
+                          ? context.colorScheme.primaryContainer
+                          : context.colorScheme.tertiaryContainer,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1511,8 +1522,8 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         color: status == 'Approved'
-                            ? const Color(0xFF047857)
-                            : const Color(0xFFB45309),
+                            ? context.colorScheme.onPrimaryContainer
+                            : context.colorScheme.onTertiaryContainer,
                       ),
                     ),
                   ),
@@ -1521,55 +1532,57 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               const SizedBox(height: 4),
               Text(
                 'Applicant: $applicantName • Home: $housing',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF4B5563),
+                  color: context.colorScheme.onSurface,
                 ),
               ),
               if (message.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   '"$message"',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontStyle: FontStyle.italic,
-                    color: Color(0xFF6B7280),
+                    color: context.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (phone.isNotEmpty) ...[
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 4,
+                          vertical: 8,
                         ),
-                        minimumSize: Size.zero,
+                        minimumSize: const Size(0, 36),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () => ExternalActions.callPhoneNumber(phone),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.call,
                         size: 14,
-                        color: Colors.green,
+                        color: context.colorScheme.primary,
                       ),
                       label: Text(
                         'Call $phone',
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 4,
+                          vertical: 8,
                         ),
-                        minimumSize: Size.zero,
+                        minimumSize: const Size(0, 36),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () {
@@ -1580,10 +1593,10 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                           'https://wa.me/$clean?text=${Uri.encodeComponent(msg)}',
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.chat_bubble_outline,
                         size: 14,
-                        color: Color(0xFF10B981),
+                        color: context.colorScheme.primary,
                       ),
                       label: const Text(
                         'WhatsApp',
@@ -1591,16 +1604,16 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                       ),
                     ),
                   ],
-                  const Spacer(),
                   if (status != 'Approved')
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: const Color(0xFF0F4C3A),
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
-                          vertical: 4,
+                          vertical: 8,
                         ),
-                        minimumSize: Size.zero,
+                        minimumSize: const Size(0, 36),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () {
@@ -1628,7 +1641,8 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF10B981),
+                                  backgroundColor: const Color(0xFF0F4C3A),
+                                  foregroundColor: Colors.white,
                                 ),
                                 onPressed: () {
                                   Navigator.pop(dialogCtx);
@@ -1758,11 +1772,13 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             opt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: sel ? Colors.white : Colors.black87,
+                              color: sel
+                                  ? context.colorScheme.onPrimary
+                                  : context.colorScheme.onSurface,
                             ),
                           ),
                           selected: sel,
-                          selectedColor: const Color(0xFFEC4899),
+                          selectedColor: context.colorScheme.primary,
                           onSelected: (_) =>
                               setQuizState(() => livingSpace = opt),
                         );
@@ -1790,11 +1806,13 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             opt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: sel ? Colors.white : Colors.black87,
+                              color: sel
+                                  ? context.colorScheme.onPrimary
+                                  : context.colorScheme.onSurface,
                             ),
                           ),
                           selected: sel,
-                          selectedColor: const Color(0xFFEC4899),
+                          selectedColor: context.colorScheme.primary,
                           onSelected: (_) =>
                               setQuizState(() => activityLevel = opt),
                         );
@@ -1823,11 +1841,13 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             opt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: sel ? Colors.white : Colors.black87,
+                              color: sel
+                                  ? context.colorScheme.onPrimary
+                                  : context.colorScheme.onSurface,
                             ),
                           ),
                           selected: sel,
-                          selectedColor: const Color(0xFFEC4899),
+                          selectedColor: context.colorScheme.primary,
                           onSelected: (_) =>
                               setQuizState(() => household = opt),
                         );
@@ -1855,11 +1875,13 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             opt,
                             style: TextStyle(
                               fontSize: 11,
-                              color: sel ? Colors.white : Colors.black87,
+                              color: sel
+                                  ? context.colorScheme.onPrimary
+                                  : context.colorScheme.onSurface,
                             ),
                           ),
                           selected: sel,
-                          selectedColor: const Color(0xFFEC4899),
+                          selectedColor: context.colorScheme.primary,
                           onSelected: (_) =>
                               setQuizState(() => sheddingPref = opt),
                         );
@@ -1872,7 +1894,8 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFEC4899),
+                      backgroundColor: Theme.of(ctx).colorScheme.primary,
+                      foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     onPressed: () {
@@ -2017,12 +2040,15 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     required String traits,
     required String careNote,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.55),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2030,27 +2056,33 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                breed,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Color(0xFF111827),
+              Expanded(
+                child: Text(
+                  breed,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFF10B981)),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Text(
                   '$matchPercent% MATCH',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF047857),
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
               ),
@@ -2059,16 +2091,16 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           const SizedBox(height: 4),
           Text(
             traits,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF4B5563),
+              color: scheme.onSurface,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             careNote,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -2216,14 +2248,18 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      '${_receivedInquiries.length} Adoption ${_receivedInquiries.length == 1 ? "Application" : "Applications"} Received!',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? const Color(0xFFD1FAE5)
-                                            : const Color(0xFF065F46),
+                                    Expanded(
+                                      child: Text(
+                                        '${_receivedInquiries.length} Adoption ${_receivedInquiries.length == 1 ? "Application" : "Applications"} Received!',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: isDark
+                                              ? const Color(0xFFD1FAE5)
+                                              : const Color(0xFF065F46),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -2268,7 +2304,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981),
+                              color: const Color(0xFF0F4C3A),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Text(
@@ -2319,7 +2355,8 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                       AppSpacing.vGapMd,
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFEC4899),
+                          backgroundColor: context.colorScheme.primary,
+                          foregroundColor: context.colorScheme.onPrimary,
                         ),
                         onPressed: _openCompanionMatcherQuiz,
                         icon: const Icon(Icons.quiz_rounded, size: 18),
@@ -3267,7 +3304,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                       const SizedBox(width: 12),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF14B8A6),
+                          backgroundColor: const Color(0xFF0F4C3A),
                           foregroundColor: Colors.white,
                         ),
                         icon: isGenerating
@@ -3734,6 +3771,9 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   child: CircleAvatar(
                     backgroundColor: Colors.black.withValues(alpha: 0.5),
                     child: IconButton(
+                      tooltip: isFav
+                          ? 'Remove from favorites'
+                          : 'Save to favorites',
                       icon: Icon(
                         isFav ? Icons.favorite : Icons.favorite_border,
                         color: isFav ? Colors.redAccent : Colors.white,
@@ -3991,7 +4031,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: const Color(0xFF0F4C3A),
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -4018,7 +4058,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               color: Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: 8),
-            const Text('Delete Listing'),
+            const Expanded(child: Text('Delete Listing')),
           ],
         ),
         content: Text(
@@ -4032,7 +4072,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () {
               Navigator.pop(ctx);

@@ -56,9 +56,9 @@ class SmartCollarDashboardScreen extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 margin,
-                context.viewPadding.top + 56 + AppSpacing.md,
+                context.viewPadding.top + 64 + AppSpacing.md,
                 margin,
-                context.viewPadding.bottom + 90 + AppSpacing.xxl,
+                AppSpacing.bottomNavScrollInset(context),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,13 +400,18 @@ class _TodaysActivity extends ConsumerWidget {
                       SizedBox(
                         width: 110,
                         height: 110,
-                        child: CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 10,
-                          backgroundColor: scheme.outlineVariant.withValues(
-                            alpha: 0.3,
-                          ),
-                          color: scheme.primary,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0.0, end: progress),
+                          duration: const Duration(milliseconds: 520),
+                          curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                          builder: (context, value, _) =>
+                              CircularProgressIndicator(
+                                value: value,
+                                strokeWidth: 10,
+                                backgroundColor: scheme.outlineVariant
+                                    .withValues(alpha: 0.3),
+                                color: scheme.primary,
+                              ),
                         ),
                       ),
                       Column(

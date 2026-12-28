@@ -1013,7 +1013,7 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                   gradient: LinearGradient(
                     colors: isDark
                         ? [const Color(0xFF0F3E32), const Color(0xFF135A47)]
-                        : [const Color(0xFF137A63), const Color(0xFF109B7A)],
+                        : [const Color(0xFF0F4C3A), const Color(0xFF0A382A)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),

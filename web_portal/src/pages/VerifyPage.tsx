@@ -9,6 +9,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { AppDownloadBanner } from '../components/AppDownloadBanner';
 
 interface VerifyPageProps {
   navigate: (route: string) => void;
@@ -69,15 +70,14 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
     setHasSearched(true);
 
     try {
-      // Strictly query authoritative server RPC — never merge URL query overrides.
       const { data: rpcData, error: rpcErr } = await supabase.rpc(
         'get_public_vaccine_certificate',
-        { p_vaccine_id: cleanId }
+        { p_vaccine_id: cleanId },
       );
 
       if (rpcErr || !rpcData || !rpcData.vaccine_name) {
         setErrorMsg(
-          'No matching vaccination certificate was found in the PetConnect registry. Please double-check the Certificate ID or scan the original QR code.'
+          'No matching vaccination certificate was found in the PetConnect registry. Please double-check the Certificate ID or scan the original QR code.',
         );
         return;
       }
@@ -89,10 +89,9 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
         ? String(rpcData.next_due_date).split('T')[0]
         : 'Not specified';
 
-      // Rely strictly on the server-computed digest to avoid canonicalization mismatch.
       const digest =
         typeof rpcData.verification_hash === 'string' &&
-          rpcData.verification_hash.length > 0
+        rpcData.verification_hash.length > 0
           ? rpcData.verification_hash
           : 'Not provided by registry';
 
@@ -117,14 +116,14 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
       setVerified(true);
     } catch {
       setErrorMsg(
-        'Unable to reach the verification registry right now. Please check your connection and try again.'
+        'Unable to reach the verification registry right now. Please check your connection and try again.',
       );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
+  const syncFromLocation = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     const isDemo = params.get('demo') === 'true';
 
@@ -145,14 +144,26 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
       setCert(DEMO_CERTIFICATE);
       setVerified(false);
       setHasSearched(true);
+      setErrorMsg(null);
       return;
     }
 
     if (recordId) {
       setQueryCode(recordId);
       fetchVaccineRecord(recordId);
+    } else {
+      setCert(null);
+      setVerified(false);
+      setErrorMsg(null);
+      setHasSearched(false);
     }
   }, [fetchVaccineRecord]);
+
+  useEffect(() => {
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, [syncFromLocation]);
 
   const handleVerify = (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,116 +172,126 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
       setErrorMsg('Please enter a valid Certificate or Vaccine record ID.');
       return;
     }
+    const nextUrl = `/verify?id=${encodeURIComponent(trimmed)}`;
+    if (window.location.pathname + window.location.search !== nextUrl) {
+      window.history.pushState({}, '', nextUrl);
+    }
     fetchVaccineRecord(trimmed);
   };
 
   return (
-    <div style={{ maxWidth: '880px', margin: '0 auto', padding: '40px 24px 80px' }}>
+    <div className="page-shell-narrow">
       {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 14px',
-            borderRadius: 'var(--radius-full)',
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            color: 'var(--primary)',
-            fontSize: '0.82rem',
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 700,
-            marginBottom: '16px',
-          }}
-        >
-          <ShieldCheck size={16} />
-          <span>IMMUNIZATION REGISTRY VERIFICATION</span>
-        </div>
+      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+        <span className="pill-badge success" style={{ marginBottom: '14px' }}>
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>Immunization Registry Verification</span>
+        </span>
         <h1
           style={{
-            fontSize: 'clamp(2rem, 4vw, 3rem)',
-            fontWeight: 900,
+            fontSize: 'clamp(1.9rem, 4vw, 2.75rem)',
+            fontWeight: 500,
             letterSpacing: '-0.03em',
-            marginBottom: '12px',
+            marginBottom: '10px',
           }}
         >
-          Official Immunization & Rabies Certificate
+          Official Immunization &amp; Rabies Certificate
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', maxWidth: '620px', margin: '0 auto' }}>
+        <p
+          style={{
+            color: 'var(--text-secondary)',
+            fontSize: '0.98rem',
+            maxWidth: '600px',
+            margin: '0 auto',
+          }}
+        >
           Look up a vaccination record directly against the PetConnect database. URL parameters cannot alter verified record contents.
         </p>
       </div>
 
       {/* Search / Lookup Bar */}
-      <form onSubmit={handleVerify} style={{ marginBottom: '36px' }}>
-        <div
-          style={{
-            display: 'flex',
-            gap: '10px',
-            backgroundColor: 'var(--bg-surface)',
-            padding: '8px',
-            borderRadius: '14px',
-            border: '1px solid var(--border-medium)',
-            boxShadow: 'var(--shadow-md)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', paddingLeft: '12px', color: 'var(--text-muted)' }}>
-            <Search size={20} />
-          </div>
-          <input
-            type="text"
-            placeholder="Enter Vaccination Record ID (UUID from certificate QR)"
-            value={queryCode}
-            onChange={(e) => setQueryCode(e.target.value)}
-            aria-label="Vaccination Record ID"
+      <form onSubmit={handleVerify} style={{ marginBottom: '28px' }}>
+        <div className="search-bar-shell">
+          <div
             style={{
-              flex: 1,
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: 'var(--text-primary)',
-              fontSize: '0.95rem',
-              outline: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              flex: '1 1 220px',
+              minWidth: 0,
+              paddingLeft: '8px',
             }}
-          />
+          >
+            <Search size={18} color="var(--text-muted)" style={{ flexShrink: 0 }} aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Enter Vaccination Record ID (UUID from certificate QR)"
+              value={queryCode}
+              onChange={(e) => {
+                setQueryCode(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              aria-label="Vaccination Record ID"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: 'var(--text-primary)',
+                fontSize: '0.94rem',
+                padding: '10px 4px',
+                outline: 'none',
+              }}
+            />
+          </div>
           <button
             type="submit"
             disabled={loading}
-            style={{
-              padding: '12px 24px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--primary)',
-              color: '#FFFFFF',
-              fontWeight: 700,
-              fontSize: '0.92rem',
-              opacity: loading ? 0.7 : 1,
-            }}
+            className="btn-primary"
+            style={{ flexShrink: 0, padding: '10px 20px', fontSize: '0.9rem' }}
           >
-            {loading ? 'Checking...' : 'Verify Certificate'}
+            {loading ? (
+              <>
+                <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                <span>Checking...</span>
+              </>
+            ) : (
+              <span>Verify Certificate</span>
+            )}
           </button>
         </div>
       </form>
 
-      {/* Loading */}
+      {/* Loading Skeleton */}
       {loading && (
-        <div className="flat-card" style={{ padding: '48px 24px', textAlign: 'center' }}>
-          <Loader2 size={32} color="var(--primary)" style={{ margin: '0 auto 12px', animation: 'spin 1s linear infinite' }} />
-          <p style={{ color: 'var(--text-secondary)' }}>Verifying record directly against Supabase registry...</p>
+        <div className="flat-card" style={{ padding: '32px' }} aria-busy="true">
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px', gap: '16px' }}>
+            <div className="skeleton-shimmer" style={{ width: '50%', height: '42px' }} />
+            <div className="skeleton-shimmer" style={{ width: '120px', height: '42px' }} />
+          </div>
+          <div className="skeleton-shimmer" style={{ height: '104px', borderRadius: '12px', marginBottom: '18px' }} />
+          <div className="skeleton-shimmer" style={{ height: '24px', width: '75%' }} />
         </div>
       )}
 
       {/* Not found / Error */}
       {!loading && errorMsg && (
         <div
+          role="alert"
           className="flat-card"
           style={{
-            padding: '32px',
-            borderColor: 'rgba(194, 81, 45, 0.35)',
+            padding: '26px',
+            borderColor: 'color-mix(in srgb, var(--danger) 40%, transparent)',
             backgroundColor: 'var(--danger-subtle)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
-            <AlertCircle size={24} color="var(--danger)" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+            <AlertCircle
+              size={22}
+              color="var(--danger)"
+              style={{ flexShrink: 0, marginTop: '2px' }}
+              aria-hidden="true"
+            />
             <div>
               <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--danger)', marginBottom: '6px' }}>
                 Certificate Not Verified
@@ -284,13 +305,18 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
       )}
 
       {/* Empty prompt state */}
-      {!loading && !hasSearched && !cert && (
-        <div className="flat-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
-          <ShieldCheck size={36} color="var(--text-muted)" style={{ margin: '0 auto 12px' }} />
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '6px' }}>
+      {!loading && !hasSearched && !cert && !errorMsg && (
+        <div className="flat-card" style={{ padding: '36px 24px', textAlign: 'center' }}>
+          <ShieldCheck
+            size={34}
+            color="var(--text-muted)"
+            style={{ margin: '0 auto 12px' }}
+            aria-hidden="true"
+          />
+          <h2 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '6px' }}>
             Scan a Vaccination QR or Enter a Record ID
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '460px', margin: '0 auto' }}>
             Only records confirmed by the authoritative PetConnect registry are marked authentic.
           </p>
         </div>
@@ -299,19 +325,15 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
       {/* Certificate Card */}
       {!loading && cert && (
         <div
-          className="flat-card"
-          style={{
-            padding: '36px',
-            position: 'relative',
-            overflow: 'hidden',
-            borderRadius: 'var(--radius-lg)',
-          }}
+          className="flat-card animate-slide-up"
+          style={{ padding: 'clamp(22px, 4vw, 34px)' }}
         >
           {cert.isDemo && (
             <div
+              role="note"
               style={{
                 padding: '10px 14px',
-                marginBottom: '20px',
+                marginBottom: '18px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--accent-amber-subtle)',
                 border: '1px solid var(--accent-amber)',
@@ -324,7 +346,6 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
             </div>
           )}
 
-          {/* Header */}
           <div
             style={{
               display: 'flex',
@@ -332,9 +353,9 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
               justifyContent: 'space-between',
               flexWrap: 'wrap',
               gap: '16px',
-              paddingBottom: '24px',
+              paddingBottom: '20px',
               borderBottom: '1px solid var(--border-subtle)',
-              marginBottom: '28px',
+              marginBottom: '24px',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -343,27 +364,35 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
                   width: '48px',
                   height: '48px',
                   borderRadius: '12px',
-                  backgroundColor: verified ? 'rgba(16, 185, 129, 0.15)' : 'var(--accent-amber-subtle)',
+                  backgroundColor: verified
+                    ? 'var(--primary-subtle)'
+                    : 'var(--accent-amber-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: verified ? 'var(--primary)' : 'var(--accent-amber)',
+                  flexShrink: 0,
                 }}
               >
-                <Award size={26} />
+                <Award size={24} aria-hidden="true" />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 700,
+                      fontSize: '1rem',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
                     {cert.certificateId}
                   </span>
-                  <span
-                    className={`pill-badge ${verified ? 'success' : 'amber'}`}
-                  >
+                  <span className={`pill-badge ${verified ? 'success' : 'amber'}`}>
                     {verified ? 'VERIFIED RECORD' : 'DEMO ONLY'}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   {verified
                     ? 'Confirmed directly from the PetConnect registry'
                     : 'Preview mode — do not rely on this sample for compliance'}
@@ -371,60 +400,93 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
               </div>
             </div>
 
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>VALID UNTIL</div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '1rem', color: verified ? 'var(--primary)' : 'var(--accent-amber)' }}>
+            <div>
+              <div className="eyebrow-mono" style={{ fontSize: '0.68rem' }}>
+                Valid Until
+              </div>
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 700,
+                  fontSize: '0.98rem',
+                  color: verified ? 'var(--primary)' : 'var(--accent-amber)',
+                  marginTop: '2px',
+                }}
+              >
                 {cert.validUntil}
               </div>
             </div>
           </div>
 
-          {/* Details */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '20px',
-              marginBottom: '28px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+              gap: '18px',
+              marginBottom: '22px',
             }}
           >
             <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>PATIENT / COMPANION</div>
-              <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>{cert.petName}</div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{cert.species} • {cert.breed}</div>
+              <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+                Patient / Companion
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '1.08rem', color: 'var(--text-primary)' }}>
+                {cert.petName}
+              </div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                {cert.species} · {cert.breed}
+              </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>MICROCHIP TRANSPONDER</div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.92rem', color: 'var(--primary)' }}>
+              <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+                Microchip Transponder
+              </div>
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 700,
+                  fontSize: '0.92rem',
+                  color: 'var(--primary)',
+                }}
+              >
                 {cert.microchipId}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>ADMINISTERED DATE</div>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>{cert.administeredDate}</div>
+              <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '4px' }}>
+                Administered Date
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                {cert.administeredDate}
+              </div>
             </div>
           </div>
 
           <div
             style={{
-              padding: '20px',
+              padding: '18px',
               borderRadius: '12px',
               backgroundColor: 'var(--bg-inset)',
               border: '1px solid var(--border-subtle)',
-              marginBottom: '28px',
+              marginBottom: '22px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', gap: '12px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Vaccine Formulation:</span>
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', textAlign: 'right' }}>{cert.vaccineName}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Vaccine Formulation</span>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{cert.vaccineName}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', gap: '12px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Manufacturer:</span>
-              <span style={{ fontWeight: 600, fontSize: '0.9rem', textAlign: 'right' }}>{cert.manufacturer}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Manufacturer</span>
+              <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{cert.manufacturer}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Batch / Lot Number:</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>{cert.batchLot}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Batch / Lot Number</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>
+                {cert.batchLot}
+              </span>
             </div>
           </div>
 
@@ -434,22 +496,34 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
               flexWrap: 'wrap',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '16px',
-              paddingBottom: '24px',
+              gap: '14px',
+              paddingBottom: '20px',
               borderBottom: '1px solid var(--border-subtle)',
-              marginBottom: '24px',
+              marginBottom: '18px',
             }}
           >
             <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>VETERINARY PRACTITIONER / CLINIC</div>
-              <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{cert.vetName}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                License: {cert.vetLicense} • {cert.clinic}
+              <div className="eyebrow-mono" style={{ fontSize: '0.68rem', marginBottom: '2px' }}>
+                Veterinary Practitioner / Clinic
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{cert.vetName}</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                License: {cert.vetLicense} · {cert.clinic}
               </div>
             </div>
             {verified && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--primary)', fontWeight: 700, fontSize: '0.85rem' }}>
-                <CheckCircle2 size={18} />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  color: 'var(--primary)',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  fontFamily: 'var(--font-mono)',
+                }}
+              >
+                <CheckCircle2 size={16} aria-hidden="true" />
                 <span>REGISTRY CONFIRMED</span>
               </div>
             )}
@@ -466,11 +540,21 @@ export const VerifyPage: React.FC<VerifyPageProps> = () => {
               wordBreak: 'break-all',
             }}
           >
-            <Lock size={14} color={verified ? 'var(--primary)' : 'var(--accent-amber)'} style={{ flexShrink: 0 }} />
+            <Lock
+              size={14}
+              color={verified ? 'var(--primary)' : 'var(--accent-amber)'}
+              style={{ flexShrink: 0 }}
+              aria-hidden="true"
+            />
             <span>RECORD DIGEST (SHA-256): {cert.verificationDigest}</span>
           </div>
         </div>
       )}
+
+      <AppDownloadBanner
+        title="Keep vaccine records & reminders synced in-app"
+        description="Log shots, share PDF health passports, and verify boosters directly from the PetConnect AI mobile app."
+      />
     </div>
   );
 };

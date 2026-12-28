@@ -66,8 +66,10 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       }
     });
 
-    final avatarUrl =
-        ref.watch(currentUserProfileProvider).valueOrNull?.avatarUrl;
+    final avatarUrl = ref
+        .watch(currentUserProfileProvider)
+        .valueOrNull
+        ?.avatarUrl;
 
     final appBar = OwnerGlassAppBar(
       leading: OwnerAppBarBrand(title: 'Home', accent: palette.accent),
@@ -86,7 +88,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         AppSpacing.hGapXs,
         _ProfileAvatarButton(
           imageUrl: avatarUrl,
-          onTap: () => context.push(RoutePaths.ownerProfile),
+          onTap: () => context.go(RoutePaths.ownerProfile),
         ),
       ],
     );
@@ -107,8 +109,9 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
             child: Text(
               'Unable to load dashboard: $e',
               textAlign: TextAlign.center,
-              style: context.textTheme.bodyMedium
-                  ?.copyWith(color: context.colorScheme.error),
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: context.colorScheme.error,
+              ),
             ),
           ),
         ),
@@ -129,22 +132,29 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
             });
           }
 
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              margin,
-              topPad + AppSpacing.md,
-              margin,
-              bottomPad,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppBreakpoints.maxContentWidth,
-                ),
-                child: MotionReveal(
-                  child: isWide
-                      ? _buildWide(pets, safeIndex)
-                      : _buildStacked(pets, safeIndex),
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(petsProvider);
+              await ref.read(petsProvider.future);
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                margin,
+                topPad + AppSpacing.md,
+                margin,
+                bottomPad,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.maxContentWidth,
+                  ),
+                  child: MotionReveal(
+                    child: isWide
+                        ? _buildWide(pets, safeIndex)
+                        : _buildStacked(pets, safeIndex),
+                  ),
                 ),
               ),
             ),
@@ -203,9 +213,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
           flex: 4,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _QuickActionsGrid(),
-            ],
+            children: [_QuickActionsGrid()],
           ),
         ),
       ],
@@ -267,8 +275,7 @@ class _HeroPetCard extends ConsumerWidget {
             ),
             AppSpacing.vGapLg,
             FilledButton.icon(
-              onPressed: () =>
-                  context.push(RoutePaths.ownerPetAdd),
+              onPressed: () => context.push(RoutePaths.ownerPetAdd),
               icon: const Icon(Icons.add),
               label: const Text('Add Pet'),
             ),
@@ -283,8 +290,9 @@ class _HeroPetCard extends ConsumerWidget {
     final collars = collarsAsync.valueOrNull ?? [];
     final matchingCollars = collars.where((c) => c.petId == pet.id);
     // Strict per-pet matching — never show another pet's collar.
-    final CollarDevice? linkedCollar =
-        matchingCollars.isNotEmpty ? matchingCollars.first : null;
+    final CollarDevice? linkedCollar = matchingCollars.isNotEmpty
+        ? matchingCollars.first
+        : null;
 
     final healthSummaryAsync = ref.watch(petHealthSummaryProvider(pet));
     final (healthLabel, healthTone, healthIcon) = healthSummaryAsync.when(
@@ -320,11 +328,13 @@ class _HeroPetCard extends ConsumerWidget {
     final collarLabel = linkedCollar == null
         ? 'No collar connected'
         : linkedCollar.isActive
-            ? 'Collar: Active'
-            : 'Collar: Offline';
+        ? 'Collar: Active'
+        : 'Collar: Offline';
 
     final isMobile = AppBreakpoints.isMobile(context.screenWidth);
-    final cardPadding = isMobile ? AppSpacing.cardPadding : AppSpacing.cardPaddingPremium;
+    final cardPadding = isMobile
+        ? AppSpacing.cardPadding
+        : AppSpacing.cardPaddingPremium;
     final avatarSize = isMobile ? 74.0 : 100.0;
     final hGap = isMobile ? AppSpacing.hGapMd : AppSpacing.hGapLg;
 
@@ -361,18 +371,21 @@ class _HeroPetCard extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               pet.name,
-                              style: (isMobile
-                                      ? context.textTheme.titleLarge
-                                      : context.textTheme.headlineMedium)
-                                  ?.copyWith(
-                                fontWeight: AppTypography.bold,
-                                color: context.colorScheme.onSurface,
-                              ),
+                              style:
+                                  (isMobile
+                                          ? context.textTheme.titleLarge
+                                          : context.textTheme.headlineMedium)
+                                      ?.copyWith(
+                                        fontWeight: AppTypography.bold,
+                                        color: context.colorScheme.onSurface,
+                                      ),
                             ),
                           ),
                           Icon(
                             Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
                             size: 24,
                           ),
                         ],
@@ -516,9 +529,7 @@ class _PetSwitcherChip extends StatelessWidget {
         borderRadius: AppRadius.brPill,
         side: isActive
             ? BorderSide.none
-            : BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.30),
-              ),
+            : BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.30)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -616,15 +627,15 @@ class _ChipAvatar extends StatelessWidget {
   }
 
   Widget _placeholder(ColorScheme scheme) => Container(
-        width: _size,
-        height: _size,
-        color: scheme.secondaryContainer,
-        child: Icon(
-          Icons.pets_rounded,
-          size: _size * 0.5,
-          color: scheme.onSecondaryContainer,
-        ),
-      );
+    width: _size,
+    height: _size,
+    color: scheme.secondaryContainer,
+    child: Icon(
+      Icons.pets_rounded,
+      size: _size * 0.5,
+      color: scheme.onSecondaryContainer,
+    ),
+  );
 }
 
 class _StatusPill extends StatelessWidget {
@@ -647,25 +658,25 @@ class _StatusPill extends StatelessWidget {
     final scheme = context.colorScheme;
     final (container, onContainer, borderColor) = switch (tone) {
       _StatusTone.positive => (
-          palette.accentContainer(brightness),
-          palette.onAccentContainer(brightness),
-          palette.accent.withValues(alpha: 0.22),
-        ),
+        palette.accentContainer(brightness),
+        palette.onAccentContainer(brightness),
+        palette.accent.withValues(alpha: 0.22),
+      ),
       _StatusTone.warning => (
-          scheme.tertiaryContainer,
-          scheme.onTertiaryContainer,
-          scheme.tertiary.withValues(alpha: 0.28),
-        ),
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+        scheme.tertiary.withValues(alpha: 0.28),
+      ),
       _StatusTone.danger => (
-          scheme.errorContainer,
-          scheme.onErrorContainer,
-          scheme.error.withValues(alpha: 0.30),
-        ),
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        scheme.error.withValues(alpha: 0.30),
+      ),
       _StatusTone.muted => (
-          scheme.surfaceContainerHighest,
-          scheme.onSurfaceVariant,
-          scheme.outline.withValues(alpha: 0.15),
-        ),
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+        scheme.outline.withValues(alpha: 0.15),
+      ),
     };
 
     final pill = Container(
@@ -726,29 +737,30 @@ class _TodaySummary extends ConsumerWidget {
     final collars = collarsAsync.valueOrNull ?? [];
     final matchingCollars = collars.where((c) => c.petId == selectedPet?.id);
     // Strict per-pet matching — never show another pet's collar battery or steps.
-    final CollarDevice? collar =
-        matchingCollars.isNotEmpty ? matchingCollars.first : null;
+    final CollarDevice? collar = matchingCollars.isNotEmpty
+        ? matchingCollars.first
+        : null;
 
     final upcomingAppt = selectedPet != null
         ? ref.watch(upcomingAppointmentProvider(selectedPet.id))
         : null;
     final nextVaccineDue = selectedPet != null
         ? ref
-            .watch(petHealthSummaryProvider(selectedPet))
-            .valueOrNull
-            ?.nextVaccineDueDate
+              .watch(petHealthSummaryProvider(selectedPet))
+              .valueOrNull
+              ?.nextVaccineDueDate
         : null;
 
     // Battery
-    final batteryValue =
-        collar != null ? '${collar.batteryPercentage}%' : null;
+    final batteryValue = collar != null ? '${collar.batteryPercentage}%' : null;
 
     // Today's steps — only watch if a collar exists.
     final today = DateTime.now();
     CollarActivitySummary? todayActivity;
     if (collar != null) {
-      final activitiesAsync =
-          ref.watch(collarActivitySummariesProvider(collar.id));
+      final activitiesAsync = ref.watch(
+        collarActivitySummariesProvider(collar.id),
+      );
       final activities = activitiesAsync.valueOrNull ?? [];
       final matches = activities.where(
         (s) =>
@@ -782,9 +794,7 @@ class _TodaySummary extends ConsumerWidget {
       accent: accent,
       label: 'Collar',
       value: batteryValue ?? '—',
-      sub: batteryValue != null
-          ? 'Battery level'
-          : 'No collar connected',
+      sub: batteryValue != null ? 'Battery level' : 'No collar connected',
       onTap: () => context.push(RoutePaths.ownerCollar),
     );
     final String apptLabel;
@@ -796,8 +806,8 @@ class _TodaySummary extends ConsumerWidget {
       apptSub = (upcomingAppt.vetName?.isNotEmpty == true)
           ? upcomingAppt.vetName!
           : (upcomingAppt.reason?.isNotEmpty == true
-              ? upcomingAppt.reason!
-              : 'Scheduled visit');
+                ? upcomingAppt.reason!
+                : 'Scheduled visit');
     } else if (nextVaccineDue != null) {
       apptLabel = 'Vax Due';
       apptValue = DateFormat('MMM d').format(nextVaccineDue);
@@ -812,8 +822,8 @@ class _TodaySummary extends ConsumerWidget {
       icon: upcomingAppt != null
           ? Icons.calendar_month
           : (nextVaccineDue != null
-              ? Icons.vaccines_rounded
-              : Icons.calendar_month),
+                ? Icons.vaccines_rounded
+                : Icons.calendar_month),
       accent: scheme.secondary,
       label: apptLabel,
       value: apptValue,
@@ -910,7 +920,9 @@ class _StatCard extends StatelessWidget {
                 : scheme.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: isDark ? 0.25 : 0.40),
+              color: scheme.outlineVariant.withValues(
+                alpha: isDark ? 0.25 : 0.40,
+              ),
               width: 1.0,
             ),
             boxShadow: isDark
@@ -956,8 +968,10 @@ class _StatCard extends StatelessWidget {
                           child: Text(
                             label,
                             maxLines: 1,
-                            style: context.textTheme.labelMedium
-                                ?.copyWith(color: accent, fontWeight: FontWeight.w600),
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -970,10 +984,14 @@ class _StatCard extends StatelessWidget {
                     child: Text(
                       value,
                       maxLines: 1,
-                      style: (isMobile
-                              ? context.textTheme.titleLarge
-                              : context.textTheme.headlineMedium)
-                          ?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700),
+                      style:
+                          (isMobile
+                                  ? context.textTheme.titleLarge
+                                  : context.textTheme.headlineMedium)
+                              ?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
                     ),
                   ),
                   AppSpacing.vGapXs,
@@ -981,8 +999,9 @@ class _StatCard extends StatelessWidget {
                     sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.labelSmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -1099,8 +1118,12 @@ class _QuickActionsGrid extends StatelessWidget {
           tabletCrossAxisCount: 6,
           containerSize: AppBreakpoints.isMobile(context.screenWidth) ? 54 : 72,
           iconSize: AppBreakpoints.isMobile(context.screenWidth) ? 26 : 34,
-          mainAxisSpacing: AppBreakpoints.isMobile(context.screenWidth) ? 10 : 14,
-          crossAxisSpacing: AppBreakpoints.isMobile(context.screenWidth) ? 10 : 12,
+          mainAxisSpacing: AppBreakpoints.isMobile(context.screenWidth)
+              ? 10
+              : 14,
+          crossAxisSpacing: AppBreakpoints.isMobile(context.screenWidth)
+              ? 10
+              : 12,
         ),
       ],
     );
@@ -1110,8 +1133,7 @@ class _QuickActionsGrid extends StatelessWidget {
 // ── Avatar button ──────────────────────────────────────────────────────────────
 
 class _ProfileAvatarButton extends StatelessWidget {
-  const _ProfileAvatarButton(
-      {required this.imageUrl, required this.onTap});
+  const _ProfileAvatarButton({required this.imageUrl, required this.onTap});
 
   final String? imageUrl;
   final VoidCallback onTap;

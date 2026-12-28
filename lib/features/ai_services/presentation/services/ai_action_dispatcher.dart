@@ -141,6 +141,7 @@ class AiActionDispatcher {
             style: destructive
                 ? FilledButton.styleFrom(
                     backgroundColor: Theme.of(ctx).colorScheme.error,
+                    foregroundColor: Theme.of(ctx).colorScheme.onError,
                   )
                 : null,
             child: Text(confirmLabel),

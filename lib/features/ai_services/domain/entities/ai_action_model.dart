@@ -129,24 +129,24 @@ enum AppActionType {
     switch (this) {
       case AppActionType.emergencySos:
       case AppActionType.collarLostMode:
-        return const Color(0xFFEF4444);
+        return const Color(0xFF9E3A1C);
       case AppActionType.calculateToxicity:
-        return const Color(0xFFF59E0B);
+        return const Color(0xFF785312);
       case AppActionType.bookConsultation:
       case AppActionType.recordVaccination:
-        return const Color(0xFF3B82F6);
+        return const Color(0xFF1E4E79);
       case AppActionType.calculateNutrition:
       case AppActionType.logWeight:
-        return const Color(0xFF10B981);
+        return const Color(0xFF0F4C3A);
       case AppActionType.collarBuzzer:
       case AppActionType.geofenceAlert:
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF3F424E);
       case AppActionType.medicationReminder:
-        return const Color(0xFF06B6D4);
+        return const Color(0xFF165B6B);
       case AppActionType.navigateScreen:
       case AppActionType.generatePoster:
       default:
-        return const Color(0xFF6366F1);
+        return const Color(0xFF1E4E79);
     }
   }
 }

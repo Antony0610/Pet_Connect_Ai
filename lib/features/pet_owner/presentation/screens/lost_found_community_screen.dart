@@ -322,13 +322,13 @@ class _LostFoundCommunityScreenState
                     Icon(
                       isUrgent ? Icons.campaign : Icons.check_circle,
                       size: 13,
-                      color: Colors.white,
+                      color: isUrgent ? scheme.onError : scheme.onPrimary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       isUrgent ? 'ACTIVE ALERT' : 'RESOLVED',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: isUrgent ? scheme.onError : scheme.onPrimary,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
@@ -342,14 +342,17 @@ class _LostFoundCommunityScreenState
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.2),
+                    color: scheme.tertiaryContainer,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.amber, width: 0.8),
+                    border: Border.all(
+                      color: scheme.tertiary.withValues(alpha: 0.5),
+                      width: 0.8,
+                    ),
                   ),
                   child: Text(
                     'Reward: ${alert.rewardAmount}',
-                    style: const TextStyle(
-                      color: Colors.amber,
+                    style: TextStyle(
+                      color: scheme.onTertiaryContainer,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -357,10 +360,14 @@ class _LostFoundCommunityScreenState
                 ),
               ],
               const Spacer(),
-              Text(
-                DateFormat('MMM d • h:mm a').format(alert.lastSeenTime),
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  DateFormat('MMM d • h:mm a').format(alert.lastSeenTime),
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],

@@ -56,8 +56,8 @@ class GlassCard extends StatelessWidget {
     // Hairline "frosted" edge — a light border in Light, a faint light border
     // in Dark to catch the glass highlight.
     final borderColor = isDark
-        ? colorScheme.onSurface.withValues(alpha: 0.10)
-        : colorScheme.surfaceContainerLowest.withValues(alpha: 0.30);
+        ? colorScheme.onSurface.withValues(alpha: 0.14)
+        : colorScheme.outlineVariant.withValues(alpha: 0.55);
 
     Widget content = Padding(padding: padding, child: child);
 

@@ -475,9 +475,7 @@ class _PatientQueueScreenState extends ConsumerState<PatientQueueScreen> {
                           ownerName: ownerNameCtrl.text.trim().isNotEmpty
                               ? ownerNameCtrl.text.trim()
                               : 'Verified Client',
-                          ownerPhone: ownerPhoneCtrl.text.trim().isNotEmpty
-                              ? ownerPhoneCtrl.text.trim()
-                              : '+1 (555) 000-0000',
+                          ownerPhone: ownerPhoneCtrl.text.trim(),
                         );
                     Navigator.of(ctx).pop();
                     context.showSnackbar('✓ Added ${nameCtrl.text.trim()} to patient queue');
@@ -494,11 +492,11 @@ class _PatientQueueScreenState extends ConsumerState<PatientQueueScreen> {
   static (Color, Color) _getPriorityColors(TriagePriority priority) {
     switch (priority) {
       case TriagePriority.critical:
-        return (Colors.red.shade700, Colors.red.shade50);
+        return (const Color(0xFF9E3A1C), const Color(0xFFF9E2DA));
       case TriagePriority.urgent:
-        return (Colors.orange.shade800, Colors.orange.shade50);
+        return (const Color(0xFF785312), const Color(0xFFF3E7C9));
       case TriagePriority.routine:
-        return (Colors.blue.shade700, Colors.blue.shade50);
+        return (const Color(0xFF1E4E79), const Color(0xFFD8E6F2));
     }
   }
 

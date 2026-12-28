@@ -334,7 +334,37 @@ class _SmartCollarGeofenceScreenState
     }
   }
 
-  void _deleteZone(String id) async {
+  Future<void> _deleteZone(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.delete_outline),
+            SizedBox(width: 8),
+            Expanded(child: Text('Remove Safe Zone?')),
+          ],
+        ),
+        content: const Text(
+          'Your pet will no longer trigger geofence alerts for this boundary.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     await ref.read(safeZonesProvider.notifier).deleteZone(id);
     if (mounted) {
       context.showSnackbar('Safe zone removed.');

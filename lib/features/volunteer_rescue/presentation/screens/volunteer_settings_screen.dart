@@ -151,8 +151,11 @@ class _VolunteerSettingsScreenState
               ),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.amber.withValues(alpha: 0.15),
-                  child: const Icon(Icons.light_mode, color: Colors.amber),
+                  backgroundColor: scheme.tertiaryContainer,
+                  child: Icon(
+                    Icons.light_mode,
+                    color: scheme.onTertiaryContainer,
+                  ),
                 ),
                 title: Text(
                   AppStrings.light(context),
@@ -833,10 +836,10 @@ class _VolunteerSettingsScreenState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.2),
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
         ),
         boxShadow: [
           BoxShadow(
@@ -853,7 +856,7 @@ class _VolunteerSettingsScreenState
             height: 52,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                colors: [Color(0xFF92400E), Color(0xFF78350F)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -889,9 +892,9 @@ class _VolunteerSettingsScreenState
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Icon(
+                    Icon(
                       Icons.shield_rounded,
-                      color: Color(0xFFF59E0B),
+                      color: scheme.tertiary,
                       size: 16,
                     ),
                   ],
@@ -964,6 +967,10 @@ class _VolunteerSettingsScreenState
     bool isDestructive = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Material(
       color: Colors.transparent,
@@ -980,10 +987,13 @@ class _VolunteerSettingsScreenState
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Icon(icon, color: iconFg, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -995,7 +1005,7 @@ class _VolunteerSettingsScreenState
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: isDestructive ? const Color(0xFFEF4444) : scheme.onSurface,
+                        color: isDestructive ? scheme.error : scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1033,6 +1043,10 @@ class _VolunteerSettingsScreenState
     required ValueChanged<bool> onChanged,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1042,10 +1056,13 @@ class _VolunteerSettingsScreenState
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: iconBgColor,
+              color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Icon(icon, color: iconFg, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(

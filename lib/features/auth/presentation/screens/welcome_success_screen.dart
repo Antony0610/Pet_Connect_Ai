@@ -26,10 +26,6 @@ class WelcomeSuccessScreen extends ConsumerStatefulWidget {
 
 class _WelcomeSuccessScreenState extends ConsumerState<WelcomeSuccessScreen>
     with TickerProviderStateMixin {
-  static const String _illustrationUrl =
-      'https://lh3.googleusercontent.com/aida/'
-      'AP1WRLsgODWAZ3qyQjpyUZpvwbORzGObbpQpPZW0AdFwGoC5ny-tj_3-HcmAz_M8s3kp8nhlvwrABSP3OGIig9uCEhfQJqqUAyfNzZvW8hqtQVsIoPJxwIGiK4zu7BZPfxuVAfklLFpIiZlMvo4ayOWhOaPDoLMtEdcVdP4H8C9bHmjlEWcvAEicLCkxuaYfvHM17XGUyjW9XXMHC9DaXsFLp0tKr-7iEqowDj6gkEKr9nLyo3HxkLVVNUU8ak4';
-
   late final AnimationController _entrance;
   late final AnimationController _ambient;
 
@@ -43,7 +39,17 @@ class _WelcomeSuccessScreenState extends ConsumerState<WelcomeSuccessScreen>
     _ambient = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _ambient.stop();
+    } else if (!_ambient.isAnimating) {
+      _ambient.repeat();
+    }
   }
 
   @override
@@ -99,7 +105,6 @@ class _WelcomeSuccessScreenState extends ConsumerState<WelcomeSuccessScreen>
                       _HeroIllustration(
                         entrance: _entrance,
                         ambient: _ambient,
-                        url: _illustrationUrl,
                       ),
                       const SizedBox(height: AppSpacing.xxl),
                       _FadeUp(
@@ -161,12 +166,10 @@ class _HeroIllustration extends StatelessWidget {
   const _HeroIllustration({
     required this.entrance,
     required this.ambient,
-    required this.url,
   });
 
   final AnimationController entrance;
   final AnimationController ambient;
-  final String url;
 
   @override
   Widget build(BuildContext context) {
@@ -212,10 +215,12 @@ class _HeroIllustration extends StatelessWidget {
           );
         },
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.md),
-          child: Image.network(
-            url,
-            fit: BoxFit.contain,
+          borderRadius: BorderRadius.circular(36),
+          child: Image.asset(
+            'assets/icons/app_icon.png',
+            width: 148,
+            height: 148,
+            fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => Icon(
               Icons.celebration_outlined,
               size: 120,

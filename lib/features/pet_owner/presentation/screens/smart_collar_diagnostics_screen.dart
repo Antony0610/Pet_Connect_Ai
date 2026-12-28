@@ -367,10 +367,13 @@ class _SmartCollarDiagnosticsScreenState
                 children: [
                   Icon(Icons.radar_rounded, color: isConnected ? scheme.primary : scheme.outline),
                   AppSpacing.hGapSm,
-                  Text(
-                    'Bluetooth Proximity Radar',
-                    style: context.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      'Bluetooth Proximity Radar',
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -378,7 +381,9 @@ class _SmartCollarDiagnosticsScreenState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isConnected ? Colors.green.shade100 : scheme.surfaceContainerHighest,
+                  color: isConnected
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHighest,
                   borderRadius: AppRadius.brPill,
                 ),
                 child: Row(
@@ -387,7 +392,9 @@ class _SmartCollarDiagnosticsScreenState
                     Icon(
                       isConnected ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
                       size: 14,
-                      color: isConnected ? Colors.green.shade800 : scheme.onSurfaceVariant,
+                      color: isConnected
+                          ? scheme.onPrimaryContainer
+                          : scheme.onSurfaceVariant,
                     ),
                     AppSpacing.hGapXs,
                     Text(
@@ -395,7 +402,9 @@ class _SmartCollarDiagnosticsScreenState
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: isConnected ? Colors.green.shade900 : scheme.onSurfaceVariant,
+                        color: isConnected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ],

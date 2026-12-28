@@ -243,7 +243,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         OwnerAppBarAction(
           icon: Icons.smart_toy,
           tooltip: 'AI Assistant',
-          onPressed: () => context.goNamed(RouteNames.ownerAiAssistant),
+          onPressed: () => context.pushNamed(RouteNames.ownerAiAssistant),
         ),
       ],
     );

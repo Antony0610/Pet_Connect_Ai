@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Radio,
   MapPin,
@@ -10,12 +10,20 @@ import {
   RefreshCw,
   AlertCircle,
   Info,
+  Loader2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { MissingPetReport } from '../types';
+import { usePointerSheen } from '../hooks/useMotion';
+import { Modal } from '../components/Modal';
+import { AppDownloadBanner } from '../components/AppDownloadBanner';
 
 interface MissingPetsPageProps {
   navigate: (route: string) => void;
+}
+
+interface MissingPetReportWithOwner extends MissingPetReport {
+  owner_id?: string | null;
 }
 
 function formatAlertDate(raw?: string | null): string {
@@ -29,6 +37,17 @@ function formatAlertDate(raw?: string | null): string {
   });
 }
 
+function formatReward(raw?: unknown): string | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  const text = String(raw).trim();
+  if (!text) return undefined;
+  return text.startsWith('₹') ? text : `₹${text}`;
+}
+
+function safeImageUrl(raw?: unknown): string {
+  return typeof raw === 'string' && /^https?:\/\//i.test(raw) ? raw : '';
+}
+
 function normalizeSpecies(raw?: string | null): 'Dog' | 'Cat' | 'Other' {
   if (!raw) return 'Other';
   const lower = raw.toLowerCase();
@@ -38,21 +57,40 @@ function normalizeSpecies(raw?: string | null): 'Dog' | 'Cat' | 'Other' {
 }
 
 export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
-  const [reports, setReports] = useState<MissingPetReport[]>([]);
+  const [reports, setReports] = useState<MissingPetReportWithOwner[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [filterSpecies, setFilterSpecies] = useState<'All' | 'Dog' | 'Cat'>('All');
-  const [sightingModalPet, setSightingModalPet] = useState<MissingPetReport | null>(null);
+  const [filterSpecies, setFilterSpecies] = useState<'All' | 'Dog' | 'Cat' | 'Other'>('All');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const [sightingModalPet, setSightingModalPet] = useState<MissingPetReportWithOwner | null>(null);
   const [sightingLocation, setSightingLocation] = useState('');
   const [sightingNotes, setSightingNotes] = useState('');
+  const [submittingSighting, setSubmittingSighting] = useState(false);
   const [sightingSuccess, setSightingSuccess] = useState(false);
   const [sightingError, setSightingError] = useState<string | null>(null);
-  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleSheen = usePointerSheen();
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const resetAndCloseModal = useCallback(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    setSightingModalPet(null);
+    setSightingLocation('');
+    setSightingNotes('');
+    setSightingSuccess(false);
+    setSightingError(null);
+    setSubmittingSighting(false);
+  }, []);
 
   const loadAlerts = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
-    setOwnerUserId(null);
     const params = new URLSearchParams(window.location.search);
     let alertId = params.get('id') || params.get('alert_id');
 
@@ -64,10 +102,9 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
       }
     }
 
-    const collected: MissingPetReport[] = [];
+    const collected: MissingPetReportWithOwner[] = [];
 
     try {
-      // 1. If opened via a specific QR alert ID, look up that live alert record
       if (alertId && !alertId.startsWith('demo')) {
         let fetchedSingle = false;
         try {
@@ -83,15 +120,12 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
               breed: rpcData.pet_breed || 'Not specified',
               last_seen_location: rpcData.last_seen_location || 'Location not recorded',
               last_seen_time: formatAlertDate(rpcData.last_seen_time || rpcData.created_at),
-              reward_amount: rpcData.reward_amount
-                ? String(rpcData.reward_amount).startsWith('₹')
-                  ? String(rpcData.reward_amount)
-                  : `₹${rpcData.reward_amount}`
-                : undefined,
+              reward_amount: formatReward(rpcData.reward_amount),
               contact_phone: rpcData.contact_phone || '',
               distinctive_marks: rpcData.description || 'No additional description provided.',
-              image_url: rpcData.pet_image_url || '',
+              image_url: safeImageUrl(rpcData.pet_image_url),
               status: 'ACTIVE',
+              owner_id: null,
             });
             fetchedSingle = true;
           }
@@ -109,7 +143,6 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
           if (aRow) {
             const pet = aRow.pets || {};
             const ownerProf = pet.profiles || {};
-            setOwnerUserId(aRow.owner_id || pet.owner_id || null);
             collected.push({
               id: aRow.id,
               pet_name: pet.name || 'Unnamed Pet',
@@ -117,17 +150,17 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
               breed: pet.breed || 'Not specified',
               last_seen_location: aRow.last_seen_location || ownerProf.city || 'Location not recorded',
               last_seen_time: formatAlertDate(aRow.last_seen_time || aRow.created_at),
-              reward_amount: aRow.reward_amount ? `₹${aRow.reward_amount}` : undefined,
+              reward_amount: formatReward(aRow.reward_amount),
               contact_phone: aRow.contact_phone || ownerProf.phone || '',
               distinctive_marks: aRow.description || 'No additional description provided.',
-              image_url: pet.image_url || '',
+              image_url: safeImageUrl(pet.image_url),
               status: 'ACTIVE',
+              owner_id: aRow.owner_id || pet.owner_id || null,
             });
           }
         }
       }
 
-      // 2. Load real active alerts from Supabase (`alert_status` column, supporting both cases)
       const { data: dbAlerts, error: listErr } = await supabase
         .from('lost_pet_alerts')
         .select('*, pets(name, species, breed, image_url)')
@@ -151,11 +184,12 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
             breed: pet.breed || 'Not specified',
             last_seen_location: a.last_seen_location || 'Location not recorded',
             last_seen_time: formatAlertDate(a.last_seen_time || a.created_at),
-            reward_amount: a.reward_amount ? `₹${a.reward_amount}` : undefined,
+            reward_amount: formatReward(a.reward_amount),
             contact_phone: a.contact_phone || '',
             distinctive_marks: a.description || 'No additional description provided.',
-            image_url: pet.image_url || '',
+            image_url: safeImageUrl(pet.image_url),
             status: 'ACTIVE',
+            owner_id: a.owner_id || null,
           });
         }
       }
@@ -172,12 +206,16 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
 
   useEffect(() => {
     loadAlerts();
+    const onPop = () => loadAlerts();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, [loadAlerts]);
 
   const handleSubmitSighting = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sightingLocation.trim() || !sightingModalPet) return;
+    if (!sightingLocation.trim() || !sightingModalPet || submittingSighting) return;
     setSightingError(null);
+    setSubmittingSighting(true);
 
     try {
       let sent = false;
@@ -213,14 +251,17 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
       }
 
       if (!sent) {
-        throw new Error('Unable to record sighting for this alert ID. Please retry or contact the guardian directly.');
+        throw new Error(
+          'Unable to record sighting for this alert ID. Please retry or contact the guardian directly.',
+        );
       }
 
-      if (ownerUserId) {
+      // Scoped strictly to THIS alert's owner_id (never a shared component-level state!)
+      if (sightingModalPet.owner_id) {
         try {
           await supabase.from('user_notifications').insert([
             {
-              user_id: ownerUserId,
+              user_id: sightingModalPet.owner_id,
               title: `Sighting Reported: ${sightingModalPet.pet_name}`,
               body: `Spotted at: ${sightingLocation.trim()}. Tap to view details.`,
               notification_type: 'LOST_PET',
@@ -239,19 +280,16 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
 
       setReports((prev) =>
         prev.map((p) =>
-          p.id === sightingModalPet?.id ? { ...p, status: 'SIGHTING_REPORTED' } : p,
+          p.id === sightingModalPet.id ? { ...p, status: 'SIGHTING_REPORTED' } : p,
         ),
       );
 
       setSightingSuccess(true);
-      setTimeout(() => {
-        setSightingSuccess(false);
-        setSightingModalPet(null);
-        setSightingLocation('');
-        setSightingNotes('');
-      }, 2000);
+      closeTimerRef.current = setTimeout(resetAndCloseModal, 2000);
     } catch (err: any) {
       setSightingError(err?.message || 'Unable to submit sighting. Please try again.');
+    } finally {
+      setSubmittingSighting(false);
     }
   };
 
@@ -259,95 +297,107 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
     filterSpecies === 'All' ? true : r.species === filterSpecies,
   );
 
-  // Place blips deterministically from real active alerts (no fake Milo/Cleo blips)
+  // Keep radar blips strictly within safe inner padding (22%..78%) so labels never clip.
   const radarBlips = filteredReports.slice(0, 6).map((pet, idx) => {
     const angle = (idx * 137.5 * Math.PI) / 180;
-    const radius = 24 + (idx % 3) * 10;
-    return {
-      pet,
-      top: `${50 + Math.sin(angle) * radius}%`,
-      left: `${50 + Math.cos(angle) * radius}%`,
-    };
+    const rx = 20 + (idx % 3) * 8;
+    const ry = 18 + (idx % 2) * 10;
+    const x = Math.min(78, Math.max(22, 50 + Math.cos(angle) * rx));
+    const y = Math.min(74, Math.max(20, 48 + Math.sin(angle) * ry));
+    return { pet, top: `${y}%`, left: `${x}%` };
   });
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '40px 24px 80px' }}>
+    <div className="page-shell">
       {/* Header */}
       <div
         style={{
-          marginBottom: '40px',
+          marginBottom: '28px',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'flex-end',
-          gap: '20px',
+          gap: '18px',
         }}
       >
         <div>
-          <div
+          <span className="pill-badge" style={{ marginBottom: '12px', color: 'var(--secondary)' }}>
+            <Radio size={14} aria-hidden="true" />
+            <span>Community Lost Pet Radar</span>
+          </span>
+          <h1
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: 'var(--secondary)',
-              fontSize: '0.82rem',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 700,
-              marginBottom: '10px',
+              fontSize: 'clamp(1.9rem, 4vw, 2.75rem)',
+              fontWeight: 500,
+              letterSpacing: '-0.03em',
             }}
           >
-            <Radio size={16} />
-            <span>COMMUNITY LOST PET RADAR</span>
-          </div>
-          <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 900, letterSpacing: '-0.03em' }}>
-            Active Search & Rescue Grid
+            Active Search &amp; Rescue Grid
           </h1>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '600px', fontSize: '1rem', marginTop: '8px' }}>
-            Live missing pet alerts published from the PetConnect AI app. Only real active alerts appear on this grid.
+          <p
+            style={{
+              color: 'var(--text-secondary)',
+              maxWidth: '580px',
+              fontSize: '0.98rem',
+              marginTop: '8px',
+            }}
+          >
+            Live missing pet alerts published from the PetConnect AI app. Only active database alerts appear here.
           </p>
         </div>
 
-        {/* Filters & Refresh */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {(['All', 'Dog', 'Cat'] as const).map((sp) => (
-            <button
-              key={sp}
-              onClick={() => setFilterSpecies(sp)}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '0.86rem',
-                fontWeight: 600,
-                backgroundColor: filterSpecies === sp ? 'var(--primary-subtle)' : 'var(--bg-inset)',
-                color: filterSpecies === sp ? 'var(--primary)' : 'var(--text-secondary)',
-                border:
-                  filterSpecies === sp
+          {(['All', 'Dog', 'Cat', 'Other'] as const).map((sp) => {
+            const active = filterSpecies === sp;
+            return (
+              <button
+                key={sp}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilterSpecies(sp)}
+                style={{
+                  padding: '9px 15px',
+                  minHeight: '40px',
+                  borderRadius: '8px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  backgroundColor: active ? 'var(--primary-subtle)' : 'var(--bg-inset)',
+                  color: active ? 'var(--primary)' : 'var(--text-secondary)',
+                  border: active
                     ? '1px solid var(--primary)'
                     : '1px solid var(--border-subtle)',
-              }}
-            >
-              {sp === 'All' ? 'All Pets' : `${sp}s`}
-            </button>
-          ))}
+                  transition: 'all var(--transition-fast)',
+                }}
+              >
+                {sp === 'All' ? 'All Pets' : sp === 'Other' ? 'Other' : `${sp}s`}
+              </button>
+            );
+          })}
 
           <button
+            type="button"
             onClick={loadAlerts}
             disabled={loading}
             className="btn-secondary"
-            style={{ padding: '8px 14px', fontSize: '0.86rem' }}
+            style={{ minHeight: '40px', padding: '8px 14px', fontSize: '0.84rem' }}
           >
-            <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+            <RefreshCw
+              size={14}
+              style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }}
+              aria-hidden="true"
+            />
             <span>{loading ? 'Syncing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
 
-      {/* Live Radar Visualizer */}
+      {/* Interactive Radar Visualizer */}
       <div
         className="dossier-card"
+        onMouseMove={handleSheen}
         style={{
-          padding: '24px',
-          marginBottom: '40px',
+          padding: '20px',
+          marginBottom: '28px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -356,9 +406,9 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
         <div
           style={{
             width: '100%',
-            maxWidth: '820px',
-            height: '240px',
-            borderRadius: '16px',
+            maxWidth: '860px',
+            height: '220px',
+            borderRadius: '14px',
             backgroundColor: 'var(--bg-inset)',
             border: '1px solid var(--border-medium)',
             position: 'relative',
@@ -368,13 +418,12 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
             justifyContent: 'center',
           }}
         >
-          {/* Radar Circles */}
           <div style={{ position: 'absolute', width: '80px', height: '80px', borderRadius: '50%', border: '1px dashed var(--border-medium)' }} />
           <div style={{ position: 'absolute', width: '160px', height: '160px', borderRadius: '50%', border: '1px dashed var(--border-medium)' }} />
           <div style={{ position: 'absolute', width: '240px', height: '240px', borderRadius: '50%', border: '1px dashed var(--border-subtle)' }} />
 
-          {/* Animated Sweeper Wave */}
           <div
+            aria-hidden="true"
             style={{
               position: 'absolute',
               width: '140px',
@@ -385,43 +434,60 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
             }}
           />
 
-          {/* Live Alert Blips */}
           {radarBlips.map(({ pet, top, left }) => (
-            <div
+            <button
               key={pet.id}
+              type="button"
+              onClick={() => {
+                setSightingError(null);
+                setSightingSuccess(false);
+                setSightingModalPet(pet);
+              }}
+              title={`Report sighting for ${pet.pet_name}`}
               style={{
                 position: 'absolute',
                 top,
                 left,
                 transform: 'translate(-50%, -50%)',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
+                gap: '5px',
+                padding: '4px 8px',
+                borderRadius: '999px',
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                boxShadow: 'var(--shadow-sm)',
+                maxWidth: '140px',
               }}
             >
-              <div
+              <span
                 style={{
-                  width: '10px',
-                  height: '10px',
+                  width: '8px',
+                  height: '8px',
                   borderRadius: '50%',
-                  backgroundColor: pet.status === 'ACTIVE' ? 'var(--danger)' : 'var(--accent-amber)',
+                  backgroundColor:
+                    pet.status === 'ACTIVE' ? 'var(--danger)' : 'var(--accent-amber)',
+                  flexShrink: 0,
                 }}
               />
               <span
                 style={{
-                  fontSize: '0.72rem',
+                  fontSize: '0.7rem',
                   fontFamily: 'var(--font-mono)',
                   color: pet.status === 'ACTIVE' ? 'var(--danger)' : 'var(--accent-amber)',
                   fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {pet.pet_name}
               </span>
-            </div>
+            </button>
           ))}
 
-          {/* Center Beacon */}
           <div
+            aria-hidden="true"
             style={{
               width: '26px',
               height: '26px',
@@ -430,7 +496,7 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--btn-primary-text)',
+              color: 'var(--on-primary)',
             }}
           >
             <Radio size={13} />
@@ -439,98 +505,122 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
           <div
             style={{
               position: 'absolute',
-              bottom: '12px',
-              left: '16px',
-              fontSize: '0.74rem',
+              bottom: '10px',
+              left: '14px',
+              right: '14px',
+              fontSize: '0.7rem',
               fontFamily: 'var(--font-mono)',
               color: 'var(--text-muted)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
             }}
           >
-            LIVE DATABASE FEED · ACTIVE ALERTS: {reports.length}
+            <span>LIVE FEED · ACTIVE ALERTS: {reports.length}</span>
+            <span>Illustrative positions — tap a pin to report</span>
           </div>
         </div>
       </div>
 
-      {/* Loading / Error / Empty / Cards Grid */}
+      {/* States */}
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
+        <div className="card-grid-responsive">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="dossier-card" style={{ padding: '24px' }}>
+            <div key={i} className="dossier-card" style={{ padding: '22px' }}>
               <div className="skeleton-shimmer" style={{ height: '20px', width: '45%', marginBottom: '16px' }} />
               <div className="skeleton-shimmer" style={{ height: '84px', marginBottom: '16px' }} />
-              <div className="skeleton-shimmer" style={{ height: '40px', borderRadius: '8px' }} />
+              <div className="skeleton-shimmer" style={{ height: '42px', borderRadius: '8px' }} />
             </div>
           ))}
         </div>
       ) : fetchError ? (
-        <div className="dossier-card" style={{ textAlign: 'center', padding: '56px 24px', borderColor: 'rgba(194, 81, 45, 0.35)' }}>
-          <AlertCircle size={34} color="var(--danger)" style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: '1.2rem', marginBottom: '6px' }}>Unable to Load Lost Pet Alerts</h3>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '18px' }}>{fetchError}</p>
-          <button onClick={loadAlerts} className="btn-primary">
+        <div
+          className="dossier-card"
+          role="alert"
+          style={{
+            textAlign: 'center',
+            padding: '48px 24px',
+            borderColor: 'color-mix(in srgb, var(--danger) 38%, transparent)',
+          }}
+        >
+          <AlertCircle size={32} color="var(--danger)" style={{ margin: '0 auto 12px' }} />
+          <h2 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '6px' }}>
+            Unable to Load Lost Pet Alerts
+          </h2>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '18px' }}>
+            {fetchError}
+          </p>
+          <button type="button" onClick={loadAlerts} className="btn-primary">
             <RefreshCw size={15} />
             <span>Retry</span>
           </button>
         </div>
       ) : filteredReports.length === 0 ? (
-        <div className="dossier-card" style={{ textAlign: 'center', padding: '68px 24px' }}>
-          <Info size={36} color="var(--text-muted)" style={{ margin: '0 auto 14px' }} />
-          <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>
+        <div className="dossier-card" style={{ textAlign: 'center', padding: '56px 24px' }}>
+          <Info size={34} color="var(--text-muted)" style={{ margin: '0 auto 12px' }} />
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '8px' }}>
             {reports.length === 0
               ? 'No Active Lost Pet Alerts'
               : `No Active ${filterSpecies} Alerts`}
-          </h3>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+          </h2>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', maxWidth: '460px', margin: '0 auto' }}>
             {reports.length === 0
-              ? 'Everyone appears safe right now. Real alerts triggered in the PetConnect AI app will appear here automatically.'
+              ? 'Everyone appears safe right now. Real alerts triggered in the PetConnect AI app appear here automatically.'
               : 'Try switching back to "All Pets" to view other alerts.'}
           </p>
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-            gap: '24px',
-          }}
-        >
+        <div className="card-grid-responsive">
           {filteredReports.map((pet) => {
             const cleanPhone = (pet.contact_phone || '').replace(/[^0-9+]/g, '');
+            const showImage = Boolean(pet.image_url) && !failedImages[pet.id];
             return (
               <div
                 key={pet.id}
                 className="dossier-card"
-                style={{
-                  padding: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}
+                onMouseMove={handleSheen}
+                style={{ padding: '22px', display: 'flex', flexDirection: 'column' }}
               >
-                {/* Status Pill */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px' }}>
-                  <span
-                    className={`pill-badge ${pet.status === 'ACTIVE' ? 'danger' : 'amber'}`}
-                    style={{ fontSize: '0.7rem' }}
-                  >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '14px',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span className={`pill-badge ${pet.status === 'ACTIVE' ? 'danger' : 'amber'}`}>
                     {pet.status === 'ACTIVE' ? 'SEARCHING ACTIVE' : 'SIGHTING REPORTED'}
                   </span>
 
                   {pet.reward_amount && (
-                    <span style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>
+                    <span
+                      style={{
+                        fontSize: '0.8rem',
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 700,
+                        color: 'var(--primary)',
+                      }}
+                    >
                       REWARD: {pet.reward_amount}
                     </span>
                   )}
                 </div>
 
-                {/* Photo & Bio */}
-                <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
-                  {pet.image_url ? (
+                <div style={{ display: 'flex', gap: '14px', marginBottom: '14px' }}>
+                  {showImage ? (
                     <img
                       src={pet.image_url}
                       alt={pet.pet_name}
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [pet.id]: true }))
+                      }
                       style={{
-                        width: '90px',
-                        height: '90px',
+                        width: '86px',
+                        height: '86px',
                         borderRadius: '12px',
                         objectFit: 'cover',
                         border: '1px solid var(--border-medium)',
@@ -539,9 +629,10 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
                     />
                   ) : (
                     <div
+                      aria-hidden="true"
                       style={{
-                        width: '90px',
-                        height: '90px',
+                        width: '86px',
+                        height: '86px',
                         borderRadius: '12px',
                         backgroundColor: 'var(--bg-inset)',
                         border: '1px solid var(--border-subtle)',
@@ -551,57 +642,75 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
                         flexShrink: 0,
                       }}
                     >
-                      <Radio size={26} color="var(--text-muted)" />
+                      <Radio size={24} color="var(--text-muted)" />
                     </div>
                   )}
-                  <div>
-                    <h3 style={{ fontSize: '1.3rem', fontWeight: 700 }}>{pet.pet_name}</h3>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{pet.breed}</p>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '6px' }}>
-                      <MapPin size={13} color="var(--primary)" />
+                  <div style={{ minWidth: 0 }}>
+                    <h3 style={{ fontSize: '1.25rem', fontWeight: 600 }}>{pet.pet_name}</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>{pet.breed}</p>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        color: 'var(--text-muted)',
+                        fontSize: '0.8rem',
+                        marginTop: '6px',
+                      }}
+                    >
+                      <MapPin size={13} color="var(--primary)" aria-hidden="true" />
                       <span>{pet.last_seen_location}</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '3px' }}>
-                      <Clock size={13} />
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        color: 'var(--text-muted)',
+                        fontSize: '0.8rem',
+                        marginTop: '3px',
+                      }}
+                    >
+                      <Clock size={13} aria-hidden="true" />
                       <span>{pet.last_seen_time}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Marks */}
                 <div
                   style={{
-                    padding: '10px 14px',
+                    padding: '10px 12px',
                     borderRadius: '8px',
                     backgroundColor: 'var(--bg-inset)',
                     border: '1px solid var(--border-subtle)',
                     fontSize: '0.82rem',
                     color: 'var(--text-secondary)',
-                    marginBottom: '20px',
+                    marginBottom: '18px',
                   }}
                 >
                   <strong>Details:</strong> {pet.distinctive_marks}
                 </div>
 
-                {/* Action Buttons */}
-                <div style={{ marginTop: 'auto', display: 'flex', gap: '10px' }}>
+                <div style={{ marginTop: 'auto', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   <button
+                    type="button"
                     onClick={() => {
                       setSightingError(null);
+                      setSightingSuccess(false);
                       setSightingModalPet(pet);
                     }}
                     className="btn-secondary"
-                    style={{ flex: 1, padding: '10px', fontSize: '0.86rem' }}
+                    style={{ flex: '1 1 150px', fontSize: '0.85rem' }}
                   >
-                    <Eye size={16} />
+                    <Eye size={15} />
                     <span>Report Sighting</span>
                   </button>
 
-                  {cleanPhone.length >= 10 && (
+                  {cleanPhone.length >= 7 && (
                     <a
                       href={`tel:${cleanPhone}`}
                       className="btn-primary"
-                      style={{ padding: '10px 14px', fontSize: '0.86rem' }}
+                      style={{ padding: '10px 14px', fontSize: '0.85rem' }}
                     >
                       <Phone size={15} />
                       <span>Call</span>
@@ -614,112 +723,151 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
         </div>
       )}
 
-      {/* Sighting Modal */}
-      {sightingModalPet && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 300,
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-          onClick={() => setSightingModalPet(null)}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '480px',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-medium)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px',
-              boxShadow: 'var(--shadow-lg)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {sightingSuccess ? (
-              <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                <CheckCircle2 size={48} color="var(--primary)" style={{ margin: '0 auto 16px' }} />
-                <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '8px' }}>Sighting Recorded!</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                  The pet guardian has been notified with your sighting details.
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitSighting}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                    Report Sighting of {sightingModalPet.pet_name}
-                  </h3>
-                  <button type="button" onClick={() => setSightingModalPet(null)}>
-                    <X size={20} color="var(--text-muted)" />
-                  </button>
-                </div>
+      <AppDownloadBanner
+        title="Lost your pet? Broadcast live alerts in-app"
+        description="Activate Lost Mode, generate printable QR posters, and receive instant sighting notifications on Android."
+      />
 
-                <div style={{ marginBottom: '16px' }}>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                    Where did you spot {sightingModalPet.pet_name}? *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Street, landmark, or neighborhood"
-                    value={sightingLocation}
-                    onChange={(e) => setSightingLocation(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-inset)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.92rem',
-                    }}
-                  />
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                    Observations / Condition (Optional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Direction of travel, collar visible, behavior..."
-                    value={sightingNotes}
-                    onChange={(e) => setSightingNotes(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-inset)',
-                      border: '1px solid var(--border-medium)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.92rem',
-                      resize: 'none',
-                    }}
-                  />
-                </div>
-
-                {sightingError && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--danger-subtle)', color: 'var(--danger)', fontSize: '0.84rem', marginBottom: '16px' }}>
-                    <AlertCircle size={15} />
-                    <span>{sightingError}</span>
-                  </div>
-                )}
-
-                <button type="submit" className="btn-primary" style={{ width: '100%', padding: '13px' }}>
-                  Send Sighting Alert to Guardian
+      {/* Accessible Sighting Modal */}
+      <Modal
+        isOpen={Boolean(sightingModalPet)}
+        onClose={resetAndCloseModal}
+        labelledBy="sighting-modal-title"
+        maxWidth="480px"
+        closeDisabled={submittingSighting}
+      >
+        <div style={{ padding: '24px' }}>
+          {sightingModalPet && sightingSuccess ? (
+            <div style={{ textAlign: 'center', padding: '16px 0' }} role="status" aria-live="polite">
+              <CheckCircle2
+                size={46}
+                color="var(--primary)"
+                style={{ margin: '0 auto 14px' }}
+                aria-hidden="true"
+              />
+              <h3 id="sighting-modal-title" style={{ fontSize: '1.3rem', fontWeight: 600, marginBottom: '6px' }}>
+                Sighting Recorded
+              </h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                Thank you for helping {sightingModalPet.pet_name}. Your sighting report has been saved.
+              </p>
+            </div>
+          ) : sightingModalPet ? (
+            <form onSubmit={handleSubmitSighting}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  marginBottom: '18px',
+                }}
+              >
+                <h3 id="sighting-modal-title" style={{ fontSize: '1.2rem', fontWeight: 600 }}>
+                  Report Sighting of {sightingModalPet.pet_name}
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Close sighting form"
+                  disabled={submittingSighting}
+                  onClick={resetAndCloseModal}
+                  className="icon-btn-circle"
+                  style={{ width: '38px', height: '38px', border: 'none', flexShrink: 0 }}
+                >
+                  <X size={18} />
                 </button>
-              </form>
-            )}
-          </div>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label
+                  htmlFor="sighting-location"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Where did you spot {sightingModalPet.pet_name}? *
+                </label>
+                <input
+                  id="sighting-location"
+                  type="text"
+                  required
+                  placeholder="Street, landmark, or neighborhood"
+                  value={sightingLocation}
+                  onChange={(e) => {
+                    setSightingLocation(e.target.value);
+                    if (sightingError) setSightingError(null);
+                  }}
+                  className="field-input"
+                />
+              </div>
+
+              <div style={{ marginBottom: '18px' }}>
+                <label
+                  htmlFor="sighting-notes"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Observations / Condition (Optional)
+                </label>
+                <textarea
+                  id="sighting-notes"
+                  rows={3}
+                  placeholder="Direction of travel, collar visible, behavior..."
+                  value={sightingNotes}
+                  onChange={(e) => setSightingNotes(e.target.value)}
+                  className="field-input"
+                  style={{ resize: 'vertical' }}
+                />
+              </div>
+
+              {sightingError && (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--danger-subtle)',
+                    color: 'var(--danger)',
+                    fontSize: '0.84rem',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                  <span>{sightingError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submittingSighting}
+                className="btn-primary"
+                style={{ width: '100%', padding: '13px' }}
+              >
+                {submittingSighting ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Sending Report...</span>
+                  </>
+                ) : (
+                  <span>Send Sighting Alert to Guardian</span>
+                )}
+              </button>
+            </form>
+          ) : null}
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

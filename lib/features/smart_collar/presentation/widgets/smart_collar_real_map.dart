@@ -109,7 +109,17 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _pulseController.stop();
+    } else if (!_pulseController.isAnimating) {
+      _pulseController.repeat();
+    }
   }
 
   @override
@@ -379,13 +389,13 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.touch_app_rounded, color: Colors.white, size: 16),
+                      Icon(Icons.touch_app_rounded, color: scheme.onPrimary, size: 16),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           widget.editModeMessage ?? 'Tap map to relocate safe zone',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: scheme.onPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
                           ),

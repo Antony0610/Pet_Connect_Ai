@@ -58,16 +58,20 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
   }
 
   void _openAiAssistant(BuildContext context) {
-    context.goNamed(RouteNames.ownerAiChat);
+    context.pushNamed(RouteNames.ownerAiChat);
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = AppBreakpoints.isMobile(MediaQuery.sizeOf(context).width);
-    final fab = widget.floatingActionButton ??
+    final fab =
+        widget.floatingActionButton ??
         (widget.showAiFab
-            ? RepaintBoundary(
-                child: OwnerAiFab(onPressed: () => _openAiAssistant(context)),
+            ? HeroMode(
+                enabled: _isFabVisible,
+                child: RepaintBoundary(
+                  child: OwnerAiFab(onPressed: () => _openAiAssistant(context)),
+                ),
               )
             : null);
 
@@ -93,10 +97,10 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
         floatingActionButton: fab == null
             ? null
             : Padding(
-                // Lift the FAB comfortably above the floating bottom nav bar.
+                // Lift the freestanding mascot comfortably above the floating bottom nav bar.
                 padding: EdgeInsets.only(
-                  bottom: isMobile ? 20 : 36,
-                  right: isMobile ? 4 : 8,
+                  bottom: isMobile ? 8 : 18,
+                  right: isMobile ? 2 : 6,
                 ),
                 child: AnimatedSlide(
                   offset: _isFabVisible ? Offset.zero : const Offset(0, 1.8),

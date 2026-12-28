@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
@@ -22,8 +23,8 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/features/smart_collar/presentation/widgets/smart_collar_real_map.dart';
-
-
+import 'package:petconnect_ai/router/route_paths.dart';
+import 'package:petconnect_ai/shared/widgets/motion/motion_primitives.dart';
 
 /// Builds the frozen collar glass app bar: a back button, a `primary` bold
 /// title and optional trailing [actions].
@@ -36,7 +37,13 @@ OwnerGlassAppBar collarAppBar(
     leading: IconButton(
       icon: const Icon(Icons.arrow_back),
       tooltip: 'Back',
-      onPressed: () => GoRouter.of(context).pop(),
+      onPressed: () {
+        if (context.canPop()) {
+          GoRouter.of(context).pop();
+        } else {
+          context.goNamed(RouteNames.ownerHome);
+        }
+      },
     ),
     title: Text(
       title,
@@ -125,16 +132,24 @@ class CollarMetricRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+    final reduced = AppDurations.prefersReducedMotion(context);
+    final clamped = progress.clamp(0.0, 1.0);
 
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _RingPainter(
-          progress: progress,
-          track: scheme.surfaceContainerHighest,
-          arcColor: arcColor,
-          stroke: stroke,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: reduced ? clamped : 0.0, end: clamped),
+        duration: reduced ? Duration.zero : AppDurations.long1,
+        curve: AppDurations.emphasizedDecelerate,
+        builder: (context, value, child) => CustomPaint(
+          painter: _RingPainter(
+            progress: value,
+            track: scheme.surfaceContainerHighest,
+            arcColor: arcColor,
+            stroke: stroke,
+          ),
+          child: child,
         ),
         child: Center(child: center),
       ),
@@ -323,14 +338,7 @@ class CollarLivePill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
+          LivePulseDot(color: scheme.primary, size: 8),
           AppSpacing.hGapSm,
           Text(
             label,

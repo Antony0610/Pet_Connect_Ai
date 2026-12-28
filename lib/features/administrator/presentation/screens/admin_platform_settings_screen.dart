@@ -946,9 +946,9 @@ class _AdminPlatformSettingsScreenState
               color: scheme.primary,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.admin_panel_settings,
-              color: Colors.white,
+              color: scheme.onPrimary,
               size: 24,
             ),
           ),
@@ -972,10 +972,10 @@ class _AdminPlatformSettingsScreenState
               ],
             ),
           ),
-          const AppChip(
+          AppChip(
             label: 'SYNCED',
-            backgroundColor: AppColors.success,
-            textColor: AppColors.white,
+            backgroundColor: scheme.primaryContainer,
+            textColor: scheme.onPrimaryContainer,
           ),
         ],
       ),
@@ -1007,6 +1007,10 @@ class _AdminPlatformSettingsScreenState
     bool isDestructive = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Material(
       color: Colors.transparent,
@@ -1023,10 +1027,13 @@ class _AdminPlatformSettingsScreenState
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Icon(icon, color: iconFg, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1038,7 +1045,7 @@ class _AdminPlatformSettingsScreenState
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: isDestructive ? const Color(0xFFEF4444) : scheme.onSurface,
+                        color: isDestructive ? scheme.error : scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1078,6 +1085,10 @@ class _AdminPlatformSettingsScreenState
     required ValueChanged<bool> onChanged,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1087,10 +1098,13 @@ class _AdminPlatformSettingsScreenState
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: iconBgColor,
+              color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Icon(icon, color: iconFg, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(

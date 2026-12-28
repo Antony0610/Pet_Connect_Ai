@@ -375,7 +375,7 @@ class _AiHealthAnalysisScreenState
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: () =>
-                              context.goNamed(RouteNames.ownerAiChat),
+                              context.pushNamed(RouteNames.ownerAiChat),
                           icon: const Icon(Icons.chat),
                           label: const Text('Ask AI Chatbot'),
                         ),

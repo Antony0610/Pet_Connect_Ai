@@ -39,7 +39,17 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
     _controller = AnimationController(
       vsync: this,
       duration: AppDurations.shimmer,
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppDurations.prefersReducedMotion(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -51,8 +61,13 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final baseColor = scheme.surfaceContainerHigh;
-    final highlightColor = scheme.surfaceContainerLowest;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = isDark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerHigh;
+    final highlightColor = isDark
+        ? scheme.surfaceContainerHighest
+        : scheme.surfaceContainerLowest;
     final reduced = AppDurations.prefersReducedMotion(context);
 
     final shape = Container(

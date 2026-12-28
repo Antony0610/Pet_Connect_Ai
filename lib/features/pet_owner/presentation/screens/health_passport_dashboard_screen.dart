@@ -583,31 +583,40 @@ class _WellnessCard extends ConsumerWidget {
             width: 176,
             height: 176,
             child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _WellnessGaugePainter(
-                  progress: score / 100,
-                  track: scheme.outlineVariant.withValues(alpha: 0.4),
-                  accent: accent,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                  begin: 0.0,
+                  end: (score / 100).clamp(0.0, 1.0),
                 ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$score',
-                        style: context.textTheme.displayMedium?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: AppTypography.bold,
-                          height: 1,
+                duration: const Duration(milliseconds: 580),
+                curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                builder: (context, value, _) => CustomPaint(
+                  painter: _WellnessGaugePainter(
+                    progress: value,
+                    track: scheme.outlineVariant.withValues(alpha: 0.4),
+                    accent: accent,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${(value * 100).round()}',
+                          style: context.textTheme.displayMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: AppTypography.bold,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            height: 1,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'out of 100',
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                        Text(
+                          'out of 100',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -934,7 +943,8 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             child: const Text('Confirm Cancel'),
           ),
@@ -1409,7 +1419,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                             Icons.add_circle_outline_rounded,
                             size: 15,
                             color: _currentTabIndex == 0
-                                ? Colors.white
+                                ? scheme.onPrimary
                                 : scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
@@ -1421,7 +1431,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: _currentTabIndex == 0
-                                  ? Colors.white
+                                  ? scheme.onPrimary
                                   : scheme.onSurfaceVariant,
                             ),
                           ),
@@ -1462,7 +1472,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                             Icons.calendar_month_rounded,
                             size: 15,
                             color: _currentTabIndex == 1
-                                ? Colors.white
+                                ? scheme.onPrimary
                                 : scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
@@ -1474,7 +1484,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: _currentTabIndex == 1
-                                  ? Colors.white
+                                  ? scheme.onPrimary
                                   : scheme.onSurfaceVariant,
                             ),
                           ),
@@ -1800,7 +1810,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   selected: _selectedPriority == 'routine',
                   onSelected: (_) =>
                       setState(() => _selectedPriority = 'routine'),
-                  selectedColor: const Color(0xFF10B981),
+                  selectedColor: const Color(0xFF0F4C3A),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1817,7 +1827,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   selected: _selectedPriority == 'urgent',
                   onSelected: (_) =>
                       setState(() => _selectedPriority = 'urgent'),
-                  selectedColor: const Color(0xFFF59E0B),
+                  selectedColor: const Color(0xFF785312),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1834,7 +1844,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                   selected: _selectedPriority == 'critical',
                   onSelected: (_) =>
                       setState(() => _selectedPriority = 'critical'),
-                  selectedColor: const Color(0xFFEF4444),
+                  selectedColor: const Color(0xFF9E3A1C),
                   labelStyle: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1921,7 +1931,8 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 ),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE11D48),
+                backgroundColor: const Color(0xFFBE123C),
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -1984,6 +1995,7 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                 label: const Text('Schedule New Visit'),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

@@ -332,11 +332,11 @@ class _VolunteerNetworkScreenState
   Widget _buildNetworkStatsRow(ThemeData theme, ColorScheme colorScheme, String activeCount) {
     return Row(
       children: [
-        Expanded(child: _buildStatTile(theme, 'Active Responders', activeCount, Colors.green)),
+        Expanded(child: _buildStatTile(theme, 'Active Responders', activeCount, colorScheme.primary)),
         AppSpacing.hGapSm,
-        Expanded(child: _buildStatTile(theme, 'Sector Coverage', '96%', colorScheme.primary)),
+        Expanded(child: _buildStatTile(theme, 'Roster Feed', 'Live', colorScheme.secondary)),
         AppSpacing.hGapSm,
-        Expanded(child: _buildStatTile(theme, 'Avg Dispatch Time', '3.8m', Colors.orange)),
+        Expanded(child: _buildStatTile(theme, 'Dispatch', 'Manual', colorScheme.tertiary)),
       ],
     );
   }
@@ -357,7 +357,9 @@ class _VolunteerNetworkScreenState
           AppSpacing.vGapXs,
           Text(
             label,
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

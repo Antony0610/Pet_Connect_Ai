@@ -42,13 +42,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _toggleBiometrics(bool val) async {
     setState(() => _biometricsEnabled = val);
-    await ref.read(sharedPreferencesProvider).setBool('app_biometrics_lock', val);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool('app_biometrics_lock', val);
     if (mounted) {
       final isMl = AppStrings.isMalayalam(context);
       context.showSnackbar(
         val
-            ? (isMl ? 'ബയോമെട്രിക് / പിൻ ലോക്ക് പ്രവർത്തനക്ഷമമാക്കി' : 'Biometric / PIN app lock enabled')
-            : (isMl ? 'ബയോമെട്രിക് / പിൻ ലോക്ക് പ്രവർത്തനരഹിതമാക്കി' : 'Biometric / PIN lock disabled'),
+            ? (isMl
+                  ? 'ബയോമെട്രിക് / പിൻ ലോക്ക് പ്രവർത്തനക്ഷമമാക്കി'
+                  : 'Biometric / PIN app lock enabled')
+            : (isMl
+                  ? 'ബയോമെട്രിക് / പിൻ ലോക്ക് പ്രവർത്തനരഹിതമാക്കി'
+                  : 'Biometric / PIN lock disabled'),
       );
     }
   }
@@ -70,10 +76,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 child: Text(
                   AppStrings.themeMode(context),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               const Divider(),
@@ -82,26 +94,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   backgroundColor: Colors.blue.withValues(alpha: 0.15),
                   child: const Icon(Icons.brightness_auto, color: Colors.blue),
                 ),
-                title: Text(AppStrings.system(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(
+                  AppStrings.system(context),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 trailing: currentTheme == ThemeMode.system
                     ? Icon(Icons.check_circle_rounded, color: scheme.primary)
                     : null,
                 onTap: () {
-                  ref.read(appThemeModeProvider.notifier).setThemeMode(ThemeMode.system);
+                  ref
+                      .read(appThemeModeProvider.notifier)
+                      .setThemeMode(ThemeMode.system);
                   Navigator.pop(ctx);
                 },
               ),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.amber.withValues(alpha: 0.15),
-                  child: const Icon(Icons.light_mode, color: Colors.amber),
+                  backgroundColor: scheme.tertiaryContainer,
+                  child: Icon(
+                    Icons.light_mode,
+                    color: scheme.onTertiaryContainer,
+                  ),
                 ),
-                title: Text(AppStrings.light(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(
+                  AppStrings.light(context),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 trailing: currentTheme == ThemeMode.light
                     ? Icon(Icons.check_circle_rounded, color: scheme.primary)
                     : null,
                 onTap: () {
-                  ref.read(appThemeModeProvider.notifier).setThemeMode(ThemeMode.light);
+                  ref
+                      .read(appThemeModeProvider.notifier)
+                      .setThemeMode(ThemeMode.light);
                   Navigator.pop(ctx);
                 },
               ),
@@ -110,12 +135,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   backgroundColor: Colors.indigo.withValues(alpha: 0.15),
                   child: const Icon(Icons.dark_mode, color: Colors.indigo),
                 ),
-                title: Text(AppStrings.dark(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(
+                  AppStrings.dark(context),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 trailing: currentTheme == ThemeMode.dark
                     ? Icon(Icons.check_circle_rounded, color: scheme.primary)
                     : null,
                 onTap: () {
-                  ref.read(appThemeModeProvider.notifier).setThemeMode(ThemeMode.dark);
+                  ref
+                      .read(appThemeModeProvider.notifier)
+                      .setThemeMode(ThemeMode.dark);
                   Navigator.pop(ctx);
                 },
               ),
@@ -144,7 +174,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Text(
                 AppStrings.accentPalette(context),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 16),
               Wrap(
@@ -154,7 +187,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   final isSelected = palette == activePalette;
                   return InkWell(
                     onTap: () {
-                      ref.read(accentPaletteProvider.notifier).setPalette(palette);
+                      ref
+                          .read(accentPaletteProvider.notifier)
+                          .setPalette(palette);
                       Navigator.pop(ctx);
                     },
                     borderRadius: BorderRadius.circular(16),
@@ -168,7 +203,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             color: palette.primary,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: isSelected ? scheme.onSurface : Colors.transparent,
+                              color: isSelected
+                                  ? scheme.onSurface
+                                  : Colors.transparent,
                               width: 3,
                             ),
                             boxShadow: [
@@ -180,7 +217,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ],
                           ),
                           child: isSelected
-                              ? const Icon(Icons.check, color: Colors.white, size: 24)
+                              ? const Icon(
+                                  Icons.check,
+                                  color: Colors.white,
+                                  size: 24,
+                                )
                               : null,
                         ),
                         const SizedBox(height: 6),
@@ -188,8 +229,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           palette.label,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected ? scheme.primary : scheme.onSurfaceVariant,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -294,44 +339,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
-                  Text('Weight Unit', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary)),
+                  Text(
+                    'Weight Unit',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.primary,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   SegmentedButton<WeightUnit>(
                     segments: const [
-                      ButtonSegment(value: WeightUnit.kg, label: Text('Kilograms (kg)')),
-                      ButtonSegment(value: WeightUnit.lbs, label: Text('Pounds (lbs)')),
+                      ButtonSegment(
+                        value: WeightUnit.kg,
+                        label: Text('Kilograms (kg)'),
+                      ),
+                      ButtonSegment(
+                        value: WeightUnit.lbs,
+                        label: Text('Pounds (lbs)'),
+                      ),
                     ],
                     selected: {u.weight},
                     onSelectionChanged: (val) {
-                      ref.read(measurementUnitsProvider.notifier).setWeight(val.first);
+                      ref
+                          .read(measurementUnitsProvider.notifier)
+                          .setWeight(val.first);
                       setDlgState(() {});
                     },
                   ),
                   const SizedBox(height: 16),
-                  Text('Temperature Unit', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary)),
+                  Text(
+                    'Temperature Unit',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.primary,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   SegmentedButton<TemperatureUnit>(
                     segments: const [
-                      ButtonSegment(value: TemperatureUnit.celsius, label: Text('Celsius (°C)')),
-                      ButtonSegment(value: TemperatureUnit.fahrenheit, label: Text('Fahrenheit (°F)')),
+                      ButtonSegment(
+                        value: TemperatureUnit.celsius,
+                        label: Text('Celsius (°C)'),
+                      ),
+                      ButtonSegment(
+                        value: TemperatureUnit.fahrenheit,
+                        label: Text('Fahrenheit (°F)'),
+                      ),
                     ],
                     selected: {u.temperature},
                     onSelectionChanged: (val) {
-                      ref.read(measurementUnitsProvider.notifier).setTemperature(val.first);
+                      ref
+                          .read(measurementUnitsProvider.notifier)
+                          .setTemperature(val.first);
                       setDlgState(() {});
                     },
                   ),
                   const SizedBox(height: 16),
-                  Text('Distance Unit', style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary)),
+                  Text(
+                    'Distance Unit',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.primary,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   SegmentedButton<DistanceUnit>(
                     segments: const [
-                      ButtonSegment(value: DistanceUnit.km, label: Text('Kilometers (km)')),
-                      ButtonSegment(value: DistanceUnit.miles, label: Text('Miles (mi)')),
+                      ButtonSegment(
+                        value: DistanceUnit.km,
+                        label: Text('Kilometers (km)'),
+                      ),
+                      ButtonSegment(
+                        value: DistanceUnit.miles,
+                        label: Text('Miles (mi)'),
+                      ),
                     ],
                     selected: {u.distance},
                     onSelectionChanged: (val) {
-                      ref.read(measurementUnitsProvider.notifier).setDistance(val.first);
+                      ref
+                          .read(measurementUnitsProvider.notifier)
+                          .setDistance(val.first);
                       setDlgState(() {});
                     },
                   ),
@@ -401,7 +488,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(AppStrings.isMalayalam(context) ? 'റദ്ദാക്കുക' : 'Cancel'),
+            child: Text(
+              AppStrings.isMalayalam(context) ? 'റദ്ദാക്കുക' : 'Cancel',
+            ),
           ),
           FilledButton(
             onPressed: () async {
@@ -418,45 +507,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _confirmDeleteAccount() {
-    showDialog<void>(
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(width: 8),
-            Text(AppStrings.deleteAccount(context)),
+            Expanded(child: Text(AppStrings.deleteAccount(context))),
           ],
         ),
         content: Text(
           AppStrings.isMalayalam(context)
               ? 'ഈ പ്രവർത്തനം മാറ്റാനാവാത്തതാണ്. നിങ്ങളുടെ എല്ലാ പെറ്റ് പാസ്‌പോർട്ടുകളും കോളർ വിവരങ്ങളും സ്ഥിരമായി നീക്കം ചെയ്യപ്പെടും.'
-              : 'This action is irreversible. All your registered pet medical passports, smart collar history, and community posts will be permanently removed.',
+              : 'This action is irreversible. Your profile and linked records will be deleted and you will be signed out.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppStrings.isMalayalam(context) ? 'റദ്ദാക്കുക' : 'Cancel'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              AppStrings.isMalayalam(context) ? 'റദ്ദാക്കുക' : 'Cancel',
+            ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.showSnackbar(
-                AppStrings.isMalayalam(context)
-                    ? 'അക്കൗണ്ട് ഇല്ലാതാക്കൽ അഭ്യർത്ഥന സമർപ്പിച്ചു.'
-                    : 'Account deletion request submitted. An email has been sent.',
-              );
-            },
-            child: Text(AppStrings.isMalayalam(context) ? 'സ്ഥിരീകരിക്കുക' : 'Confirm Deletion'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              AppStrings.isMalayalam(context)
+                  ? 'സ്ഥിരീകരിക്കുക'
+                  : 'Permanently Delete',
+            ),
           ),
         ],
       ),
     );
+
+    if (confirmed == true && mounted) {
+      try {
+        final client = ref.read(supabaseClientProvider);
+        final user = client.auth.currentUser;
+        if (user != null) {
+          await client.from('profiles').delete().eq('id', user.id);
+          await client.auth.signOut();
+        }
+        if (mounted) {
+          context.showSnackbar(
+            AppStrings.isMalayalam(context)
+                ? 'അക്കൗണ്ട് വിജയകരമായി നീക്കം ചെയ്തു.'
+                : 'Account deleted successfully.',
+          );
+          context.go(RoutePaths.login);
+        }
+      } catch (e) {
+        if (mounted) {
+          context.showSnackbar('Account deletion failed: $e');
+        }
+      }
+    }
   }
 
   @override
@@ -475,8 +590,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeModeLabel = activeThemeMode == ThemeMode.system
         ? AppStrings.system(context)
         : (activeThemeMode == ThemeMode.light
-            ? AppStrings.light(context)
-            : AppStrings.dark(context));
+              ? AppStrings.light(context)
+              : AppStrings.dark(context));
 
     final appBar = OwnerGlassAppBar(
       leading: IconButton(
@@ -499,12 +614,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       backgroundColor: scheme.surface,
       appBar: appBar,
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          0,
-          AppSpacing.sm,
-          0,
-          bottomPad,
-        ),
+        padding: EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, bottomPad),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -514,7 +624,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ── 1. Appearance & Theme (Telegram flat-list style) ──────
-                _buildTelegramSectionHeader(AppStrings.appearanceTheme(context), scheme),
+                _buildTelegramSectionHeader(
+                  AppStrings.appearanceTheme(context),
+                  scheme,
+                ),
                 _buildTelegramTile(
                   icon: Icons.palette_rounded,
                   iconBgColor: const Color(0xFF3B82F6),
@@ -532,32 +645,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _buildSectionDivider(scheme),
 
                 // ── 2. Language & Units ──────────────────────────────────
-                _buildTelegramSectionHeader(AppStrings.languageUnits(context), scheme),
+                _buildTelegramSectionHeader(
+                  AppStrings.languageUnits(context),
+                  scheme,
+                ),
                 _buildTelegramTile(
                   icon: Icons.language_rounded,
                   iconBgColor: const Color(0xFF8B5CF6),
                   title: AppStrings.appLanguage(context),
-                  subtitle: activeLocale.languageCode == 'ml' ? 'മലയാളം (Malayalam)' : 'English (US)',
+                  subtitle: activeLocale.languageCode == 'ml'
+                      ? 'മലയാളം (Malayalam)'
+                      : 'English (US)',
                   onTap: _showLanguageDialog,
                 ),
                 _buildTelegramTile(
                   icon: Icons.straighten_rounded,
                   iconBgColor: const Color(0xFF06B6D4),
                   title: AppStrings.measurementUnits(context),
-                  subtitle: '${activeUnits.weight.name.toUpperCase()} • ${activeUnits.temperature == TemperatureUnit.celsius ? '°C' : '°F'} • ${activeUnits.distance.name.toUpperCase()}',
+                  subtitle:
+                      '${activeUnits.weight.name.toUpperCase()} • ${activeUnits.temperature == TemperatureUnit.celsius ? '°C' : '°F'} • ${activeUnits.distance.name.toUpperCase()}',
                   onTap: _showUnitsDialog,
                 ),
                 _buildSectionDivider(scheme),
 
                 // ── 3. Notifications & Alerts ───────────────────────────
-                _buildTelegramSectionHeader(AppStrings.notificationsAlerts(context), scheme),
+                _buildTelegramSectionHeader(
+                  AppStrings.notificationsAlerts(context),
+                  scheme,
+                ),
                 _buildTelegramSwitchTile(
                   icon: Icons.health_and_safety_rounded,
                   iconBgColor: const Color(0xFF10B981),
                   title: AppStrings.criticalHealthAlerts(context),
                   subtitle: AppStrings.criticalHealthAlertsSub(context),
                   value: notifs.healthAlerts,
-                  onChanged: (v) => ref.read(appNotificationSettingsProvider.notifier).toggleHealth(v),
+                  onChanged: (v) => ref
+                      .read(appNotificationSettingsProvider.notifier)
+                      .toggleHealth(v),
                 ),
                 _buildTelegramSwitchTile(
                   icon: Icons.podcasts_rounded,
@@ -565,7 +689,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: AppStrings.collarGeofenceAlerts(context),
                   subtitle: AppStrings.collarGeofenceAlertsSub(context),
                   value: notifs.smartCollarAlerts,
-                  onChanged: (v) => ref.read(appNotificationSettingsProvider.notifier).toggleCollar(v),
+                  onChanged: (v) => ref
+                      .read(appNotificationSettingsProvider.notifier)
+                      .toggleCollar(v),
                 ),
                 _buildTelegramSwitchTile(
                   icon: Icons.medication_rounded,
@@ -573,7 +699,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: AppStrings.medicationReminders(context),
                   subtitle: AppStrings.medicationRemindersSub(context),
                   value: notifs.medicationReminders,
-                  onChanged: (v) => ref.read(appNotificationSettingsProvider.notifier).toggleMeds(v),
+                  onChanged: (v) => ref
+                      .read(appNotificationSettingsProvider.notifier)
+                      .toggleMeds(v),
                 ),
                 _buildTelegramSwitchTile(
                   icon: Icons.groups_rounded,
@@ -581,12 +709,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: AppStrings.communityActivity(context),
                   subtitle: AppStrings.communityActivitySub(context),
                   value: notifs.communityActivity,
-                  onChanged: (v) => ref.read(appNotificationSettingsProvider.notifier).toggleCommunity(v),
+                  onChanged: (v) => ref
+                      .read(appNotificationSettingsProvider.notifier)
+                      .toggleCommunity(v),
                 ),
                 _buildSectionDivider(scheme),
 
                 // ── 4. Privacy, Security & Cache ────────────────────────
-                _buildTelegramSectionHeader(AppStrings.securityStorage(context), scheme),
+                _buildTelegramSectionHeader(
+                  AppStrings.securityStorage(context),
+                  scheme,
+                ),
                 _buildTelegramSwitchTile(
                   icon: Icons.fingerprint_rounded,
                   iconBgColor: const Color(0xFF6366F1),
@@ -602,19 +735,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: AppStrings.clearCacheSub(context),
                   trailingWidget: FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: _clearCache,
-                    child: Text(AppStrings.clearBtn(context), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      AppStrings.clearBtn(context),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   onTap: _clearCache,
                 ),
                 _buildSectionDivider(scheme),
 
                 // ── 5. Account Management ───────────────────────────────
-                _buildTelegramSectionHeader(AppStrings.account(context), scheme),
+                _buildTelegramSectionHeader(
+                  AppStrings.account(context),
+                  scheme,
+                ),
                 _buildTelegramTile(
                   icon: Icons.logout_rounded,
                   iconBgColor: const Color(0xFFF97316),
@@ -664,6 +809,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     bool isDestructive = false,
   }) {
     final scheme = context.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Material(
       color: Colors.transparent,
@@ -680,10 +829,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
+                child: Icon(icon, color: iconFg, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -695,7 +847,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: isDestructive ? const Color(0xFFEF4444) : scheme.onSurface,
+                        color: isDestructive ? scheme.error : scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -712,7 +864,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (trailingWidget != null)
                 trailingWidget
               else
-                Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant.withValues(alpha: 0.5), size: 20),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  size: 20,
+                ),
             ],
           ),
         ),
@@ -729,6 +885,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required ValueChanged<bool> onChanged,
   }) {
     final scheme = context.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconFg = isDark
+        ? Color.lerp(iconBgColor, Colors.white, 0.35)!
+        : Color.lerp(iconBgColor, Colors.black, 0.38)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -738,10 +898,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: iconBgColor,
+              color: iconBgColor.withValues(alpha: isDark ? 0.20 : 0.12),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: iconBgColor.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Icon(icon, color: iconFg, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(

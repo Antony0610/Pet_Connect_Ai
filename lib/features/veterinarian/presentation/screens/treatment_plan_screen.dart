@@ -614,7 +614,8 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               icon: const Icon(Icons.add_task_rounded),
               label: const Text('Create Treatment Protocol'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF137A63),
+                backgroundColor: const Color(0xFF0F4C3A),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               ),
             ),

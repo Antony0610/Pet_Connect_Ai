@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
@@ -23,9 +24,10 @@ class QuickActionItemSpec {
   final bool isDanger;
 }
 
-/// A modern, 3D-styled quick action button styled as an individual standalone elevated card tile
-/// with multi-depth gradient icon container, realistic ambient drop shadow, and crisp centered label.
-class QuickActionButton extends StatelessWidget {
+/// Tactile Clinical Herbarium quick action tile with restrained tonal icon
+/// well, hairline border, crisp press-scale micro-interaction, and luminance-
+/// safe icon contrast in both light and dark modes (zero glossy neon gradients).
+class QuickActionButton extends StatefulWidget {
   const QuickActionButton({
     super.key,
     required this.title,
@@ -34,8 +36,8 @@ class QuickActionButton extends StatelessWidget {
     required this.onTap,
     this.badgeText,
     this.isDanger = false,
-    this.iconSize = 28,
-    this.containerSize = 56,
+    this.iconSize = 26,
+    this.containerSize = 52,
     this.isCardTile = true,
   });
 
@@ -52,8 +54,8 @@ class QuickActionButton extends StatelessWidget {
       onTap: spec.onTap,
       badgeText: spec.badgeText,
       isDanger: spec.isDanger,
-      containerSize: containerSize ?? 56,
-      iconSize: iconSize ?? 28,
+      containerSize: containerSize ?? 52,
+      iconSize: iconSize ?? 26,
       isCardTile: isCardTile,
     );
   }
@@ -69,130 +71,108 @@ class QuickActionButton extends StatelessWidget {
   final bool isCardTile;
 
   @override
+  State<QuickActionButton> createState() => _QuickActionButtonState();
+}
+
+class _QuickActionButtonState extends State<QuickActionButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final primaryColor = gradientColors.first;
-    final secondaryColor = gradientColors.length > 1 ? gradientColors[1] : gradientColors.first;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduced = AppDurations.prefersReducedMotion(context);
 
-    final isCompact = containerSize <= 48;
+    final baseAccent = widget.isDanger
+        ? scheme.error
+        : (widget.gradientColors.isNotEmpty
+              ? widget.gradientColors.first
+              : scheme.primary);
+
+    // Ensure readable icon glyph against the soft tonal container in both themes.
+    final iconColor = isDark
+        ? (Color.lerp(baseAccent, Colors.white, 0.25) ?? baseAccent)
+        : (Color.lerp(baseAccent, const Color(0xFF171916), 0.24) ?? baseAccent);
+    final wellColor = baseAccent.withValues(alpha: isDark ? 0.18 : 0.12);
+    final wellBorder = baseAccent.withValues(alpha: isDark ? 0.34 : 0.22);
+
+    final isCompact = widget.containerSize <= 48;
     final content = Padding(
       padding: EdgeInsets.symmetric(
-        vertical: isCompact ? 4 : 14,
-        horizontal: isCompact ? 3 : 6,
+        vertical: isCompact ? 8 : 14,
+        horizontal: isCompact ? 4 : 6,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 3D Elevated Squircle Icon Tile
           Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
               Container(
-                width: containerSize,
-                height: containerSize,
+                width: widget.containerSize,
+                height: widget.containerSize,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(primaryColor, Colors.white, 0.22) ?? primaryColor,
-                      primaryColor,
-                      secondaryColor,
-                    ],
-                    stops: const [0.0, 0.40, 1.0],
-                  ),
-                  borderRadius: BorderRadius.circular(isCompact ? 14 : 18),
-                  boxShadow: [
-                    // Soft colorful drop shadow for 3D depth
-                    BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.42),
-                      blurRadius: isCompact ? 8 : 12,
-                      offset: Offset(0, isCompact ? 3 : 5),
-                      spreadRadius: -1,
-                    ),
-                    // Darker ambient contact shadow underneath
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.16),
-                      blurRadius: 5,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: wellColor,
+                  borderRadius: BorderRadius.circular(isCompact ? 14 : 16),
+                  border: Border.all(color: wellBorder, width: 1.0),
                 ),
-                child: Stack(
-                  children: [
-                    // Subtle top highlight reflection for glossy 3D effect
-                    Positioned(
-                      top: 1.5,
-                      left: 3,
-                      right: 3,
-                      height: containerSize * 0.44,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(isCompact ? 12 : 16)),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.white.withValues(alpha: 0.38),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Center(
-                      child: Icon(icon, color: Colors.white, size: iconSize),
-                    ),
-                  ],
+                child: Center(
+                  child: Icon(
+                    widget.icon,
+                    color: iconColor,
+                    size: widget.iconSize,
+                  ),
                 ),
               ),
-              if (badgeText != null && badgeText!.isNotEmpty)
+              if (widget.badgeText != null && widget.badgeText!.isNotEmpty)
                 Positioned(
-                  top: -4,
+                  top: -5,
                   right: -6,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDanger ? scheme.error : const Color(0xFFEF4444),
+                      color: widget.isDanger ? scheme.error : scheme.primary,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: scheme.surfaceContainerLowest,
+                        width: 1.5,
+                      ),
                     ),
                     child: Text(
-                      badgeText!,
+                      widget.badgeText!,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: widget.isDanger
+                            ? scheme.onError
+                            : scheme.onPrimary,
                         fontSize: isCompact ? 8 : 9,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.2,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
                       ),
                     ),
                   ),
                 ),
             ],
           ),
-          SizedBox(height: isCompact ? 4 : 12),
-          SizedBox(
-            height: isCompact ? 26 : 34,
+          SizedBox(height: isCompact ? 6 : 10),
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: isCompact ? 26 : 32),
             child: Text(
-              title,
+              widget.title,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: context.textTheme.labelSmall?.copyWith(
-                fontWeight: AppTypography.bold,
-                fontSize: isCompact ? 10.5 : 12.5,
-                letterSpacing: -0.2,
-                height: 1.15,
+                color: scheme.onSurface,
+                fontWeight: AppTypography.semiBold,
+                fontSize: isCompact ? 10.5 : 12,
+                letterSpacing: -0.1,
+                height: 1.2,
               ),
             ),
           ),
@@ -200,55 +180,56 @@ class QuickActionButton extends StatelessWidget {
       ),
     );
 
-    if (isCardTile) {
-      return Container(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
-            width: 1.2,
-          ),
-        ),
+    final interactive = GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.96 : 1.0,
+        duration: reduced ? Duration.zero : AppDurations.short2,
+        curve: AppDurations.standard,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
               HapticFeedback.lightImpact();
-              onTap();
+              widget.onTap();
             },
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: content,
           ),
         ),
+      ),
+    );
+
+    if (widget.isCardTile) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+            width: 1.0,
+          ),
+        ),
+        child: interactive,
       );
     }
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: content,
-      ),
-    );
+    return interactive;
   }
 }
 
-/// A responsive, perfectly balanced Quick Actions Grid container that
-/// distributes action buttons as separate individual standalone 3D card tiles
-/// into strict uniform columns (e.g. 3 columns x 2 rows, or 4 columns).
+/// A responsive, balanced Quick Actions Grid container distributing tiles
+/// into uniform columns.
 class QuickActionsGridContainer extends StatelessWidget {
   const QuickActionsGridContainer({
     super.key,
     required this.items,
     this.crossAxisCount = 3,
     this.tabletCrossAxisCount = 6,
-    this.containerSize = 60,
-    this.iconSize = 30,
+    this.containerSize = 54,
+    this.iconSize = 26,
     this.padding,
     this.mainAxisSpacing = 12,
     this.crossAxisSpacing = 12,
@@ -293,7 +274,6 @@ class QuickActionsGridContainer extends StatelessWidget {
                       ),
                     ),
                   ],
-                  // Fill remaining space in partial rows if any
                   for (var k = 0; k < (cols - rowItems.length); k++) ...[
                     SizedBox(width: crossAxisSpacing),
                     const Expanded(child: SizedBox()),
@@ -307,10 +287,7 @@ class QuickActionsGridContainer extends StatelessWidget {
             }
           }
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: rows,
-          );
+          return Column(mainAxisSize: MainAxisSize.min, children: rows);
         },
       ),
     );

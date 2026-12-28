@@ -75,7 +75,7 @@ class PetSettingsScreen extends ConsumerWidget {
         OwnerAppBarAction(
           icon: Icons.smart_toy,
           tooltip: 'AI Assistant',
-          onPressed: () => context.goNamed(RouteNames.ownerAiAssistant),
+          onPressed: () => context.pushNamed(RouteNames.ownerAiAssistant),
         ),
       ],
     );
