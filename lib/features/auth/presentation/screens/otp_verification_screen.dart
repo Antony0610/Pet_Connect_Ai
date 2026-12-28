@@ -9,6 +9,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/verify_email_otp.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
 
@@ -155,7 +156,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
-    ref.read(pendingVerificationEmailProvider.notifier).state = null;
+    final portal = ref.read(selectedPortalProvider);
+    ref
+        .read(sessionServiceProvider)
+        .resetSessionProviders(resetPortalTo: portal);
     context.go(RoutePaths.welcomeSuccess);
   }
 

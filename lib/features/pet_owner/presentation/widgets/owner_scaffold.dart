@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_ai_fab.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_bottom_nav_bar.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_portal_shell.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 
 /// The shared shell for every top-level Pet Owner screen.
@@ -63,10 +64,11 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final shellScope = OwnerPortalShellScope.maybeOf(context);
     final isMobile = AppBreakpoints.isMobile(MediaQuery.sizeOf(context).width);
     final fab =
         widget.floatingActionButton ??
-        (widget.showAiFab
+        ((shellScope == null && widget.showAiFab)
             ? HeroMode(
                 enabled: _isFabVisible,
                 child: RepaintBoundary(
@@ -78,10 +80,16 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
     return NotificationListener<UserScrollNotification>(
       onNotification: (notification) {
         if (notification.direction == ScrollDirection.reverse) {
+          if (shellScope != null) {
+            shellScope.onFabVisibilityChanged(false);
+          }
           if (_isFabVisible) {
             setState(() => _isFabVisible = false);
           }
         } else if (notification.direction == ScrollDirection.forward) {
+          if (shellScope != null) {
+            shellScope.onFabVisibilityChanged(true);
+          }
           if (!_isFabVisible) {
             setState(() => _isFabVisible = true);
           }
@@ -97,7 +105,7 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
         floatingActionButton: fab == null
             ? null
             : Padding(
-                // Lift the freestanding mascot comfortably above the floating bottom nav bar.
+                // Lift above the floating bottom nav bar.
                 padding: EdgeInsets.only(
                   bottom: isMobile ? 8 : 18,
                   right: isMobile ? 2 : 6,
@@ -113,10 +121,12 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
                   ),
                 ),
               ),
-        bottomNavigationBar: OwnerBottomNavBar(
-          currentTab: widget.currentTab,
-          onTabSelected: (tab) => _onTabSelected(context, tab),
-        ),
+        bottomNavigationBar: shellScope != null
+            ? null
+            : OwnerBottomNavBar(
+                currentTab: widget.currentTab,
+                onTabSelected: (tab) => _onTabSelected(context, tab),
+              ),
       ),
     );
   }

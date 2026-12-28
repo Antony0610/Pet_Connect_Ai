@@ -24,9 +24,10 @@ class QuickActionItemSpec {
   final bool isDanger;
 }
 
-/// Tactile Clinical Herbarium quick action tile with restrained tonal icon
-/// well, hairline border, crisp press-scale micro-interaction, and luminance-
-/// safe icon contrast in both light and dark modes (zero glossy neon gradients).
+/// Tactile Clinical Herbarium quick action tile: a single unified softly
+/// tinted surface with hairline border, bare centered icon + caption, inset
+/// corner badge, crisp press-scale micro-interaction, and luminance-safe icon
+/// contrast in both light and dark modes.
 class QuickActionButton extends StatefulWidget {
   const QuickActionButton({
     super.key,
@@ -89,98 +90,105 @@ class _QuickActionButtonState extends State<QuickActionButton> {
               ? widget.gradientColors.first
               : scheme.primary);
 
-    // Ensure readable icon glyph against the soft tonal container in both themes.
+    // Ensure readable icon glyph against the single tinted tile in both themes.
     final iconColor = isDark
-        ? (Color.lerp(baseAccent, Colors.white, 0.25) ?? baseAccent)
-        : (Color.lerp(baseAccent, const Color(0xFF171916), 0.24) ?? baseAccent);
-    final wellColor = baseAccent.withValues(alpha: isDark ? 0.18 : 0.12);
-    final wellBorder = baseAccent.withValues(alpha: isDark ? 0.34 : 0.22);
+        ? (Color.lerp(baseAccent, Colors.white, 0.34) ?? baseAccent)
+        : (Color.lerp(baseAccent, const Color(0xFF171916), 0.16) ?? baseAccent);
+    final tileFill = widget.isDanger
+        ? scheme.errorContainer.withValues(alpha: isDark ? 0.36 : 0.52)
+        : baseAccent.withValues(alpha: isDark ? 0.15 : 0.085);
+    final tileBorder = baseAccent.withValues(alpha: isDark ? 0.32 : 0.20);
 
+    final isTight = widget.containerSize <= 42;
     final isCompact = widget.containerSize <= 48;
-    final content = Padding(
-      padding: EdgeInsets.symmetric(
-        vertical: isCompact ? 8 : 14,
-        horizontal: isCompact ? 4 : 6,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: widget.containerSize,
-                height: widget.containerSize,
-                decoration: BoxDecoration(
-                  color: wellColor,
-                  borderRadius: BorderRadius.circular(isCompact ? 14 : 16),
-                  border: Border.all(color: wellBorder, width: 1.0),
-                ),
-                child: Center(
-                  child: Icon(
-                    widget.icon,
-                    color: iconColor,
-                    size: widget.iconSize,
+    final hasBadge = widget.badgeText != null && widget.badgeText!.isNotEmpty;
+    final effectiveIconSize = isTight
+        ? widget.iconSize.clamp(18.0, 22.0)
+        : (isCompact ? widget.iconSize.clamp(20.0, 24.0) : widget.iconSize);
+
+    final tileBody = Stack(
+      children: [
+        Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: isTight ? 8 : (isCompact ? 11 : 14),
+              horizontal: isCompact ? 5 : 8,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(widget.icon, color: iconColor, size: effectiveIconSize),
+                SizedBox(height: isTight ? 5 : (isCompact ? 6 : 8)),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: isTight ? 24 : (isCompact ? 26 : 30),
                   ),
-                ),
-              ),
-              if (widget.badgeText != null && widget.badgeText!.isNotEmpty)
-                Positioned(
-                  top: -5,
-                  right: -6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.isDanger ? scheme.error : scheme.primary,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: scheme.surfaceContainerLowest,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Text(
-                      widget.badgeText!,
-                      style: TextStyle(
-                        color: widget.isDanger
-                            ? scheme.onError
-                            : scheme.onPrimary,
-                        fontSize: isCompact ? 8 : 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
+                  child: Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: AppTypography.semiBold,
+                      fontSize: isCompact ? 10.5 : 12,
+                      letterSpacing: -0.1,
+                      height: 1.18,
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-          SizedBox(height: isCompact ? 6 : 10),
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: isCompact ? 26 : 32),
-            child: Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: AppTypography.semiBold,
-                fontSize: isCompact ? 10.5 : 12,
-                letterSpacing: -0.1,
-                height: 1.2,
+        ),
+        if (hasBadge)
+          Positioned(
+            top: 6,
+            right: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: widget.isDanger
+                    ? scheme.error
+                    : (Color.lerp(baseAccent, const Color(0xFF171916), 0.16) ??
+                          baseAccent),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Text(
+                widget.badgeText!,
+                style: TextStyle(
+                  color: widget.isDanger ? scheme.onError : Colors.white,
+                  fontSize: isCompact ? 8 : 8.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.25,
+                ),
               ),
             ),
           ),
-        ],
+      ],
+    );
+
+    final materialTile = Material(
+      color: widget.isCardTile ? tileFill : Colors.transparent,
+      shape: widget.isCardTile
+          ? RoundedRectangleBorder(
+              borderRadius: AppRadius.brCard,
+              side: BorderSide(color: tileBorder, width: 1.0),
+            )
+          : const RoundedRectangleBorder(borderRadius: AppRadius.brCard),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
+        child: tileBody,
       ),
     );
 
-    final interactive = GestureDetector(
+    return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),
@@ -188,40 +196,14 @@ class _QuickActionButtonState extends State<QuickActionButton> {
         scale: _pressed ? 0.96 : 1.0,
         duration: reduced ? Duration.zero : AppDurations.short2,
         curve: AppDurations.standard,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              widget.onTap();
-            },
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: content,
-          ),
-        ),
+        child: materialTile,
       ),
     );
-
-    if (widget.isCardTile) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.55),
-            width: 1.0,
-          ),
-        ),
-        child: interactive,
-      );
-    }
-
-    return interactive;
   }
 }
 
 /// A responsive, balanced Quick Actions Grid container distributing tiles
-/// into uniform columns.
+/// into uniform equal-height columns.
 class QuickActionsGridContainer extends StatelessWidget {
   const QuickActionsGridContainer({
     super.key,
@@ -260,25 +242,27 @@ class QuickActionsGridContainer extends StatelessWidget {
             final rowItems = items.sublist(i, end);
 
             rows.add(
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (var j = 0; j < rowItems.length; j++) ...[
-                    if (j > 0) SizedBox(width: crossAxisSpacing),
-                    Expanded(
-                      child: QuickActionButton.fromSpec(
-                        rowItems[j],
-                        containerSize: containerSize,
-                        iconSize: iconSize,
-                        isCardTile: true,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = 0; j < rowItems.length; j++) ...[
+                      if (j > 0) SizedBox(width: crossAxisSpacing),
+                      Expanded(
+                        child: QuickActionButton.fromSpec(
+                          rowItems[j],
+                          containerSize: containerSize,
+                          iconSize: iconSize,
+                          isCardTile: true,
+                        ),
                       ),
-                    ),
+                    ],
+                    for (var k = 0; k < (cols - rowItems.length); k++) ...[
+                      SizedBox(width: crossAxisSpacing),
+                      const Expanded(child: SizedBox()),
+                    ],
                   ],
-                  for (var k = 0; k < (cols - rowItems.length); k++) ...[
-                    SizedBox(width: crossAxisSpacing),
-                    const Expanded(child: SizedBox()),
-                  ],
-                ],
+                ),
               ),
             );
 

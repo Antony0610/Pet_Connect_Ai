@@ -21,7 +21,6 @@ import 'package:petconnect_ai/features/auth/domain/usecases/sign_out.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/upsert_user_profile.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/verify_email_otp.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ──────────────────────────────────────────────────────────────────
 // Data sources
@@ -104,89 +103,90 @@ final selectedPortalProvider = StateProvider<AppPortal>(
   (ref) => AppPortal.petOwner,
 );
 
-/// Stream provider that listens to auth state changes.
-final authStateChangesProvider = StreamProvider<AuthState>((ref) {
-  final client = ref.watch(supabaseClientProvider);
-  return client.auth.onAuthStateChange;
-});
-
 /// Asynchronously resolves the currently authenticated user's profile.
+///
+/// Keyed strictly on [currentUserIdProvider] + [sessionEpochProvider] so token
+/// refreshes never trigger redundant reloads. Server DB fields take precedence
+/// over cached preferences, and fetch failures surface as errors instead of
+/// silently demoting privileged accounts to [AppPortal.petOwner].
 final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {
-  // Watch auth changes so switching accounts immediately reloads the active profile.
-  ref.watch(authStateChangesProvider);
+  ref.watch(sessionEpochProvider);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
 
   final client = ref.watch(supabaseClientProvider);
   final user = client.auth.currentUser;
-  if (user == null) return null;
+  if (user == null || user.id != userId) return null;
 
   final prefs = ref.watch(sharedPreferencesProvider);
-  final cachedName = prefs.getString('user_profile_name_${user.id}');
-  final cachedPhone = prefs.getString('user_profile_phone_${user.id}');
-  final cachedCity = prefs.getString('user_profile_city_${user.id}');
-  final cachedBio = prefs.getString('user_profile_bio_${user.id}');
-  final cachedAvatar = prefs.getString('user_profile_avatar_${user.id}');
+  final cachedName = prefs.getString('user_profile_name_$userId');
+  final cachedPhone = prefs.getString('user_profile_phone_$userId');
+  final cachedCity = prefs.getString('user_profile_city_$userId');
+  final cachedBio = prefs.getString('user_profile_bio_$userId');
+  final cachedAvatar = prefs.getString('user_profile_avatar_$userId');
 
   final getUserProfile = ref.watch(getUserProfileProvider);
-  final profileResult = await getUserProfile(user.id);
+  final profileResult = await getUserProfile(userId);
   return profileResult.fold(
-    (_) {
-      final email = user.email ?? '';
-      const role = AppPortal.petOwner;
-      final meta = user.userMetadata ?? {};
-      return UserProfile(
-        id: user.id,
-        email: email,
-        fullName: (cachedName != null && cachedName.isNotEmpty)
-            ? cachedName
-            : ((meta['full_name'] as String?) ?? (email.split('@').first)),
-        role: role,
-        avatarUrl: cachedAvatar ?? (meta['avatar_url'] as String?),
-        phone: cachedPhone ?? (meta['phone'] as String?),
-        city: cachedCity ?? (meta['city'] as String?),
-        bio: cachedBio ?? (meta['bio'] as String?),
-        createdAt: DateTime.tryParse(user.createdAt) ?? DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
-    },
+    (failure) => throw Exception(failure.message),
     (profile) {
-      if (profile != null) {
-        return profile.copyWith(
-          fullName: (cachedName != null && cachedName.isNotEmpty)
-              ? cachedName
-              : profile.fullName,
-          phone: cachedPhone ?? profile.phone,
-          city: cachedCity ?? profile.city,
-          bio: cachedBio ?? profile.bio,
-          avatarUrl: cachedAvatar ?? profile.avatarUrl,
-        );
-      }
-      return profile;
+      if (profile == null) return null;
+      // Authoritative DB values win; fall back to local cache only when empty.
+      return profile.copyWith(
+        fullName: profile.fullName.trim().isNotEmpty
+            ? profile.fullName
+            : (cachedName ?? profile.fullName),
+        phone: (profile.phone != null && profile.phone!.trim().isNotEmpty)
+            ? profile.phone
+            : cachedPhone,
+        city: (profile.city != null && profile.city!.trim().isNotEmpty)
+            ? profile.city
+            : cachedCity,
+        bio: (profile.bio != null && profile.bio!.trim().isNotEmpty)
+            ? profile.bio
+            : cachedBio,
+        avatarUrl:
+            (profile.avatarUrl != null && profile.avatarUrl!.trim().isNotEmpty)
+            ? profile.avatarUrl
+            : cachedAvatar,
+      );
     },
   );
 });
 
 /// Resolves the Splash screen's destination.
 ///
-/// Decision tree:
-/// - No session + onboarding incomplete → onboarding
-/// - No session + onboarding complete → login
-/// - Session exists → portal home matching user's role (owner, vet, rescue, admin)
-final splashDestinationProvider = FutureProvider<String>((ref) async {
+/// Auto-disposed and keyed to [currentUserIdProvider] + [sessionEpochProvider]
+/// so signing out or switching roles can never loop back to a stale cached
+/// `'/login'` or `'/vet'` destination.
+final splashDestinationProvider = FutureProvider.autoDispose<String>((
+  ref,
+) async {
+  ref.watch(sessionEpochProvider);
+  ref.watch(currentUserIdProvider);
+
   final getCurrentSession = ref.watch(getCurrentSessionProvider);
   final isOnboardingComplete = ref.watch(isOnboardingCompleteProvider);
 
-  // Check session
   final sessionResult = await getCurrentSession(const NoParams());
   final session = sessionResult.fold((_) => null, (session) => session);
 
-  // Authenticated → route to portal matching profile role
+  // Authenticated → route strictly from verified server profile role.
   if (session != null) {
     final getUserProfile = ref.watch(getUserProfileProvider);
     final profileResult = await getUserProfile(session.userId);
-    final profile = profileResult.fold((_) => null, (p) => p);
+    final profile = profileResult.fold(
+      (failure) => throw Exception(failure.message),
+      (p) => p,
+    );
+    if (profile == null) {
+      throw Exception('Unable to load your account profile. Please retry.');
+    }
+    if (profile.isSuspended) {
+      throw Exception('This account has been suspended by an administrator.');
+    }
 
-    final portal = profile?.role ?? AppPortal.petOwner;
-    return switch (portal) {
+    return switch (profile.role) {
       AppPortal.petOwner => RoutePaths.ownerHome,
       AppPortal.veterinarian => RoutePaths.vetHome,
       AppPortal.volunteerRescue => RoutePaths.rescueHome,
@@ -194,7 +194,7 @@ final splashDestinationProvider = FutureProvider<String>((ref) async {
     };
   }
 
-  // Unauthenticated → onboarding or login
+  // Unauthenticated → onboarding or login.
   final onboardingResult = await isOnboardingComplete(const NoParams());
   final hasSeenOnboarding = onboardingResult.fold(
     (_) => false,

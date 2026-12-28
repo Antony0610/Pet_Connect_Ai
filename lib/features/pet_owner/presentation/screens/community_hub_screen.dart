@@ -19,7 +19,7 @@ import 'package:petconnect_ai/features/auth/presentation/providers/auth_provider
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post_comment.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/community_providers.dart';
-import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/nearby_companions_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/community_photo_viewer.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_bottom_nav_bar.dart';
@@ -142,8 +142,11 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
             : AppSpacing.md;
 
         return RefreshIndicator(
-          onRefresh: () async =>
-              ref.refresh(communityPostsProvider(null).future),
+          onRefresh: () async {
+            ref.read(communityRefreshTickProvider.notifier).state++;
+            ref.invalidate(nearbyCompanionsProvider);
+            final _ = await ref.refresh(communityPostsProvider(null).future);
+          },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: margin.copyWith(
@@ -257,7 +260,10 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(4),
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              onPressed: () => ref.invalidate(communityPostsProvider),
+              onPressed: () {
+                ref.read(communityRefreshTickProvider.notifier).state++;
+                ref.invalidate(nearbyCompanionsProvider);
+              },
             ),
           ],
         ),
@@ -381,13 +387,13 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
       QuickActionItemSpec(
         title: 'Create Post',
         icon: Icons.add_photo_alternate_rounded,
-        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        gradientColors: const [Color(0xFF0F4C3A), Color(0xFF0A372A)],
         onTap: () => context.push(RoutePaths.ownerCommunityCreatePost),
       ),
       QuickActionItemSpec(
         title: 'Lost & Found',
         icon: Icons.campaign_rounded,
-        gradientColors: const [Color(0xFFEF4444), Color(0xFFB91C1C)],
+        gradientColors: const [Color(0xFFC2512D), Color(0xFF9A3E20)],
         badgeText: 'SOS',
         isDanger: true,
         onTap: () => context.push(RoutePaths.ownerCommunityLostFound),
@@ -395,13 +401,13 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
       QuickActionItemSpec(
         title: 'Adopt Pet',
         icon: Icons.favorite_rounded,
-        gradientColors: const [Color(0xFFEC4899), Color(0xFFBE185D)],
+        gradientColors: const [Color(0xFF6D3B5E), Color(0xFF512A45)],
         onTap: () => context.push(RoutePaths.ownerCommunityAdoption),
       ),
       QuickActionItemSpec(
         title: 'Events',
         icon: Icons.event_available_rounded,
-        gradientColors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+        gradientColors: const [Color(0xFF3F4D7A), Color(0xFF2D3859)],
         onTap: () => context.push(RoutePaths.ownerCommunityEvents),
       ),
     ];
@@ -461,9 +467,27 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text(
-          'Unable to load feed: $e',
-          style: TextStyle(color: scheme.error),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 36, color: scheme.error),
+              AppSpacing.vGapSm,
+              Text(
+                'Unable to load feed: $e',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.error),
+              ),
+              AppSpacing.vGapSm,
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+                onPressed: () =>
+                    ref.read(communityRefreshTickProvider.notifier).state++,
+              ),
+            ],
+          ),
         ),
       ),
       data: (posts) {
@@ -497,9 +521,27 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text(
-          'Unable to load explore grid: $e',
-          style: TextStyle(color: scheme.error),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 36, color: scheme.error),
+              AppSpacing.vGapSm,
+              Text(
+                'Unable to load explore grid: $e',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.error),
+              ),
+              AppSpacing.vGapSm,
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+                onPressed: () =>
+                    ref.read(communityRefreshTickProvider.notifier).state++,
+              ),
+            ],
+          ),
         ),
       ),
       data: (posts) {
@@ -522,7 +564,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                     ),
                     AppSpacing.vGapMd,
                     Text(
-                      'No Photos in this Category',
+                      'No Photos Yet',
                       style: context.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -644,16 +686,98 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
 
   Widget _buildNearbyOwnersList(BuildContext context) {
     final scheme = context.colorScheme;
-    final petsAsync = ref.watch(petsProvider);
+    final nearbyAsync = ref.watch(nearbyCompanionsProvider);
 
-    return petsAsync.when(
+    return nearbyAsync.when(
       loading: () => const SizedBox(
         height: 90,
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       ),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (pets) {
-        if (pets.isEmpty) {
+      error: (_, __) => InkWell(
+        onTap: () => ref.invalidate(nearbyCompanionsProvider),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.refresh_rounded, color: scheme.primary, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Could not check nearby companions. Tap to retry.',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (result) {
+        if (result.source == NearbyLocationSource.unset) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(
+                    Icons.location_on_outlined,
+                    size: 18,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Set your location to find companions',
+                        style: context.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Allow location or add your city in Profile to match nearby owners.',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ref.read(requestLiveLocationProvider.notifier).state = true;
+                    ref.invalidate(nearbyCompanionsProvider);
+                  },
+                  child: const Text('Enable'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final companions = result.companions;
+        if (companions.isEmpty) {
           return InkWell(
             onTap: () => context.push(RoutePaths.ownerCommunityLocal),
             borderRadius: BorderRadius.circular(16),
@@ -663,7 +787,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                 color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.3),
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
                 ),
               ),
               child: Row(
@@ -672,7 +796,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                     radius: 18,
                     backgroundColor: scheme.primaryContainer,
                     child: Icon(
-                      Icons.location_city_rounded,
+                      Icons.explore_outlined,
                       size: 18,
                       color: scheme.onPrimaryContainer,
                     ),
@@ -683,13 +807,16 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Explore Local Pet Companions',
+                          'No companions within ${result.radiusKm.round()} km yet',
                           style: context.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         Text(
-                          'Find playmates & connect with nearby owners in your area',
+                          result.source == NearbyLocationSource.cityOnly &&
+                                  result.viewerCity != null
+                              ? 'Matching city: ${result.viewerCity} • Tap to explore community'
+                              : 'Tap to browse local posts or widen radius in settings',
                           style: context.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontSize: 11,
@@ -710,24 +837,31 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
         }
 
         return SizedBox(
-          height: 104,
+          height: 110,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: pets.length,
+            itemCount: companions.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
-              final pet = pets[index];
+              final c = companions[index];
+              final avatar = c.displayAvatarUrl;
               return InkWell(
-                onTap: () => context.push(RoutePaths.ownerCommunityLocal),
+                onTap: () => showPublicUserProfile(
+                  context,
+                  c.ownerId,
+                  c.ownerName,
+                  c.ownerAvatarUrl,
+                  c.honestLocationLabel,
+                ),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  width: 130,
+                  width: 142,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),
                   ),
                   child: Column(
@@ -736,14 +870,13 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       CircleAvatar(
                         radius: 18,
                         backgroundColor: scheme.primaryContainer,
-                        backgroundImage:
-                            (pet.imageUrl != null && pet.imageUrl!.isNotEmpty)
-                            ? NetworkImage(pet.imageUrl!)
+                        backgroundImage: avatar.isNotEmpty
+                            ? NetworkImage(avatar)
                             : null,
-                        child: (pet.imageUrl == null || pet.imageUrl!.isEmpty)
+                        child: avatar.isEmpty
                             ? Text(
-                                pet.name.isNotEmpty
-                                    ? pet.name[0].toUpperCase()
+                                c.displayTitle.isNotEmpty
+                                    ? c.displayTitle[0].toUpperCase()
                                     : 'P',
                                 style: TextStyle(
                                   color: scheme.onPrimaryContainer,
@@ -755,7 +888,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        pet.name,
+                        c.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.textTheme.labelMedium?.copyWith(
@@ -764,7 +897,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                         ),
                       ),
                       Text(
-                        '${pet.species} • Nearby',
+                        c.honestLocationLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.textTheme.bodySmall?.copyWith(

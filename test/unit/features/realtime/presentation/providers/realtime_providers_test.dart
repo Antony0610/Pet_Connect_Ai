@@ -75,11 +75,12 @@ void main() {
     ).thenAnswer((_) => const Stream.empty());
   });
 
-  ProviderContainer makeContainer() {
+  ProviderContainer makeContainer({String? userId = 'user-1'}) {
     return ProviderContainer(
       overrides: [
         realtimeRepositoryProvider.overrideWithValue(mockRepo),
         supabaseClientProvider.overrideWithValue(mockClient),
+        currentUserIdProvider.overrideWithValue(userId),
       ],
     );
   }
@@ -176,5 +177,19 @@ void main() {
       expect(value, tNotification);
       verify(() => mockRepo.subscribeToNotifications()).called(1);
     });
+
+    test(
+      'liveUserNotificationsStreamProvider skips subscribe when signed out',
+      () async {
+        final container = makeContainer(userId: null);
+        final sub = container.listen(
+          liveUserNotificationsStreamProvider,
+          (_, __) {},
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        verifyNever(() => mockRepo.subscribeToNotifications());
+        sub.close();
+      },
+    );
   });
 }

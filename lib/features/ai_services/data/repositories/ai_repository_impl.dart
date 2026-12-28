@@ -67,6 +67,7 @@ class AiRepositoryImpl implements AiRepository {
     String? petId,
     String? ragContext,
     String? preferredModel,
+    List<Map<String, dynamic>>? history,
   }) async {
     try {
       final message = await _remote.invokeAiAssistant(
@@ -75,6 +76,7 @@ class AiRepositoryImpl implements AiRepository {
         petId: petId,
         ragContext: ragContext,
         preferredModel: preferredModel,
+        history: history,
       );
       return Right(message);
     } on AppException catch (e) {

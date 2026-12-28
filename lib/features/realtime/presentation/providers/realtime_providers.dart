@@ -310,6 +310,11 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
 final liveUserNotificationsStreamProvider = StreamProvider<UserNotification>((
   ref,
 ) {
+  ref.watch(sessionEpochProvider);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    return const Stream<UserNotification>.empty();
+  }
   final repo = ref.watch(realtimeRepositoryProvider);
   return repo.subscribeToNotifications();
 });

@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:petconnect_ai/core/error/failures.dart';
 import 'package:petconnect_ai/core/utils/typedefs.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
@@ -39,20 +40,24 @@ class CommunityRepositoryImpl implements CommunityRepository {
   ResultFuture<List<CommunityPost>> getCommunityPosts({
     String? category,
     int limit = 30,
+    bool forceRefresh = false,
   }) async {
     final cacheKey = category ?? 'All';
     final cached = _cachedRemotePosts[cacheKey];
     final lastTime = _cacheTimestamps[cacheKey];
 
-    // If cache is fresh (< 2 minutes old), return immediately
-    if (cached != null && lastTime != null && DateTime.now().difference(lastTime).inMinutes < 2) {
+    // If cache is fresh (< 2 minutes old) and caller didn't request refresh, reuse.
+    if (!forceRefresh &&
+        cached != null &&
+        lastTime != null &&
+        DateTime.now().difference(lastTime).inMinutes < 2) {
       return Right(_mergePosts(cached, category));
     }
 
     try {
       var query = _supabase
           .from('community_posts')
-          .select('*, profiles(full_name, avatar_url, email)');
+          .select('*, profiles:user_id(full_name, avatar_url)');
 
       if (category != null && category != 'All' && category != 'All Topics') {
         query = query.eq('category', category);
@@ -61,18 +66,21 @@ class CommunityRepositoryImpl implements CommunityRepository {
       final data = await query
           .order('created_at', ascending: false)
           .limit(limit)
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 12));
 
       final remotePosts = (data as List<dynamic>)
-          .map((json) => CommunityPost.fromJson(json as Map<String, dynamic>))
+          .whereType<Map<dynamic, dynamic>>()
+          .map((json) => CommunityPost.fromJson(Map<String, dynamic>.from(json)))
+          .where((p) => p.id.isNotEmpty)
           .toList();
 
       _cachedRemotePosts[cacheKey] = remotePosts;
       _cacheTimestamps[cacheKey] = DateTime.now();
 
       return Right(_mergePosts(remotePosts, category));
-    } catch (e) {
-      if (cached != null) {
+    } catch (e, st) {
+      debugPrint('getCommunityPosts failed ($cacheKey): $e\n$st');
+      if (!forceRefresh && cached != null) {
         return Right(_mergePosts(cached, category));
       }
       return Left(ServerFailure('Failed to load community posts: $e'));
@@ -112,7 +120,7 @@ class CommunityRepositoryImpl implements CommunityRepository {
       final data = await _supabase
           .from('community_posts')
           .insert(payload)
-          .select('*, profiles(full_name, avatar_url, email)')
+          .select('*, profiles:user_id(full_name, avatar_url)')
           .single();
 
       final remotePost = CommunityPost.fromJson(data);

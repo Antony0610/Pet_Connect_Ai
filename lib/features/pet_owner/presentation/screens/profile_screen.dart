@@ -7,10 +7,10 @@ import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/domain/entities/user_profile.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/pet.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/widgets.dart';
@@ -580,21 +580,9 @@ class _LogoutSection extends ConsumerWidget {
 
     if (confirmed != true) return;
 
-    final signOut = ref.read(signOutProvider);
-    final result = await signOut(const NoParams());
-    result.fold(
-      (failure) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Sign out failed: ${failure.message}')),
-          );
-        }
-      },
-      (_) {
-        if (context.mounted) {
-          context.go(RoutePaths.login);
-        }
-      },
-    );
+    await ref.read(sessionServiceProvider).signOutAndReset();
+    if (context.mounted) {
+      context.go(RoutePaths.login);
+    }
   }
 }

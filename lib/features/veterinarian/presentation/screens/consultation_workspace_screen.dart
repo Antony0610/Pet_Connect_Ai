@@ -13,6 +13,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/health_providers.dart';
+import 'package:petconnect_ai/features/storage/domain/entities/pet_document.dart';
 import 'package:petconnect_ai/features/storage/presentation/providers/storage_providers.dart';
 import 'package:petconnect_ai/features/veterinarian/domain/entities/consultation.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/patient_queue_notifier.dart';
@@ -88,7 +89,8 @@ class _ConsultationWorkspaceScreenState
     ),
   ];
 
-  double get _billTotal => _billItems.fold(0.0, (sum, item) => sum + item.total);
+  double get _billTotal =>
+      _billItems.fold(0.0, (sum, item) => sum + item.total);
 
   @override
   void initState() {
@@ -132,8 +134,12 @@ class _ConsultationWorkspaceScreenState
                   .eq('id', pet['owner_id'] as Object)
                   .maybeSingle();
               if (ownerRes != null) {
-                if (ownerRes['full_name'] != null) _ownerName = ownerRes['full_name'] as String;
-                if (ownerRes['phone'] != null) _ownerPhone = ownerRes['phone'] as String;
+                if (ownerRes['full_name'] != null) {
+                  _ownerName = ownerRes['full_name'] as String;
+                }
+                if (ownerRes['phone'] != null) {
+                  _ownerPhone = ownerRes['phone'] as String;
+                }
               }
             } catch (_) {}
           }
@@ -148,7 +154,9 @@ class _ConsultationWorkspaceScreenState
                 _petBreed = pet['breed'] as String? ?? 'Companion Animal';
                 _petWeight = (pet['weight_kg'] as num?)?.toDouble() ?? 8.5;
                 _allergies = List<String>.from(pet['allergies'] as List? ?? []);
-                _chronicConditions = List<String>.from(pet['chronic_conditions'] as List? ?? []);
+                _chronicConditions = List<String>.from(
+                  pet['chronic_conditions'] as List? ?? [],
+                );
               }
               if (aptRes['clinic_id'] != null) {
                 _clinicId = aptRes['clinic_id'] as String;
@@ -178,8 +186,12 @@ class _ConsultationWorkspaceScreenState
                 .eq('id', petRes['owner_id'] as Object)
                 .maybeSingle();
             if (ownerRes != null) {
-              if (ownerRes['full_name'] != null) _ownerName = ownerRes['full_name'] as String;
-              if (ownerRes['phone'] != null) _ownerPhone = ownerRes['phone'] as String;
+              if (ownerRes['full_name'] != null) {
+                _ownerName = ownerRes['full_name'] as String;
+              }
+              if (ownerRes['phone'] != null) {
+                _ownerPhone = ownerRes['phone'] as String;
+              }
             }
           } catch (_) {}
         }
@@ -192,7 +204,9 @@ class _ConsultationWorkspaceScreenState
             _petBreed = petRes['breed'] as String? ?? '';
             _petWeight = (petRes['weight_kg'] as num?)?.toDouble() ?? 0.0;
             _allergies = List<String>.from(petRes['allergies'] as List? ?? []);
-            _chronicConditions = List<String>.from(petRes['chronic_conditions'] as List? ?? []);
+            _chronicConditions = List<String>.from(
+              petRes['chronic_conditions'] as List? ?? [],
+            );
             _isLoading = false;
           });
           return;
@@ -254,21 +268,29 @@ class _ConsultationWorkspaceScreenState
       }
 
       final itemizedText = _billItems
-          .map((b) => '- ${b.description}: ${b.quantity} x INR ${b.unitPrice.toStringAsFixed(2)} = INR ${b.total.toStringAsFixed(2)}')
+          .map(
+            (b) =>
+                '- ${b.description}: ${b.quantity} x INR ${b.unitPrice.toStringAsFixed(2)} = INR ${b.total.toStringAsFixed(2)}',
+          )
           .join('\n');
 
-      await client.from('health_records').insert({
-        'pet_id': effectivePetId,
-        'record_date': DateFormat('yyyy-MM-dd').format(now),
-        'category': 'Consultation & Bill',
-        'title': 'Clinical Consultation: ${_assessmentController.text.trim().isNotEmpty ? _assessmentController.text.trim() : "General Clinical Exam"}',
-        'notes': 'Subjective:\n${_subjectiveController.text.trim()}\n\nObjective:\n${_objectiveController.text.trim()}\n\nItemized Bill:\n$itemizedText\nTotal Paid: INR ${_billTotal.toStringAsFixed(2)}',
-        'diagnosis': _assessmentController.text.trim(),
-        'treatment': _planController.text.trim(),
-        'veterinarian_name': vetDisplayName,
-        if (_clinicId.isNotEmpty) 'clinic_id': _clinicId,
-        'created_at': now.toIso8601String(),
-      }).catchError((_) => null);
+      await client
+          .from('health_records')
+          .insert({
+            'pet_id': effectivePetId,
+            'record_date': DateFormat('yyyy-MM-dd').format(now),
+            'category': 'Consultation & Bill',
+            'title':
+                'Clinical Consultation: ${_assessmentController.text.trim().isNotEmpty ? _assessmentController.text.trim() : "General Clinical Exam"}',
+            'notes':
+                'Subjective:\n${_subjectiveController.text.trim()}\n\nObjective:\n${_objectiveController.text.trim()}\n\nItemized Bill:\n$itemizedText\nTotal Paid: INR ${_billTotal.toStringAsFixed(2)}',
+            'diagnosis': _assessmentController.text.trim(),
+            'treatment': _planController.text.trim(),
+            'veterinarian_name': vetDisplayName,
+            if (_clinicId.isNotEmpty) 'clinic_id': _clinicId,
+            'created_at': now.toIso8601String(),
+          })
+          .catchError((_) => null);
 
       final doc = pw.Document();
       doc.addPage(
@@ -282,16 +304,45 @@ class _ConsultationWorkspaceScreenState
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text('PETCONNECT AI | CLINICAL EMR', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
-                    pw.Text('Attending: $vetDisplayName', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                    pw.Text(
+                      'PETCONNECT AI | CLINICAL EMR',
+                      style: pw.TextStyle(
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColor.fromHex('#0F766E'),
+                      ),
+                    ),
+                    pw.Text(
+                      'Attending: $vetDisplayName',
+                      style: const pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
                   ],
                 ),
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
-                    pw.Text('INVOICE & CLINICAL SUMMARY', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#1E293B'))),
-                    pw.Text('Date: ${DateFormat("MMM d, yyyy").format(now)}', style: const pw.TextStyle(fontSize: 9)),
-                    pw.Text('Bill #: INV-${now.year}-${now.millisecondsSinceEpoch.toString().substring(7)}', style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                    pw.Text(
+                      'INVOICE & CLINICAL SUMMARY',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColor.fromHex('#1E293B'),
+                      ),
+                    ),
+                    pw.Text(
+                      'Date: ${DateFormat("MMM d, yyyy").format(now)}',
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
+                    pw.Text(
+                      'Bill #: INV-${now.year}-${now.millisecondsSinceEpoch.toString().substring(7)}',
+                      style: const pw.TextStyle(
+                        fontSize: 9,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -304,60 +355,132 @@ class _ConsultationWorkspaceScreenState
               decoration: pw.BoxDecoration(
                 color: PdfColor.fromHex('#F8FAFC'),
                 borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                border: pw.Border.all(color: PdfColor.fromHex('#CBD5E1'), width: 0.6),
+                border: pw.Border.all(
+                  color: PdfColor.fromHex('#CBD5E1'),
+                  width: 0.6,
+                ),
               ),
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Patient: $_petName ($_petSpecies | $_petBreed)', style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Weight: $_petWeight kg', style: const pw.TextStyle(fontSize: 10)),
-                  pw.Text('Owner: $_ownerName', style: const pw.TextStyle(fontSize: 10)),
+                  pw.Text(
+                    'Patient: $_petName ($_petSpecies | $_petBreed)',
+                    style: const pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.Text(
+                    'Weight: $_petWeight kg',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                  pw.Text(
+                    'Owner: $_ownerName',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
                 ],
               ),
             ),
             pw.SizedBox(height: 12),
 
-            pw.Text('CLINICAL SOAP FINDINGS', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
+            pw.Text(
+              'CLINICAL SOAP FINDINGS',
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColor.fromHex('#0F766E'),
+              ),
+            ),
             pw.SizedBox(height: 4),
-            pw.Paragraph(text: '- Subjective: ${_subjectiveController.text.trim()}', style: const pw.TextStyle(fontSize: 9)),
-            pw.Paragraph(text: '- Objective: ${_objectiveController.text.trim()}', style: const pw.TextStyle(fontSize: 9)),
-            pw.Paragraph(text: '- Assessment / Diagnosis: ${_assessmentController.text.trim()}', style: const pw.TextStyle(fontSize: 9)),
-            pw.Paragraph(text: '- Treatment Plan / Rx: ${_planController.text.trim()}', style: const pw.TextStyle(fontSize: 9)),
+            pw.Paragraph(
+              text: '- Subjective: ${_subjectiveController.text.trim()}',
+              style: const pw.TextStyle(fontSize: 9),
+            ),
+            pw.Paragraph(
+              text: '- Objective: ${_objectiveController.text.trim()}',
+              style: const pw.TextStyle(fontSize: 9),
+            ),
+            pw.Paragraph(
+              text:
+                  '- Assessment / Diagnosis: ${_assessmentController.text.trim()}',
+              style: const pw.TextStyle(fontSize: 9),
+            ),
+            pw.Paragraph(
+              text: '- Treatment Plan / Rx: ${_planController.text.trim()}',
+              style: const pw.TextStyle(fontSize: 9),
+            ),
             pw.SizedBox(height: 14),
 
-            pw.Text('ITEMIZED CLINICAL CHARGES', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F766E'))),
+            pw.Text(
+              'ITEMIZED CLINICAL CHARGES',
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColor.fromHex('#0F766E'),
+              ),
+            ),
             pw.SizedBox(height: 4),
             pw.TableHelper.fromTextArray(
               headers: ['Description', 'Qty', 'Unit Price', 'Amount (INR)'],
-              data: _billItems.map((item) => [
-                item.description,
-                item.quantity.toString(),
-                'INR ${item.unitPrice.toStringAsFixed(2)}',
-                'INR ${item.total.toStringAsFixed(2)}',
-              ]).toList(),
-              headerStyle: const pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-              headerDecoration: pw.BoxDecoration(color: PdfColor.fromHex('#0F766E')),
+              data: _billItems
+                  .map(
+                    (item) => [
+                      item.description,
+                      item.quantity.toString(),
+                      'INR ${item.unitPrice.toStringAsFixed(2)}',
+                      'INR ${item.total.toStringAsFixed(2)}',
+                    ],
+                  )
+                  .toList(),
+              headerStyle: const pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+                fontSize: 9,
+              ),
+              headerDecoration: pw.BoxDecoration(
+                color: PdfColor.fromHex('#0F766E'),
+              ),
               cellStyle: const pw.TextStyle(fontSize: 8.5),
               cellAlignment: pw.Alignment.centerLeft,
             ),
             pw.SizedBox(height: 6),
             pw.Align(
               alignment: pw.Alignment.centerRight,
-              child: pw.Text('Total Amount Paid: INR ${_billTotal.toStringAsFixed(2)} (PAID)', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#059669'))),
+              child: pw.Text(
+                'Total Amount Paid: INR ${_billTotal.toStringAsFixed(2)} (PAID)',
+                style: pw.TextStyle(
+                  fontSize: 11,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColor.fromHex('#059669'),
+                ),
+              ),
             ),
             pw.SizedBox(height: 20),
 
             pw.Container(
               padding: const pw.EdgeInsets.all(8),
               decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColor.fromHex('#94A3B8'), width: 0.5),
+                border: pw.Border.all(
+                  color: PdfColor.fromHex('#94A3B8'),
+                  width: 0.5,
+                ),
                 borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
               ),
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Prepared by $vetDisplayName\nVerify license & clinic details prior to external issue.', style: const pw.TextStyle(fontSize: 8)),
-                  pw.Text('RECORD SAVED', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#059669'))),
+                  pw.Text(
+                    'Prepared by $vetDisplayName\nVerify license & clinic details prior to external issue.',
+                    style: const pw.TextStyle(fontSize: 8),
+                  ),
+                  pw.Text(
+                    'RECORD SAVED',
+                    style: pw.TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColor.fromHex('#059669'),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -368,19 +491,10 @@ class _ConsultationWorkspaceScreenState
       final bytes = await doc.save();
       final tempDir = await getTemporaryDirectory();
       final safeName = _petName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-      final file = File('${tempDir.path}/Consultation_Bill_$safeName.pdf');
+      final stamp = DateFormat('yyyyMMdd_HHmmss').format(now);
+      final uniqueFileName = 'Consultation_Bill_${safeName}_$stamp.pdf';
+      final file = File('${tempDir.path}/$uniqueFileName');
       await file.writeAsBytes(bytes, flush: true);
-
-      await client.from('pet_documents').insert({
-        'pet_id': effectivePetId,
-        'document_name': 'Consultation Bill & Rx - $safeName.pdf',
-        'document_type': 'Prescription',
-        'file_path': file.path,
-        'file_size': bytes.length,
-        'mime_type': 'application/pdf',
-        'uploaded_by': effectiveVetId,
-        'created_at': now.toIso8601String(),
-      }).catchError((_) => null);
 
       String? petOwnerId;
       try {
@@ -392,35 +506,53 @@ class _ConsultationWorkspaceScreenState
         petOwnerId = petData?['owner_id'] as String?;
       } catch (_) {}
 
+      await ref
+          .read(storageRepositoryProvider)
+          .uploadPetDocument(
+            userId: effectiveVetId,
+            ownerId: petOwnerId ?? effectiveVetId,
+            petId: effectivePetId,
+            bytes: bytes,
+            fileName: uniqueFileName,
+            mimeType: 'application/pdf',
+            documentName:
+                'Consultation Bill & Rx - $safeName (${DateFormat('MMM d, y HH:mm').format(now)}).pdf',
+            documentType: DocumentCategory.prescription,
+          );
+
       final ownerRecipient = petOwnerId ?? _vetId;
 
-      await client.from('user_notifications').insert({
-        'user_id': ownerRecipient,
-        'title': 'Consultation Finalized: $_petName',
-        'body': 'Consultation for $_petName finalized. Digital bill & prescription saved to Health Vault.',
-        'notification_type': 'medical',
-        'is_read': false,
-        'created_at': now.toIso8601String(),
-        'payload': {
-          'pet_id': effectivePetId,
-          'pet_name': _petName,
-          'type': 'consultation_bill',
-        },
-      }).catchError((_) => null);
+      await client
+          .from('user_notifications')
+          .insert({
+            'user_id': ownerRecipient,
+            'title': 'Consultation Finalized: $_petName',
+            'body':
+                'Consultation for $_petName finalized. Digital bill & prescription saved to Health Vault.',
+            'notification_type': 'medical',
+            'is_read': false,
+            'created_at': now.toIso8601String(),
+            'payload': {
+              'pet_id': effectivePetId,
+              'pet_name': _petName,
+              'type': 'consultation_bill',
+            },
+          })
+          .catchError((_) => null);
 
       if (petOwnerId != null && petOwnerId != _vetId) {
-        await client.from('user_notifications').insert({
-          'user_id': _vetId,
-          'title': 'Consultation Completed: $_petName',
-          'body': 'Consultation for patient $_petName archived.',
-          'notification_type': 'clinical_alert',
-          'is_read': false,
-          'created_at': now.toIso8601String(),
-          'payload': {
-            'pet_id': effectivePetId,
-            'pet_name': _petName,
-          },
-        }).catchError((_) => null);
+        await client
+            .from('user_notifications')
+            .insert({
+              'user_id': _vetId,
+              'title': 'Consultation Completed: $_petName',
+              'body': 'Consultation for patient $_petName archived.',
+              'notification_type': 'clinical_alert',
+              'is_read': false,
+              'created_at': now.toIso8601String(),
+              'payload': {'pet_id': effectivePetId, 'pet_name': _petName},
+            })
+            .catchError((_) => null);
       }
 
       ref.invalidate(patientQueueStateProvider);
@@ -439,11 +571,14 @@ class _ConsultationWorkspaceScreenState
         );
         await ExternalActions.shareFiles(
           [file.path],
-          text: 'Attached is the Official Consultation Bill & Rx for $_petName.',
+          text:
+              'Attached is the Official Consultation Bill & Rx for $_petName.',
           subject: 'Consultation Bill & Rx - $_petName',
         );
         if (mounted) {
-          await context.push('${RoutePaths.vetTreatmentPlan}?patientId=$effectivePetId');
+          await context.push(
+            '${RoutePaths.vetTreatmentPlan}?patientId=$effectivePetId',
+          );
         }
       }
     } catch (e) {
@@ -540,7 +675,9 @@ class _ConsultationWorkspaceScreenState
               final result = await repo.saveConsultation(consultation);
               result.fold(
                 (f) => context.showSnackbar('Draft save error: ${f.message}'),
-                (_) => context.showSnackbar('✓ Consultation draft saved to EMR for $_petName'),
+                (_) => context.showSnackbar(
+                  '✓ Consultation draft saved to EMR for $_petName',
+                ),
               );
             },
             tooltip: 'Save Draft',
@@ -551,86 +688,92 @@ class _ConsultationWorkspaceScreenState
         child: _isLoading
             ? const Center(child: CircularProgressIndicator.adaptive())
             : SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildPatientBanner(context, theme, colorScheme),
-              const SizedBox(height: 16),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildPatientBanner(context, theme, colorScheme),
+                    const SizedBox(height: 16),
 
-              _buildAiAssistantSection(context, theme, colorScheme),
-              const SizedBox(height: 16),
+                    _buildAiAssistantSection(context, theme, colorScheme),
+                    const SizedBox(height: 16),
 
-              Text(
-                'Clinical SOAP Documentation',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                    Text(
+                      'Clinical SOAP Documentation',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildSoapField(
+                      context,
+                      theme,
+                      colorScheme,
+                      letter: 'S',
+                      label: 'Subjective (Owner History & Chief Complaint)',
+                      controller: _subjectiveController,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildSoapField(
+                      context,
+                      theme,
+                      colorScheme,
+                      letter: 'O',
+                      label: 'Objective (Vitals, Physical Exam & Lab Findings)',
+                      controller: _objectiveController,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildSoapField(
+                      context,
+                      theme,
+                      colorScheme,
+                      letter: 'A',
+                      label: 'Assessment (Differential & Working Diagnosis)',
+                      controller: _assessmentController,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildSoapField(
+                      context,
+                      theme,
+                      colorScheme,
+                      letter: 'P',
+                      label: 'Plan (Diagnostics, Therapeutics & Follow-up)',
+                      controller: _planController,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildBillingSection(context, theme, colorScheme),
+                    const SizedBox(height: 20),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton.outlined(
+                            label: 'Rx Prescription',
+                            icon: Icons.medication_outlined,
+                            onPressed: () => context.push(
+                              '${RoutePaths.vetPrescription}?consultationId=${widget.appointmentId}',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppButton.filled(
+                            label: _isSubmitting
+                                ? 'Finalizing...'
+                                : 'Complete & Bill (INR ${_billTotal.toStringAsFixed(0)})',
+                            icon: Icons.check_circle_outline,
+                            isLoading: _isSubmitting,
+                            onPressed: _isSubmitting
+                                ? null
+                                : _finalizeConsultationAndBill,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _buildSoapField(
-                context,
-                theme,
-                colorScheme,
-                letter: 'S',
-                label: 'Subjective (Owner History & Chief Complaint)',
-                controller: _subjectiveController,
-              ),
-              const SizedBox(height: 12),
-              _buildSoapField(
-                context,
-                theme,
-                colorScheme,
-                letter: 'O',
-                label: 'Objective (Vitals, Physical Exam & Lab Findings)',
-                controller: _objectiveController,
-              ),
-              const SizedBox(height: 12),
-              _buildSoapField(
-                context,
-                theme,
-                colorScheme,
-                letter: 'A',
-                label: 'Assessment (Differential & Working Diagnosis)',
-                controller: _assessmentController,
-              ),
-              const SizedBox(height: 12),
-              _buildSoapField(
-                context,
-                theme,
-                colorScheme,
-                letter: 'P',
-                label: 'Plan (Diagnostics, Therapeutics & Follow-up)',
-                controller: _planController,
-              ),
-              const SizedBox(height: 16),
-              _buildBillingSection(context, theme, colorScheme),
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton.outlined(
-                      label: 'Rx Prescription',
-                      icon: Icons.medication_outlined,
-                      onPressed: () => context.push('${RoutePaths.vetPrescription}?consultationId=${widget.appointmentId}'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppButton.filled(
-                      label: _isSubmitting ? 'Finalizing...' : 'Complete & Bill (INR ${_billTotal.toStringAsFixed(0)})',
-                      icon: Icons.check_circle_outline,
-                      isLoading: _isSubmitting,
-                      onPressed: _isSubmitting ? null : _finalizeConsultationAndBill,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -683,30 +826,34 @@ class _ConsultationWorkspaceScreenState
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'No line items. Tap Adjust Bill to add services.',
-                style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             )
           else
-            ..._billItems.map((item) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${item.description} (x${item.quantity})',
-                          style: theme.textTheme.bodyMedium,
-                        ),
+            ..._billItems.map(
+              (item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${item.description} (x${item.quantity})',
+                        style: theme.textTheme.bodyMedium,
                       ),
-                      Text(
-                        'INR ${item.total.toStringAsFixed(2)}',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    ),
+                    Text(
+                      'INR ${item.total.toStringAsFixed(2)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
-                    ],
-                  ),
-                )),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const Divider(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -718,7 +865,10 @@ class _ConsultationWorkspaceScreenState
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.green.shade50,
                   borderRadius: AppRadius.brPill,
@@ -755,7 +905,9 @@ class _ConsultationWorkspaceScreenState
 
           void addItem(String desc, double price) {
             setModalState(() {
-              _billItems.add(BillItem(description: desc, quantity: 1, unitPrice: price));
+              _billItems.add(
+                BillItem(description: desc, quantity: 1, unitPrice: price),
+              );
             });
             setState(() {});
           }
@@ -780,7 +932,10 @@ class _ConsultationWorkspaceScreenState
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.receipt_long_rounded, color: scheme.primary),
+                          Icon(
+                            Icons.receipt_long_rounded,
+                            color: scheme.primary,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'Adjust Consultation Bill',
@@ -814,7 +969,10 @@ class _ConsultationWorkspaceScreenState
                       final item = _billItems[idx];
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(8),
@@ -825,13 +983,19 @@ class _ConsultationWorkspaceScreenState
                               flex: 3,
                               child: Text(
                                 item.description,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.remove_circle_outline, size: 18),
+                              icon: const Icon(
+                                Icons.remove_circle_outline,
+                                size: 18,
+                              ),
                               onPressed: item.quantity > 1
                                   ? () {
                                       setModalState(() => item.quantity--);
@@ -839,10 +1003,18 @@ class _ConsultationWorkspaceScreenState
                                     }
                                   : null,
                             ),
-                            Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(
+                              '${item.quantity}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.add_circle_outline, size: 18),
+                              icon: const Icon(
+                                Icons.add_circle_outline,
+                                size: 18,
+                              ),
                               onPressed: () {
                                 setModalState(() => item.quantity++);
                                 setState(() {});
@@ -859,7 +1031,11 @@ class _ConsultationWorkspaceScreenState
                             ),
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: Colors.red,
+                              ),
                               onPressed: () {
                                 setModalState(() {
                                   _billItems.removeAt(idx);
@@ -884,24 +1060,46 @@ class _ConsultationWorkspaceScreenState
                     runSpacing: 6,
                     children: [
                       ActionChip(
-                        label: const Text('+ CBC Blood Panel (INR 850)', style: TextStyle(fontSize: 11)),
-                        onPressed: () => addItem('Complete Blood Count (CBC) Panel', 850),
+                        label: const Text(
+                          '+ CBC Blood Panel (INR 850)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () =>
+                            addItem('Complete Blood Count (CBC) Panel', 850),
                       ),
                       ActionChip(
-                        label: const Text('+ Rabies Booster (INR 450)', style: TextStyle(fontSize: 11)),
-                        onPressed: () => addItem('Rabies Immunization Booster', 450),
+                        label: const Text(
+                          '+ Rabies Booster (INR 450)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () =>
+                            addItem('Rabies Immunization Booster', 450),
                       ),
                       ActionChip(
-                        label: const Text('+ Wound Dressing (INR 600)', style: TextStyle(fontSize: 11)),
-                        onPressed: () => addItem('Wound Debridement & Sterile Dressing', 600),
+                        label: const Text(
+                          '+ Wound Dressing (INR 600)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () => addItem(
+                          'Wound Debridement & Sterile Dressing',
+                          600,
+                        ),
                       ),
                       ActionChip(
-                        label: const Text('+ IV Fluid Therapy (INR 750)', style: TextStyle(fontSize: 11)),
-                        onPressed: () => addItem('Intravenous Fluid Resuscitation', 750),
+                        label: const Text(
+                          '+ IV Fluid Therapy (INR 750)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () =>
+                            addItem('Intravenous Fluid Resuscitation', 750),
                       ),
                       ActionChip(
-                        label: const Text('+ Diagnostic X-Ray (INR 1200)', style: TextStyle(fontSize: 11)),
-                        onPressed: () => addItem('Digital Radiography / X-Ray', 1200),
+                        label: const Text(
+                          '+ Diagnostic X-Ray (INR 1200)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: () =>
+                            addItem('Digital Radiography / X-Ray', 1200),
                       ),
                     ],
                   ),
@@ -937,7 +1135,9 @@ class _ConsultationWorkspaceScreenState
                         icon: const Icon(Icons.add),
                         onPressed: () {
                           final desc = customDescCtrl.text.trim();
-                          final price = double.tryParse(customPriceCtrl.text.trim()) ?? 0.0;
+                          final price =
+                              double.tryParse(customPriceCtrl.text.trim()) ??
+                              0.0;
                           if (desc.isNotEmpty && price > 0) {
                             addItem(desc, price);
                             customDescCtrl.clear();
@@ -1025,7 +1225,10 @@ class _ConsultationWorkspaceScreenState
                     const SizedBox(width: 8),
                     Flexible(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.primaryContainer,
                           borderRadius: AppRadius.brPill,
@@ -1054,18 +1257,30 @@ class _ConsultationWorkspaceScreenState
                   _petWeight > 0
                       ? 'Weight: $_petWeight kg'
                       : 'Weight: Not recorded',
-                  style: TextStyle(fontSize: 11, color: colorScheme.primary, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (_allergies.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, size: 14, color: Colors.red.shade700),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 14,
+                        color: Colors.red.shade700,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           'Known Allergies: ${_allergies.join(", ")}',
-                          style: TextStyle(fontSize: 11, color: Colors.red.shade700, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.red.shade700,
+                            fontWeight: FontWeight.bold,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1076,12 +1291,20 @@ class _ConsultationWorkspaceScreenState
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Icon(Icons.medical_information_outlined, size: 14, color: colorScheme.tertiary),
+                      Icon(
+                        Icons.medical_information_outlined,
+                        size: 14,
+                        color: colorScheme.tertiary,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           'Conditions: ${_chronicConditions.join(", ")}',
-                          style: TextStyle(fontSize: 11, color: colorScheme.tertiary, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.tertiary,
+                            fontWeight: FontWeight.w600,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1124,7 +1347,8 @@ class _ConsultationWorkspaceScreenState
             theme,
             colorScheme,
             title: 'Diagnostic Recommendation',
-            desc: 'Consider SNAP 4Dx Plus test and baseline serum biochemistry (ALT, ALP, Creatinine).',
+            desc:
+                'Consider SNAP 4Dx Plus test and baseline serum biochemistry (ALT, ALP, Creatinine).',
             icon: Icons.biotech_outlined,
             iconColor: Colors.blue,
           ),

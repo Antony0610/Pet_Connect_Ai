@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/patient_queue_notifier.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/vet_providers.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/widgets/vet_bottom_nav_bar.dart';
@@ -99,7 +99,7 @@ class VetDashboardScreen extends ConsumerWidget {
                 ),
               );
               if (confirmed == true && context.mounted) {
-                await ref.read(signOutProvider)(const NoParams());
+                await ref.read(sessionServiceProvider).signOutAndReset();
                 if (context.mounted) context.go(RoutePaths.login);
               }
             },
@@ -319,38 +319,38 @@ class VetDashboardScreen extends ConsumerWidget {
       QuickActionItemSpec(
         icon: Icons.groups_rounded,
         title: 'Triage\nQueue',
-        gradientColors: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+        gradientColors: const [Color(0xFF9A6F22), Color(0xFF7A5618)],
         badgeText: 'LIVE',
         onTap: () => context.push(RoutePaths.vetQueue),
       ),
       QuickActionItemSpec(
         icon: Icons.calendar_today_rounded,
         title: 'Daily\nSchedule',
-        gradientColors: const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+        gradientColors: const [Color(0xFF1E4E79), Color(0xFF163A5C)],
         onTap: () => context.push(RoutePaths.vetAppointments),
       ),
       QuickActionItemSpec(
         icon: Icons.folder_shared_rounded,
         title: 'Patient\nRegistry',
-        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        gradientColors: const [Color(0xFF0F4C3A), Color(0xFF0A372A)],
         onTap: () => context.push(RoutePaths.vetPatients),
       ),
       QuickActionItemSpec(
         icon: Icons.medication_rounded,
         title: 'Digital\nPrescription',
-        gradientColors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+        gradientColors: const [Color(0xFF3F4D7A), Color(0xFF2D3859)],
         onTap: () => context.push(RoutePaths.vetPrescription),
       ),
       QuickActionItemSpec(
         icon: Icons.inventory_2_rounded,
         title: 'Pharmacy\nInventory',
-        gradientColors: const [Color(0xFF06B6D4), Color(0xFF0E7490)],
+        gradientColors: const [Color(0xFF165B6B), Color(0xFF0F434F)],
         onTap: () => context.push(RoutePaths.vetPharmacy),
       ),
       QuickActionItemSpec(
         icon: Icons.analytics_rounded,
         title: 'Practice\nAnalytics',
-        gradientColors: const [Color(0xFFEF4444), Color(0xFFB91C1C)],
+        gradientColors: const [Color(0xFFC2512D), Color(0xFF9A3E20)],
         onTap: () => context.push(RoutePaths.vetAnalytics),
       ),
     ];

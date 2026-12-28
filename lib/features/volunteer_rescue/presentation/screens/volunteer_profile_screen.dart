@@ -8,10 +8,10 @@ import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/auth/domain/entities/user_profile.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/storage/presentation/providers/storage_providers.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/providers/rescue_providers.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/widgets/edit_volunteer_profile_dialog.dart';
@@ -694,7 +694,7 @@ class _VolunteerProfileScreenState extends ConsumerState<VolunteerProfileScreen>
             );
             if (confirmed == true && context.mounted) {
               final container = ProviderScope.containerOf(context);
-              await container.read(signOutProvider)(const NoParams());
+              await container.read(sessionServiceProvider).signOutAndReset();
               if (context.mounted) context.go(RoutePaths.login);
             }
           },

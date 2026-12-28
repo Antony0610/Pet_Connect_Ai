@@ -9,6 +9,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/community_providers.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/nearby_companions_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_widgets.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
@@ -17,12 +18,18 @@ import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
 final localCommunityMembersProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
+      ref.watch(sessionEpochProvider);
+      final currentUserId = ref.watch(currentUserIdProvider);
       final client = ref.watch(supabaseClientProvider);
-      final res = await client
+      var query = client
           .from('profiles')
-          .select('id, full_name, role, city, avatar_url')
+          .select('id, full_name, role, city, avatar_url');
+      if (currentUserId != null) {
+        query = query.neq('id', currentUserId);
+      }
+      final res = await query
           .order('created_at', ascending: false)
-          .limit(6);
+          .limit(10);
       return (res as List).cast<Map<String, dynamic>>();
     });
 
@@ -325,28 +332,35 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                   AppSpacing.vGapSm,
                   Consumer(
                     builder: (context, ref, _) {
-                      final membersAsync = ref.watch(
-                        localCommunityMembersProvider,
-                      );
-                      return membersAsync.when(
-                        data: (members) {
+                      final nearbyAsync = ref.watch(nearbyCompanionsProvider);
+                      return nearbyAsync.when(
+                        data: (result) {
+                          final members = result.companions;
                           if (members.isEmpty) {
-                            return const SizedBox.shrink();
+                            return Card(
+                              color: scheme.surfaceContainerLow,
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                child: Text(
+                                  result.source == NearbyLocationSource.unset
+                                      ? 'Enable location or set your city in Profile to discover nearby members.'
+                                      : 'No members matched your area within ${result.radiusKm.round()} km.',
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            );
                           }
                           return Column(
                             children: members.map((m) {
-                              final name =
-                                  m['full_name'] as String? ??
-                                  'Community Member';
-                              final role = m['role'] as String? ?? 'pet_owner';
-                              final city = m['city'] as String? ?? 'Local Area';
-                              final roleDisplay = switch (role) {
+                              final roleDisplay = switch (m.role) {
                                 'veterinarian' => 'Veterinary Practitioner',
                                 'volunteer_rescue' =>
                                   'Verified Rescue Specialist',
-                                _ => 'Pet Parent & Advocate',
+                                _ => 'Pet Parent',
                               };
-                              final icon = switch (role) {
+                              final icon = switch (m.role) {
                                 'veterinarian' => Icons.local_hospital,
                                 'volunteer_rescue' => Icons.volunteer_activism,
                                 _ => Icons.person_pin_circle_outlined,
@@ -357,17 +371,18 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                                 ),
                                 child: _buildNetworkTile(
                                   context,
+                                  userId: m.ownerId,
                                   name:
-                                      role == 'veterinarian' &&
-                                          !name.startsWith('Dr.')
-                                      ? 'Dr. $name'
-                                      : name,
+                                      m.role == 'veterinarian' &&
+                                          !m.ownerName.startsWith('Dr.')
+                                      ? 'Dr. ${m.ownerName}'
+                                      : m.ownerName,
                                   role: roleDisplay,
-                                  location: '$city • Community Member',
+                                  location: m.honestLocationLabel,
                                   icon: icon,
                                   isVerified:
-                                      role == 'veterinarian' ||
-                                      role == 'volunteer_rescue',
+                                      m.role == 'veterinarian' ||
+                                      m.role == 'volunteer_rescue',
                                 ),
                               );
                             }).toList(),
@@ -516,6 +531,7 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
 
   Widget _buildNetworkTile(
     BuildContext context, {
+    String? userId,
     required String name,
     required String role,
     required String location,
@@ -584,7 +600,7 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'Verified companion in your local community radius.',
+                    'Discovered based on shared location settings.',
                   ),
                 ],
               ),
@@ -598,7 +614,13 @@ class _LocalCommunityScreenState extends ConsumerState<LocalCommunityScreen> {
                   label: const Text('Start Chat'),
                   onPressed: () {
                     Navigator.pop(ctx);
-                    context.push(RoutePaths.ownerAiChat);
+                    if (userId != null && userId.isNotEmpty) {
+                      context.push(
+                        '${RoutePaths.ownerCommunityMessages}?otherUserId=$userId',
+                      );
+                    } else {
+                      context.push(RoutePaths.ownerCommunityMessages);
+                    }
                   },
                 ),
               ],

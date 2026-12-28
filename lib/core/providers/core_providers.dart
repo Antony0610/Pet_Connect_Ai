@@ -71,6 +71,29 @@ final supabaseClientProvider = Provider<SupabaseClient>(
 );
 
 /// Auth state changes emitted by Supabase (sign-in / sign-out / refresh).
+///
+/// Single app-wide source of truth — do not declare duplicates in feature
+/// modules.
 final authStateChangesProvider = StreamProvider<AuthState>(
   (ref) => ref.watch(supabaseClientProvider).auth.onAuthStateChange,
 );
+
+/// Current authenticated user ID, changing **only** when the signed-in user
+/// actually changes (ignores `tokenRefreshed` / `userUpdated` churn).
+final currentUserIdProvider = Provider<String?>((ref) {
+  final authEvent = ref.watch(authStateChangesProvider).valueOrNull;
+  if (authEvent != null) {
+    return authEvent.session?.user.id;
+  }
+  return ref.read(supabaseClientProvider).auth.currentSession?.user.id;
+});
+
+/// True while an active login verification or sign-out reset is running.
+///
+/// Keeps [RouteGuard] from ping-ponging to `/splash` mid-transition or
+/// unmounting `LoginScreen` before role/suspension checks finish.
+final authTransitionBusyProvider = StateProvider<bool>((ref) => false);
+
+/// Monotonic counter incremented on every sign-out or account switch so cached
+/// / `keepAlive` feature providers drop stale prior-user state immediately.
+final sessionEpochProvider = StateProvider<int>((ref) => 0);

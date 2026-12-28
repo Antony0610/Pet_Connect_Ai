@@ -1024,26 +1024,26 @@ class _QuickActionsGrid extends StatelessWidget {
     QuickActionItemSpec(
       icon: Icons.health_and_safety_rounded,
       title: 'Health\nPassport',
-      gradientColors: [Color(0xFF10B981), Color(0xFF059669)],
+      gradientColors: [Color(0xFF0F4C3A), Color(0xFF0A372A)],
       onTap: _noop,
     ),
     QuickActionItemSpec(
       icon: Icons.podcasts_rounded,
       title: 'Smart\nCollar',
-      gradientColors: [Color(0xFF06B6D4), Color(0xFF0891B2)],
+      gradientColors: [Color(0xFF165B6B), Color(0xFF0F434F)],
       onTap: _noop,
     ),
     QuickActionItemSpec(
       icon: Icons.auto_awesome_rounded,
       title: 'AI Hub\nServices',
-      gradientColors: [Color(0xFFEC4899), Color(0xFFDB2777)],
+      gradientColors: [Color(0xFF6D3B5E), Color(0xFF512A45)],
       badgeText: 'AI',
       onTap: _noop,
     ),
     QuickActionItemSpec(
       icon: Icons.campaign_rounded,
       title: 'Lost Mode\nSOS',
-      gradientColors: [Color(0xFFEF4444), Color(0xFFDC2626)],
+      gradientColors: [Color(0xFFC2512D), Color(0xFF9A3E20)],
       badgeText: 'SOS',
       isDanger: true,
       onTap: _noop,
@@ -1051,13 +1051,13 @@ class _QuickActionsGrid extends StatelessWidget {
     QuickActionItemSpec(
       icon: Icons.groups_rounded,
       title: 'Community\nHub',
-      gradientColors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+      gradientColors: [Color(0xFF1E4E79), Color(0xFF163A5C)],
       onTap: _noop,
     ),
     QuickActionItemSpec(
       icon: Icons.notifications_active_rounded,
       title: 'Safety\nAlerts',
-      gradientColors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+      gradientColors: [Color(0xFF3F4D7A), Color(0xFF2D3859)],
       onTap: _noop,
     ),
   ];

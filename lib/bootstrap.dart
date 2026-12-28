@@ -64,6 +64,7 @@ Future<void> bootstrap() async {
   logger.info('🚀 Bootstrapping ${config.appName} (${config.flavor.name})');
 
   // ── Initialize Supabase ────────────────────────────────────────
+  final secureStorage = SecureSupabaseLocalStorage();
   try {
     await Supabase.initialize(
       url: config.supabaseUrl,
@@ -72,16 +73,31 @@ Future<void> bootstrap() async {
       // key format first; tracked for a later backend task.
       // ignore: deprecated_member_use
       anonKey: config.supabaseAnonKey,
-      authOptions: FlutterAuthClientOptions(
-        localStorage: SecureSupabaseLocalStorage(),
-      ),
+      authOptions: FlutterAuthClientOptions(localStorage: secureStorage),
       debug: config.isDebuggable,
     );
     logger.info('✓ Supabase initialized');
   } catch (e, stack) {
-    logger.error('✗ Supabase initialization failed', e, stack);
-    _showFatalError('Failed to connect to backend.\n\n$e');
-    return;
+    logger.warning(
+      'Supabase init failed on first attempt — clearing persisted session & retrying once: $e',
+    );
+    try {
+      await secureStorage.removePersistedSession();
+      await Supabase.initialize(
+        url: config.supabaseUrl,
+        // ignore: deprecated_member_use
+        anonKey: config.supabaseAnonKey,
+        authOptions: FlutterAuthClientOptions(localStorage: secureStorage),
+        debug: config.isDebuggable,
+      );
+      logger.info('✓ Supabase initialized after storage recovery');
+    } catch (retryError, retryStack) {
+      logger.error('✗ Supabase initialization failed', retryError, retryStack);
+      _showFatalError('Failed to connect to backend.\n\n$retryError');
+      return;
+    }
+    // Original stack logged only in debug builds via warning above.
+    assert(stack.toString().isNotEmpty);
   }
 
   // ── Local key/value storage ────────────────────────────────────

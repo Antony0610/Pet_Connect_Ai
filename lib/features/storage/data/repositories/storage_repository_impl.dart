@@ -145,6 +145,7 @@ class StorageRepositoryImpl implements StorageRepository {
   @override
   ResultFuture<PetDocument> uploadPetDocument({
     required String userId,
+    String? ownerId,
     required String petId,
     required Uint8List bytes,
     required String fileName,
@@ -153,16 +154,22 @@ class StorageRepositoryImpl implements StorageRepository {
     required String documentType,
   }) async {
     try {
-      final bucketId = documentType == 'VACCINATION_CERT'
-          ? 'vaccination-certificates'
-          : 'health-documents';
-      final path = '$userId/$petId/$fileName';
+      final canonicalType = DocumentCategory.normalize(documentType);
+      final normalizedMime = DocumentCategory.normalizeMime(mimeType, fileName);
+      final safeName = DocumentCategory.safeFileNameWithExtension(
+        fileName,
+        normalizedMime,
+      );
+      final bucketId = DocumentCategory.bucketFor(canonicalType);
+      final folderOwner =
+          (ownerId != null && ownerId.trim().isNotEmpty) ? ownerId.trim() : userId;
+      final path = '$folderOwner/$petId/$safeName';
 
       await _remote.uploadFile(
         bucketId: bucketId,
         path: path,
         bytes: bytes,
-        mimeType: mimeType,
+        mimeType: normalizedMime,
       );
 
       final signedUrl = await _remote.createSignedUrl(
@@ -175,11 +182,11 @@ class StorageRepositoryImpl implements StorageRepository {
         petId: petId,
         uploadedBy: userId,
         documentName: documentName,
-        documentType: documentType,
+        documentType: canonicalType,
         filePath: path,
         signedUrl: signedUrl,
         fileSize: bytes.length,
-        mimeType: mimeType,
+        mimeType: normalizedMime,
         createdAt: DateTime.now().toUtc(),
       );
 
@@ -199,9 +206,11 @@ class StorageRepositoryImpl implements StorageRepository {
       final withSignedUrls = <PetDocument>[];
 
       for (final doc in list) {
-        final bucketId = doc.documentType == 'VACCINATION_CERT'
-            ? 'vaccination-certificates'
-            : 'health-documents';
+        if (doc.isLegacyLocalPath) {
+          withSignedUrls.add(doc);
+          continue;
+        }
+        final bucketId = DocumentCategory.bucketFor(doc.documentType);
         try {
           final signedUrl = await _remote.createSignedUrl(
             bucketId: bucketId,
@@ -248,8 +257,21 @@ class StorageRepositoryImpl implements StorageRepository {
     required String filePath,
   }) async {
     try {
-      await _remote.deleteFile(bucketId: bucketId, path: filePath);
+      // Delete DB record first (with `.select()` check) so RLS denials never
+      // orphan or falsely report success.
       await _remote.deleteDocumentRecord(documentId);
+      final isLegacyLocal =
+          filePath.startsWith('/data/') ||
+          filePath.startsWith('/storage/') ||
+          filePath.startsWith('file:') ||
+          RegExp(r'^[A-Za-z]:\\').hasMatch(filePath);
+      if (!isLegacyLocal && filePath.trim().isNotEmpty) {
+        try {
+          await _remote.deleteFile(bucketId: bucketId, path: filePath);
+        } catch (_) {
+          // Treat missing storage object / legacy path as non-fatal once DB row is gone.
+        }
+      }
       return const Right(null);
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));

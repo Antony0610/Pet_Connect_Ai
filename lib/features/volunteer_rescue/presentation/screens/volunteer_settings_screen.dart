@@ -13,9 +13,9 @@ import 'package:petconnect_ai/core/providers/theme_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/providers/rescue_providers.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/presentation/widgets/volunteer_bottom_nav_bar.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
@@ -508,7 +508,7 @@ class _VolunteerSettingsScreenState
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(signOutProvider)(const NoParams());
+      await ref.read(sessionServiceProvider).signOutAndReset();
       if (mounted) context.go(RoutePaths.login);
     }
   }
@@ -520,7 +520,10 @@ class _VolunteerSettingsScreenState
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Theme.of(ctx).colorScheme.error),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Theme.of(ctx).colorScheme.error,
+            ),
             const SizedBox(width: 8),
             const Text('Delete Volunteer Account?'),
           ],
@@ -551,7 +554,7 @@ class _VolunteerSettingsScreenState
         final user = client.auth.currentUser;
         if (user != null) {
           await client.from('profiles').delete().eq('id', user.id);
-          await client.auth.signOut();
+          await ref.read(sessionServiceProvider).signOutAndReset();
         }
         if (mounted) {
           context.showSnackbar('Volunteer account successfully deleted.');
@@ -581,8 +584,8 @@ class _VolunteerSettingsScreenState
     final themeLabel = themeMode == ThemeMode.system
         ? AppStrings.system(context)
         : (themeMode == ThemeMode.light
-            ? AppStrings.light(context)
-            : AppStrings.dark(context));
+              ? AppStrings.light(context)
+              : AppStrings.dark(context));
 
     final languageLabel = locale.languageCode == 'ml'
         ? 'മലയാളം (Malayalam)'
@@ -605,15 +608,11 @@ class _VolunteerSettingsScreenState
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      bottomNavigationBar:
-          const VolunteerBottomNavBar(currentTab: VolunteerTab.dashboard),
+      bottomNavigationBar: const VolunteerBottomNavBar(
+        currentTab: VolunteerTab.dashboard,
+      ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          0,
-          AppSpacing.sm,
-          0,
-          bottomPad,
-        ),
+        padding: EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, bottomPad),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -624,7 +623,10 @@ class _VolunteerSettingsScreenState
               children: [
                 // ── Responder Identity Banner ─────────────────────────
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: _buildResponderHeader(
                     context,
                     scheme,
@@ -635,9 +637,15 @@ class _VolunteerSettingsScreenState
                 _buildSectionDivider(scheme),
 
                 // ── 1. Field Operations & Dispatch ────────────────────
-                _buildTelegramSectionHeader('Field Operations & Dispatch', scheme),
+                _buildTelegramSectionHeader(
+                  'Field Operations & Dispatch',
+                  scheme,
+                ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -681,7 +689,10 @@ class _VolunteerSettingsScreenState
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
@@ -755,7 +766,8 @@ class _VolunteerSettingsScreenState
                   icon: Icons.warning_amber_rounded,
                   iconBgColor: const Color(0xFFEF4444),
                   title: 'Emergency SOS Siren',
-                  subtitle: 'Play loud audio siren on P1 Critical rescue dispatch',
+                  subtitle:
+                      'Play loud audio siren on P1 Critical rescue dispatch',
                   value: _sosSirenEnabled,
                   onChanged: _toggleSosSiren,
                 ),
@@ -770,12 +782,21 @@ class _VolunteerSettingsScreenState
                   subtitle: 'Frees up local image and offline map cache',
                   trailingWidget: FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: _clearCache,
-                    child: const Text('Clear', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Clear',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   onTap: _clearCache,
                 ),
@@ -789,7 +810,10 @@ class _VolunteerSettingsScreenState
                 _buildSectionDivider(scheme),
 
                 // ── 4. Support & Incident Feedback ────────────────────
-                _buildTelegramSectionHeader('Support & Incident Feedback', scheme),
+                _buildTelegramSectionHeader(
+                  'Support & Incident Feedback',
+                  scheme,
+                ),
                 _buildTelegramTile(
                   icon: Icons.bug_report_rounded,
                   iconBgColor: const Color(0xFFEC4899),

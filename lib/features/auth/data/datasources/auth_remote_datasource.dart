@@ -189,11 +189,21 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> signOut() async {
     try {
-      await _client.auth.signOut();
-    } on AuthException catch (e) {
-      throw core_exceptions.AuthException(e.message, cause: e);
-    } catch (e) {
-      throw core_exceptions.AuthException('Failed to sign out', cause: e);
+      await _client.auth
+          .signOut(scope: SignOutScope.global)
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Offline, slow network, or already-revoked tokens must never trap a
+      // user in a signed-in state. Local sign-out executes in `finally`.
+    } finally {
+      try {
+        await _client.auth.signOut(scope: SignOutScope.local);
+      } catch (e) {
+        throw core_exceptions.AuthException(
+          'Failed to sign out locally',
+          cause: e,
+        );
+      }
     }
   }
 

@@ -5,11 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/portal_theme.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/features/administrator/domain/entities/admin_user_entry.dart';
 import 'package:petconnect_ai/features/administrator/presentation/providers/admin_providers.dart';
 import 'package:petconnect_ai/features/administrator/presentation/widgets/admin_bottom_nav_bar.dart';
-import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
 import 'package:petconnect_ai/shared/widgets/chips/app_chip.dart';
@@ -209,84 +208,86 @@ class _AdminUserManagementScreenState
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(adminUserDirectoryProvider);
-        await ref.read(adminUserDirectoryProvider.future).catchError((_) => <AdminUserEntry>[]);
+        await ref
+            .read(adminUserDirectoryProvider.future)
+            .catchError((_) => <AdminUserEntry>[]);
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Global User Stats Header ────────────────────────
-              _buildUserStatsRow(
-                theme,
-                colorScheme,
-                adminAccent,
-                totalUsers: totalUsers,
-                activeVets: activeVets,
-                rescuers: rescuers,
-              ),
-
-              AppSpacing.vGapMd,
-
-              // ── Quick Module Jump Navigation ─────────────────────
-              _buildQuickModulesRow(theme, colorScheme),
-
-              AppSpacing.vGapLg,
-
-              // ── Search Bar & Role Filters ────────────────────────
-              AppTextField(
-                controller: _searchController,
-                hintText: 'Search by user name, email, or ID...',
-                prefixIcon: const Icon(Icons.search),
-                onChanged: (_) => setState(() {}),
-              ),
-
-              AppSpacing.vGapMd,
-
-              _buildRoleFilterChips(theme, colorScheme),
-
-              AppSpacing.vGapLg,
-
-              // ── Directory Header & User Roster Cards ─────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Global User Directory ($totalUsers Total)',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: AppTypography.bold,
-                    ),
-                  ),
-                  Text(
-                    'Showing ${filtered.length} accounts',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-
-              AppSpacing.vGapSm,
-
-              if (filtered.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: Center(child: Text('No users match the filter.')),
-                )
-              else
-                ...filtered.map(
-                  (u) => _buildUserCard(context, theme, colorScheme, u),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Global User Stats Header ────────────────────────
+                _buildUserStatsRow(
+                  theme,
+                  colorScheme,
+                  adminAccent,
+                  totalUsers: totalUsers,
+                  activeVets: activeVets,
+                  rescuers: rescuers,
                 ),
 
-              AppSpacing.vGapXl,
-            ],
+                AppSpacing.vGapMd,
+
+                // ── Quick Module Jump Navigation ─────────────────────
+                _buildQuickModulesRow(theme, colorScheme),
+
+                AppSpacing.vGapLg,
+
+                // ── Search Bar & Role Filters ────────────────────────
+                AppTextField(
+                  controller: _searchController,
+                  hintText: 'Search by user name, email, or ID...',
+                  prefixIcon: const Icon(Icons.search),
+                  onChanged: (_) => setState(() {}),
+                ),
+
+                AppSpacing.vGapMd,
+
+                _buildRoleFilterChips(theme, colorScheme),
+
+                AppSpacing.vGapLg,
+
+                // ── Directory Header & User Roster Cards ─────────────
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Global User Directory ($totalUsers Total)',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: AppTypography.bold,
+                      ),
+                    ),
+                    Text(
+                      'Showing ${filtered.length} accounts',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+
+                AppSpacing.vGapSm,
+
+                if (filtered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    child: Center(child: Text('No users match the filter.')),
+                  )
+                else
+                  ...filtered.map(
+                    (u) => _buildUserCard(context, theme, colorScheme, u),
+                  ),
+
+                AppSpacing.vGapXl,
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -404,49 +405,49 @@ class _AdminUserManagementScreenState
       {
         'label': 'Staff & Ops',
         'icon': Icons.badge_outlined,
-        'color': const Color(0xFF2563EB),
+        'color': const Color(0xFF1E4E79),
         'path': RoutePaths.adminStaff,
       },
       {
         'label': 'CMS Articles',
         'icon': Icons.article_outlined,
-        'color': const Color(0xFF059669),
+        'color': const Color(0xFF0F4C3A),
         'path': RoutePaths.adminContent,
       },
       {
         'label': 'Analytics',
         'icon': Icons.insights_outlined,
-        'color': const Color(0xFF7C3AED),
+        'color': const Color(0xFF3F4D7A),
         'path': RoutePaths.adminReports,
       },
       {
         'label': 'Security Posture',
         'icon': Icons.security_outlined,
-        'color': const Color(0xFFDC2626),
+        'color': const Color(0xFFC2512D),
         'path': RoutePaths.adminSecurity,
       },
       {
         'label': 'System Health',
         'icon': Icons.dns_outlined,
-        'color': const Color(0xFF0284C7),
+        'color': const Color(0xFF165B6B),
         'path': RoutePaths.adminHealth,
       },
       {
         'label': 'Global Settings',
         'icon': Icons.tune_outlined,
-        'color': const Color(0xFFEA580C),
+        'color': const Color(0xFF9A6F22),
         'path': RoutePaths.adminSettings,
       },
       {
         'label': 'Moderation',
         'icon': Icons.gavel_outlined,
-        'color': const Color(0xFF8B5CF6),
+        'color': const Color(0xFF6D3B5E),
         'path': RoutePaths.adminModeration,
       },
       {
         'label': 'Audit Logs',
         'icon': Icons.receipt_long_outlined,
-        'color': const Color(0xFF64748B),
+        'color': const Color(0xFF4F5D54),
         'path': RoutePaths.adminAuditLogs,
       },
     ];
@@ -459,56 +460,43 @@ class _AdminUserManagementScreenState
           final color = m['color'] as Color;
           final label = m['label'] as String;
           final path = m['path'] as String;
+          final iconColor = isDark
+              ? (Color.lerp(color, Colors.white, 0.36) ?? color)
+              : (Color.lerp(color, const Color(0xFF171916), 0.14) ?? color);
 
           return Padding(
-            padding: const EdgeInsets.only(right: 10.0),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => context.push(path),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+            padding: const EdgeInsets.only(right: 8.0),
+            child: Material(
+              color: color.withValues(alpha: isDark ? 0.16 : 0.085),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: color.withValues(alpha: isDark ? 0.34 : 0.20),
                 ),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.08,
-                    ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push(path),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 10,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.04,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, color: iconColor, size: 18),
+                      const SizedBox(width: 8),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: colorScheme.onSurface,
+                        ),
                       ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(icon, color: Colors.white, size: 16),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1113,7 +1101,7 @@ class _AdminUserManagementScreenState
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              await ref.read(signOutProvider)(const NoParams());
+              await ref.read(sessionServiceProvider).signOutAndReset();
               if (context.mounted) {
                 context.go(RoutePaths.login);
               }

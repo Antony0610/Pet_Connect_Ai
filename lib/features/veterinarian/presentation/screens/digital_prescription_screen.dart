@@ -13,6 +13,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/health_providers.dart';
+import 'package:petconnect_ai/features/storage/domain/entities/pet_document.dart';
 import 'package:petconnect_ai/features/storage/presentation/providers/storage_providers.dart';
 import 'package:petconnect_ai/features/veterinarian/domain/entities/prescription.dart';
 import 'package:petconnect_ai/features/veterinarian/domain/entities/vet_patient.dart';
@@ -21,7 +22,6 @@ import 'package:petconnect_ai/features/veterinarian/presentation/widgets/vet_dos
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
 import 'package:petconnect_ai/shared/widgets/cards/app_card.dart';
-import 'package:share_plus/share_plus.dart';
 
 class DigitalPrescriptionScreen extends ConsumerStatefulWidget {
   const DigitalPrescriptionScreen({super.key});
@@ -280,20 +280,37 @@ class _DigitalPrescriptionScreenState
 
     final bytes = await doc.save();
     final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/Prescription_$rxNumber.pdf');
+    final stamp = DateFormat('yyyyMMdd_HHmmss').format(now);
+    final uniqueFileName = 'Prescription_${rxNumber}_$stamp.pdf';
+    final file = File('${tempDir.path}/$uniqueFileName');
     await file.writeAsBytes(bytes, flush: true);
 
     final user = client.auth.currentUser;
-    await client.from('pet_documents').insert({
-      'pet_id': targetPetId,
-      'document_name': 'Prescription $rxNumber - $petName.pdf',
-      'document_type': 'Prescription',
-      'file_path': file.path,
-      'file_size': bytes.length,
-      'mime_type': 'application/pdf',
-      if (user != null) 'uploaded_by': user.id,
-      'created_at': now.toIso8601String(),
-    }).catchError((_) => null);
+    if (user != null) {
+      String? petOwnerId;
+      try {
+        final petRow = await client
+            .from('pets')
+            .select('owner_id')
+            .eq('id', targetPetId)
+            .maybeSingle();
+        petOwnerId = petRow?['owner_id'] as String?;
+      } catch (_) {}
+
+      await ref
+          .read(storageRepositoryProvider)
+          .uploadPetDocument(
+            userId: user.id,
+            ownerId: petOwnerId ?? user.id,
+            petId: targetPetId,
+            bytes: bytes,
+            fileName: uniqueFileName,
+            mimeType: 'application/pdf',
+            documentName:
+                'Prescription $rxNumber - $petName (${DateFormat('MMM d, y').format(now)}).pdf',
+            documentType: DocumentCategory.prescription,
+          );
+    }
 
     final medSummary = _medications.map((m) => '${m["name"]} (${m["dosage"]} | ${m["frequency"]})').join(', ');
     await client.from('health_records').insert({
@@ -647,10 +664,10 @@ class _DigitalPrescriptionScreenState
                           doctorName: doctorName,
                         );
                         if (file != null && context.mounted) {
-                          // ignore: deprecated_member_use
-                          await Share.shareXFiles(
-                            [XFile(file.path, mimeType: 'application/pdf')],
-                            text: '🐾 Digital Prescription Rx #$rxNumber for ${_selectedPatient?.name ?? "Patient"}.',
+                          await ExternalActions.shareFiles(
+                            [file.path],
+                            mimeTypes: const ['application/pdf'],
+                            text: 'Digital Prescription Rx #$rxNumber for ${_selectedPatient?.name ?? "Patient"}.',
                             subject: 'Prescription $rxNumber',
                           );
                         }

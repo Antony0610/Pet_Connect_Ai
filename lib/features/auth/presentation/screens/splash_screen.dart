@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
+import 'package:petconnect_ai/router/route_paths.dart';
 
 /// Editorial launch screen for **PetConnect AI — Clinical Herbarium**.
 ///
@@ -27,7 +31,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late final AnimationController _entrance;
   late final AnimationController _ambient;
   late final Future<void> _minDelay;
+  Timer? _timeoutTimer;
   bool _navigated = false;
+  bool _timedOut = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -40,17 +47,69 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2600),
     )..repeat();
-    _minDelay = Future<void>.delayed(_minDisplay);
+
+    final hasActiveSession =
+        ref.read(supabaseClientProvider).auth.currentSession != null;
+    _minDelay = hasActiveSession
+        ? Future<void>.value()
+        : Future<void>.delayed(_minDisplay);
+
+    _startTimeout();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final current = ref.read(splashDestinationProvider);
-      current.whenData(_goWhenReady);
+      current.when(
+        data: _goWhenReady,
+        error: (e, _) => _showError(e),
+        loading: () {},
+      );
     });
+  }
+
+  void _startTimeout() {
+    _timeoutTimer?.cancel();
+    _timeoutTimer = Timer(const Duration(seconds: 8), () {
+      if (!mounted || _navigated) return;
+      setState(() {
+        _timedOut = true;
+        _errorMessage =
+            'Taking longer than expected to load your account. Check your connection and try again.';
+      });
+    });
+  }
+
+  void _showError(Object error) {
+    _timeoutTimer?.cancel();
+    if (!mounted || _navigated) return;
+    setState(() {
+      _timedOut = false;
+      _errorMessage = error.toString().replaceFirst('Exception: ', '');
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _errorMessage = null;
+      _timedOut = false;
+    });
+    _startTimeout();
+    ref.invalidate(currentUserProfileProvider);
+    ref.invalidate(splashDestinationProvider);
+  }
+
+  Future<void> _backToSignIn() async {
+    _timeoutTimer?.cancel();
+    await ref.read(sessionServiceProvider).signOutAndReset();
+    if (mounted) {
+      _navigated = true;
+      context.go(RoutePaths.login);
+    }
   }
 
   @override
   void dispose() {
+    _timeoutTimer?.cancel();
     _entrance.dispose();
     _ambient.dispose();
     super.dispose();
@@ -58,6 +117,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   Future<void> _goWhenReady(String destination) async {
     if (_navigated) return;
+    _timeoutTimer?.cancel();
     await _minDelay;
     if (!mounted || _navigated) return;
     _navigated = true;
@@ -73,7 +133,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
 
     ref.listen(splashDestinationProvider, (previous, next) {
-      next.whenData(_goWhenReady);
+      next.when(
+        data: _goWhenReady,
+        error: (e, _) => _showError(e),
+        loading: () {},
+      );
     });
 
     return Scaffold(
@@ -219,34 +283,68 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     },
                   ),
                   const Spacer(flex: 3),
-                  // Minimal hairline progress rule at bottom
-                  AnimatedBuilder(
-                    animation: _ambient,
-                    builder: (context, _) {
-                      return Container(
-                        width: 96,
-                        height: 2,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: scheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
+                  if (_errorMessage != null) ...[
+                    Icon(
+                      _timedOut
+                          ? Icons.wifi_off_rounded
+                          : Icons.error_outline_rounded,
+                      size: 28,
+                      color: scheme.error,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _retry,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Retry'),
                         ),
-                        alignment: Alignment(
-                          reduced ? 0 : (-1.0 + 2.0 * _ambient.value),
-                          0,
+                        OutlinedButton(
+                          onPressed: _backToSignIn,
+                          child: const Text('Back to Sign In'),
                         ),
-                        child: FractionallySizedBox(
-                          widthFactor: 0.42,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(2),
+                      ],
+                    ),
+                  ] else
+                    // Minimal hairline progress rule at bottom
+                    AnimatedBuilder(
+                      animation: _ambient,
+                      builder: (context, _) {
+                        return Container(
+                          width: 96,
+                          height: 2,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: scheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          alignment: Alignment(
+                            reduced ? 0 : (-1.0 + 2.0 * _ambient.value),
+                            0,
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: 0.42,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
                   const SizedBox(height: AppSpacing.xl),
                 ],
               ),

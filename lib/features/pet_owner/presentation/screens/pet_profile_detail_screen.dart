@@ -481,7 +481,7 @@ class _QuickActionsGrid extends ConsumerWidget {
       QuickActionItemSpec(
         title: 'Health\nPassport',
         icon: Icons.health_and_safety_rounded,
-        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        gradientColors: const [Color(0xFF0F4C3A), Color(0xFF0A372A)],
         onTap: () {
           if (pet != null) {
             context.push(RoutePaths.ownerHealth);
@@ -491,7 +491,7 @@ class _QuickActionsGrid extends ConsumerWidget {
       QuickActionItemSpec(
         title: 'QR Pass\nModal',
         icon: Icons.qr_code_2_rounded,
-        gradientColors: const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+        gradientColors: const [Color(0xFF1E4E79), Color(0xFF163A5C)],
         onTap: () {
           if (pet != null) {
             PetEmergencyQrModal.show(context, pet!);
@@ -501,7 +501,7 @@ class _QuickActionsGrid extends ConsumerWidget {
       QuickActionItemSpec(
         title: 'PDF Health\nExport',
         icon: Icons.picture_as_pdf_rounded,
-        gradientColors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+        gradientColors: const [Color(0xFF3F4D7A), Color(0xFF2D3859)],
         onTap: () async {
           if (pet != null) {
             final owner = ref.read(currentUserProfileProvider).valueOrNull;
@@ -523,13 +523,13 @@ class _QuickActionsGrid extends ConsumerWidget {
       QuickActionItemSpec(
         title: 'Smart\nCollar',
         icon: Icons.podcasts_rounded,
-        gradientColors: const [Color(0xFF06B6D4), Color(0xFF0E7490)],
+        gradientColors: const [Color(0xFF165B6B), Color(0xFF0F434F)],
         onTap: () => context.push(RoutePaths.ownerCollar),
       ),
       QuickActionItemSpec(
         title: 'Lost Mode\nSOS',
         icon: Icons.campaign_rounded,
-        gradientColors: const [Color(0xFFEF4444), Color(0xFFB91C1C)],
+        gradientColors: const [Color(0xFFC2512D), Color(0xFF9A3E20)],
         badgeText: 'SOS',
         isDanger: true,
         onTap: () => context.push(RoutePaths.ownerLostMode),
@@ -537,7 +537,7 @@ class _QuickActionsGrid extends ConsumerWidget {
       QuickActionItemSpec(
         title: 'Photo\nGallery',
         icon: Icons.photo_library_rounded,
-        gradientColors: const [Color(0xFFEC4899), Color(0xFFBE185D)],
+        gradientColors: const [Color(0xFF6D3B5E), Color(0xFF512A45)],
         onTap: () {
           if (pet != null) {
             context.pushNamed(

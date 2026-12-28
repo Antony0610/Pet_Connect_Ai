@@ -82,7 +82,7 @@ class _EditOwnerProfileDialogState
     super.dispose();
   }
 
-  (double, double) _resolveCoordinatesForCity(String city) {
+  (double?, double?) _resolveCoordinatesForCity(String city) {
     final lower = city.toLowerCase().trim();
     if (lower.contains('annamanada')) {
       return (10.2312, 76.2829);
@@ -116,10 +116,11 @@ class _EditOwnerProfileDialogState
     } else if (lower.contains('chennai')) {
       return (13.0827, 80.2707);
     }
-    return (
-      widget.profile.latitude ?? 10.2312,
-      widget.profile.longitude ?? 76.2829,
-    );
+    // Never invent fake fallback coordinates for an unknown city.
+    if (lower == (widget.profile.city ?? '').toLowerCase().trim()) {
+      return (widget.profile.latitude, widget.profile.longitude);
+    }
+    return (null, null);
   }
 
   Future<void> _pickAvatar() async {

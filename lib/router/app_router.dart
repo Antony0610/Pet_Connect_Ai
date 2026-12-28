@@ -15,6 +15,7 @@ import 'package:petconnect_ai/features/administrator/presentation/screens/admin_
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_security_center_screen.dart';
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_staff_management_screen.dart';
 import 'package:petconnect_ai/features/administrator/presentation/screens/admin_user_management_screen.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/auth/presentation/screens/create_account_screen.dart';
 import 'package:petconnect_ai/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:petconnect_ai/features/auth/presentation/screens/initial_pet_setup_screen.dart';
@@ -76,6 +77,7 @@ import 'package:petconnect_ai/features/pet_owner/presentation/screens/smart_coll
 import 'package:petconnect_ai/features/pet_owner/presentation/screens/smart_collar_tracking_screen.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/screens/treatment_plan_screen.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/screens/vaccination_overview_screen.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_portal_shell.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/screens/appointment_management_screen.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/screens/clinic_analytics_screen.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/screens/clinic_management_screen.dart';
@@ -122,14 +124,17 @@ import 'package:petconnect_ai/shared/widgets/screens/public_qr_landing_screen.da
 final routerProvider = Provider<GoRouter>((ref) {
   final logger = ref.watch(loggerProvider);
   final guard = RouteGuard(ref);
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-  final client = ref.watch(supabaseClientProvider);
+  final refreshNotifier = _AuthRouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: RoutePaths.splash,
     debugLogDiagnostics: ref.watch(appConfigProvider).isDebuggable,
     observers: [AppRouteObserver(logger)],
-    refreshListenable: GoRouterRefreshStream(client.auth.onAuthStateChange),
+    refreshListenable: refreshNotifier,
     redirect: guard.redirect,
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Page Not Found')),
@@ -293,339 +298,396 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
-      // ── Pet Owner portal ───────────────────────────────────────
-      GoRoute(
-        path: RoutePaths.ownerHome,
-        name: RouteNames.ownerHome,
-        pageBuilder: (context, state) => editorialFadePage(
-          key: state.pageKey,
-          name: state.name,
-          duration: AppDurations.short4,
-          child: const HomeDashboardScreen(),
-        ),
-        routes: [
-          GoRoute(
-            path: 'notifications',
-            name: RouteNames.ownerNotifications,
-            builder: (context, state) => const NotificationsScreen(),
-          ),
-          GoRoute(
-            path: 'pets',
-            name: RouteNames.ownerPets,
-            pageBuilder: (context, state) => editorialFadePage(
-              key: state.pageKey,
-              name: state.name,
-              duration: AppDurations.short4,
-              child: const MyPetsListScreen(),
-            ),
+      // ── Pet Owner portal (persistent 5-tab shell) ──────────────
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            OwnerPortalShell(navigationShell: navigationShell),
+        branches: [
+          // Branch 0 — Home (+ owner-level pushed routes on root navigator)
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'add',
-                name: RouteNames.ownerPetAdd,
-                builder: (context, state) => const AddPetScreen(),
-              ),
-              GoRoute(
-                path: ':petId',
-                name: RouteNames.ownerPetDetail,
-                builder: (context, state) => const PetProfileDetailScreen(),
+                path: RoutePaths.ownerHome,
+                name: RouteNames.ownerHome,
+                builder: (context, state) => const HomeDashboardScreen(),
                 routes: [
                   GoRoute(
-                    path: 'edit',
-                    name: RouteNames.ownerPetEdit,
-                    builder: (context, state) => const EditPetProfileScreen(),
+                    path: 'notifications',
+                    name: RouteNames.ownerNotifications,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const NotificationsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'health',
+                    name: RouteNames.ownerHealth,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const HealthPassportDashboardScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'medical',
+                        name: RouteNames.ownerHealthMedical,
+                        builder: (context, state) =>
+                            const MedicalHistoryRecordScreen(),
+                      ),
+                      GoRoute(
+                        path: 'vaccinations',
+                        name: RouteNames.ownerHealthVaccinations,
+                        builder: (context, state) =>
+                            const VaccinationOverviewScreen(),
+                      ),
+                      GoRoute(
+                        path: 'timeline',
+                        name: RouteNames.ownerHealthTimeline,
+                        builder: (context, state) =>
+                            const HealthPassportTimelineScreen(),
+                      ),
+                      GoRoute(
+                        path: 'growth',
+                        name: RouteNames.ownerHealthGrowth,
+                        builder: (context, state) =>
+                            const GrowthWeightAnalyticsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'vault',
+                        name: RouteNames.ownerHealthVault,
+                        builder: (context, state) =>
+                            const PetDocumentsVaultScreen(),
+                      ),
+                      GoRoute(
+                        path: 'treatment',
+                        name: RouteNames.ownerHealthTreatment,
+                        builder: (context, state) =>
+                            const TreatmentPlanScreen(),
+                      ),
+                    ],
+                  ),
+                  // Direct sibling so /owner/ai/chat NEVER injects a phantom
+                  // AiHub route between Home and AI Chat (real Hero morph!).
+                  GoRoute(
+                    path: 'ai/chat',
+                    name: RouteNames.ownerAiChat,
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final convId =
+                          state.uri.queryParameters['conversationId'];
+                      final prompt =
+                          state.uri.queryParameters['prompt'] ??
+                          state.uri.queryParameters['q'];
+                      final fromHub =
+                          state.uri.queryParameters['from'] == 'hub';
+                      return editorialFadePage(
+                        key: state.pageKey,
+                        name: state.name,
+                        duration: AppDurations.medium2,
+                        child: AiAssistantChatScreen(
+                          initialConversationId: convId,
+                          initialPrompt: prompt,
+                          openedFromHub: fromHub,
+                        ),
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'ai',
+                    name: RouteNames.ownerAiAssistant,
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) => editorialFadePage(
+                      key: state.pageKey,
+                      name: state.name,
+                      duration: AppDurations.medium2,
+                      child: const AiHubDashboardScreen(),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'insights',
+                        name: RouteNames.ownerAiInsights,
+                        builder: (context, state) =>
+                            const AiHealthInsightsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'recommendations',
+                        name: RouteNames.ownerAiRecommendations,
+                        builder: (context, state) =>
+                            const AiRecommendationsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'reports',
+                        name: RouteNames.ownerAiReports,
+                        builder: (context, state) => const AiReportsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'history',
+                        name: RouteNames.ownerAiHistory,
+                        builder: (context, state) => const AiHistoryScreen(),
+                      ),
+                      GoRoute(
+                        path: 'analysis',
+                        name: RouteNames.ownerAiAnalysis,
+                        builder: (context, state) =>
+                            const AiHealthAnalysisScreen(),
+                      ),
+                      GoRoute(
+                        path: 'diagnostic',
+                        name: RouteNames.ownerAiDiagnostic,
+                        builder: (context, state) =>
+                            const AiDiagnosticCenterScreen(),
+                      ),
+                      GoRoute(
+                        path: 'scan',
+                        name: RouteNames.ownerAiScan,
+                        builder: (context, state) =>
+                            const AiScanIdentifyScreen(),
+                      ),
+                      GoRoute(
+                        path: 'toxicity',
+                        name: RouteNames.ownerAiToxicity,
+                        builder: (context, state) =>
+                            const IngredientPlantToxicityScreen(),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'lost-mode',
+                    name: RouteNames.ownerLostMode,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const ActivateLostModeScreen(),
+                  ),
+                  GoRoute(
+                    path: 'lost-dashboard',
+                    name: RouteNames.ownerLostDashboard,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const LostPetDashboardScreen(),
+                  ),
+                  GoRoute(
+                    path: 'search',
+                    name: RouteNames.ownerSearch,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const GlobalSearchScreen(),
                   ),
                   GoRoute(
                     path: 'settings',
-                    name: RouteNames.ownerPetSettings,
-                    builder: (context, state) => const PetSettingsScreen(),
-                  ),
-                  GoRoute(
-                    path: 'delete',
-                    name: RouteNames.ownerPetDelete,
-                    builder: (context, state) =>
-                        const DeletePetConfirmationScreen(),
-                  ),
-                  GoRoute(
-                    path: 'gallery',
-                    name: RouteNames.ownerPetGallery,
-                    builder: (context, state) => const PetMediaGalleryScreen(),
-                  ),
-                  GoRoute(
-                    path: 'sharing',
-                    name: RouteNames.ownerPetSharing,
-                    builder: (context, state) => const PetSharingScreen(),
+                    name: RouteNames.ownerSettings,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const SettingsScreen(),
                   ),
                 ],
               ),
             ],
           ),
-          GoRoute(
-            path: 'health',
-            name: RouteNames.ownerHealth,
-            builder: (context, state) => const HealthPassportDashboardScreen(),
+          // Branch 1 — My Pets
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'medical',
-                name: RouteNames.ownerHealthMedical,
-                builder: (context, state) => const MedicalHistoryRecordScreen(),
-              ),
-              GoRoute(
-                path: 'vaccinations',
-                name: RouteNames.ownerHealthVaccinations,
-                builder: (context, state) => const VaccinationOverviewScreen(),
-              ),
-              GoRoute(
-                path: 'timeline',
-                name: RouteNames.ownerHealthTimeline,
-                builder: (context, state) =>
-                    const HealthPassportTimelineScreen(),
-              ),
-              GoRoute(
-                path: 'growth',
-                name: RouteNames.ownerHealthGrowth,
-                builder: (context, state) =>
-                    const GrowthWeightAnalyticsScreen(),
-              ),
-              GoRoute(
-                path: 'vault',
-                name: RouteNames.ownerHealthVault,
-                builder: (context, state) => const PetDocumentsVaultScreen(),
-              ),
-              GoRoute(
-                path: 'treatment',
-                name: RouteNames.ownerHealthTreatment,
-                builder: (context, state) => const TreatmentPlanScreen(),
+                path: RoutePaths.ownerPets,
+                name: RouteNames.ownerPets,
+                builder: (context, state) => const MyPetsListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'add',
+                    name: RouteNames.ownerPetAdd,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const AddPetScreen(),
+                  ),
+                  GoRoute(
+                    path: ':petId',
+                    name: RouteNames.ownerPetDetail,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const PetProfileDetailScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: RouteNames.ownerPetEdit,
+                        builder: (context, state) =>
+                            const EditPetProfileScreen(),
+                      ),
+                      GoRoute(
+                        path: 'settings',
+                        name: RouteNames.ownerPetSettings,
+                        builder: (context, state) => const PetSettingsScreen(),
+                      ),
+                      GoRoute(
+                        path: 'delete',
+                        name: RouteNames.ownerPetDelete,
+                        builder: (context, state) =>
+                            const DeletePetConfirmationScreen(),
+                      ),
+                      GoRoute(
+                        path: 'gallery',
+                        name: RouteNames.ownerPetGallery,
+                        builder: (context, state) =>
+                            const PetMediaGalleryScreen(),
+                      ),
+                      GoRoute(
+                        path: 'sharing',
+                        name: RouteNames.ownerPetSharing,
+                        builder: (context, state) => const PetSharingScreen(),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
-          // Direct sibling so /owner/ai/chat NEVER injects a phantom AiHub
-          // route between Home and AI Chat (unlocks real Home <-> Chat Hero!).
-          GoRoute(
-            path: 'ai/chat',
-            name: RouteNames.ownerAiChat,
-            pageBuilder: (context, state) {
-              final convId = state.uri.queryParameters['conversationId'];
-              final prompt =
-                  state.uri.queryParameters['prompt'] ??
-                  state.uri.queryParameters['q'];
-              final fromHub = state.uri.queryParameters['from'] == 'hub';
-              return editorialFadePage(
-                key: state.pageKey,
-                name: state.name,
-                duration: AppDurations.medium2,
-                child: AiAssistantChatScreen(
-                  initialConversationId: convId,
-                  initialPrompt: prompt,
-                  openedFromHub: fromHub,
+          // Branch 2 — Community
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.ownerCommunity,
+                name: RouteNames.ownerCommunity,
+                builder: (context, state) => CommunityHubScreen(
+                  initialPostId: state.uri.queryParameters['postId'],
+                  initialCommentId: state.uri.queryParameters['commentId'],
                 ),
-              );
-            },
-          ),
-          GoRoute(
-            path: 'ai',
-            name: RouteNames.ownerAiAssistant,
-            pageBuilder: (context, state) => editorialFadePage(
-              key: state.pageKey,
-              name: state.name,
-              duration: AppDurations.medium2,
-              child: const AiHubDashboardScreen(),
-            ),
-            routes: [
-              GoRoute(
-                path: 'insights',
-                name: RouteNames.ownerAiInsights,
-                builder: (context, state) => const AiHealthInsightsScreen(),
-              ),
-              GoRoute(
-                path: 'recommendations',
-                name: RouteNames.ownerAiRecommendations,
-                builder: (context, state) => const AiRecommendationsScreen(),
-              ),
-              GoRoute(
-                path: 'reports',
-                name: RouteNames.ownerAiReports,
-                builder: (context, state) => const AiReportsScreen(),
-              ),
-              GoRoute(
-                path: 'history',
-                name: RouteNames.ownerAiHistory,
-                builder: (context, state) => const AiHistoryScreen(),
-              ),
-              GoRoute(
-                path: 'analysis',
-                name: RouteNames.ownerAiAnalysis,
-                builder: (context, state) => const AiHealthAnalysisScreen(),
-              ),
-              GoRoute(
-                path: 'diagnostic',
-                name: RouteNames.ownerAiDiagnostic,
-                builder: (context, state) => const AiDiagnosticCenterScreen(),
-              ),
-              GoRoute(
-                path: 'scan',
-                name: RouteNames.ownerAiScan,
-                builder: (context, state) => const AiScanIdentifyScreen(),
-              ),
-              GoRoute(
-                path: 'toxicity',
-                name: RouteNames.ownerAiToxicity,
-                builder: (context, state) =>
-                    const IngredientPlantToxicityScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'collar',
-            name: RouteNames.ownerCollar,
-            pageBuilder: (context, state) => editorialFadePage(
-              key: state.pageKey,
-              name: state.name,
-              duration: AppDurations.short4,
-              child: const SmartCollarDashboardScreen(),
-            ),
-            routes: [
-              GoRoute(
-                path: 'tracking',
-                name: RouteNames.ownerCollarTracking,
-                builder: (context, state) => const SmartCollarTrackingScreen(),
-              ),
-              GoRoute(
-                path: 'activity',
-                name: RouteNames.ownerCollarActivity,
-                builder: (context, state) => const SmartCollarActivityScreen(),
-              ),
-              GoRoute(
-                path: 'geofence',
-                name: RouteNames.ownerCollarGeofence,
-                builder: (context, state) => const SmartCollarGeofenceScreen(),
-              ),
-              GoRoute(
-                path: 'diagnostics',
-                name: RouteNames.ownerCollarDiagnostics,
-                builder: (context, state) =>
-                    const SmartCollarDiagnosticsScreen(),
-              ),
-              GoRoute(
-                path: 'settings',
-                name: RouteNames.ownerCollarSettings,
-                builder: (context, state) => const SmartCollarSettingsScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: 'lost-mode',
-            name: RouteNames.ownerLostMode,
-            builder: (context, state) => const ActivateLostModeScreen(),
-          ),
-          GoRoute(
-            path: 'lost-dashboard',
-            name: RouteNames.ownerLostDashboard,
-            builder: (context, state) => const LostPetDashboardScreen(),
-          ),
-          GoRoute(
-            path: 'community',
-            name: RouteNames.ownerCommunity,
-            pageBuilder: (context, state) => editorialFadePage(
-              key: state.pageKey,
-              name: state.name,
-              duration: AppDurations.short4,
-              child: CommunityHubScreen(
-                initialPostId: state.uri.queryParameters['postId'],
-                initialCommentId: state.uri.queryParameters['commentId'],
-              ),
-            ),
-            routes: [
-              GoRoute(
-                path: 'create-post',
-                name: RouteNames.ownerCommunityCreatePost,
-                builder: (context, state) => const CreatePostScreen(),
-              ),
-              GoRoute(
-                path: 'discover',
-                name: RouteNames.ownerCommunityDiscover,
-                builder: (context, state) => const DiscoverFeedScreen(),
-              ),
-              GoRoute(
-                path: 'local',
-                name: RouteNames.ownerCommunityLocal,
-                builder: (context, state) => const LocalCommunityScreen(),
-              ),
-              GoRoute(
-                path: 'sightings',
-                name: RouteNames.ownerCommunitySightings,
-                builder: (context, state) => const CommunitySightingsScreen(),
-              ),
-              GoRoute(
-                path: 'lost-found',
-                name: RouteNames.ownerCommunityLostFound,
-                builder: (context, state) => const LostFoundCommunityScreen(),
-              ),
-              GoRoute(
-                path: 'events',
-                name: RouteNames.ownerCommunityEvents,
-                builder: (context, state) => const CommunityEventsScreen(),
-              ),
-              GoRoute(
-                path: 'adoption',
-                name: RouteNames.ownerCommunityAdoption,
-                builder: (context, state) => const PetAdoptionScreen(),
-              ),
-              GoRoute(
-                path: 'messages',
-                name: RouteNames.ownerCommunityMessages,
-                builder: (context, state) => CommunityMessagesScreen(
-                  initialOtherUserId:
-                      state.uri.queryParameters['otherUserId'] ??
-                      (state.extra is String ? state.extra as String : null),
-                ),
-              ),
-              GoRoute(
-                path: 'search',
-                name: RouteNames.ownerCommunitySearch,
-                builder: (context, state) => const CommunitySearchScreen(),
-              ),
-              GoRoute(
-                path: 'achievements',
-                name: RouteNames.ownerCommunityBadges,
-                builder: (context, state) =>
-                    const CommunityAchievementsScreen(),
-              ),
-              GoRoute(
-                path: 'saved',
-                name: RouteNames.ownerCommunitySaved,
-                builder: (context, state) => const SavedContentScreen(),
-              ),
-              GoRoute(
-                path: 'live-feed',
-                name: RouteNames.ownerCommunityLiveFeed,
-                builder: (context, state) => const LiveActivityFeedScreen(),
-              ),
-              GoRoute(
-                path: 'settings',
-                name: RouteNames.ownerCommunitySettings,
-                builder: (context, state) => const CommunitySettingsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'create-post',
+                    name: RouteNames.ownerCommunityCreatePost,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const CreatePostScreen(),
+                  ),
+                  GoRoute(
+                    path: 'discover',
+                    name: RouteNames.ownerCommunityDiscover,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const DiscoverFeedScreen(),
+                  ),
+                  GoRoute(
+                    path: 'local',
+                    name: RouteNames.ownerCommunityLocal,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const LocalCommunityScreen(),
+                  ),
+                  GoRoute(
+                    path: 'sightings',
+                    name: RouteNames.ownerCommunitySightings,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const CommunitySightingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'lost-found',
+                    name: RouteNames.ownerCommunityLostFound,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const LostFoundCommunityScreen(),
+                  ),
+                  GoRoute(
+                    path: 'events',
+                    name: RouteNames.ownerCommunityEvents,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const CommunityEventsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'adoption',
+                    name: RouteNames.ownerCommunityAdoption,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const PetAdoptionScreen(),
+                  ),
+                  GoRoute(
+                    path: 'messages',
+                    name: RouteNames.ownerCommunityMessages,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => CommunityMessagesScreen(
+                      initialOtherUserId:
+                          state.uri.queryParameters['otherUserId'] ??
+                          (state.extra is String
+                              ? state.extra as String
+                              : null),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'search',
+                    name: RouteNames.ownerCommunitySearch,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const CommunitySearchScreen(),
+                  ),
+                  GoRoute(
+                    path: 'achievements',
+                    name: RouteNames.ownerCommunityBadges,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const CommunityAchievementsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'saved',
+                    name: RouteNames.ownerCommunitySaved,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const SavedContentScreen(),
+                  ),
+                  GoRoute(
+                    path: 'live-feed',
+                    name: RouteNames.ownerCommunityLiveFeed,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const LiveActivityFeedScreen(),
+                  ),
+                  GoRoute(
+                    path: 'settings',
+                    name: RouteNames.ownerCommunitySettings,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const CommunitySettingsScreen(),
+                  ),
+                ],
               ),
             ],
           ),
-          GoRoute(
-            path: 'profile',
-            name: RouteNames.ownerProfile,
-            pageBuilder: (context, state) => editorialFadePage(
-              key: state.pageKey,
-              name: state.name,
-              duration: AppDurations.short4,
-              child: const ProfileScreen(),
-            ),
+          // Branch 3 — Smart Collar
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.ownerCollar,
+                name: RouteNames.ownerCollar,
+                builder: (context, state) => const SmartCollarDashboardScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'tracking',
+                    name: RouteNames.ownerCollarTracking,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const SmartCollarTrackingScreen(),
+                  ),
+                  GoRoute(
+                    path: 'activity',
+                    name: RouteNames.ownerCollarActivity,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const SmartCollarActivityScreen(),
+                  ),
+                  GoRoute(
+                    path: 'geofence',
+                    name: RouteNames.ownerCollarGeofence,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const SmartCollarGeofenceScreen(),
+                  ),
+                  GoRoute(
+                    path: 'diagnostics',
+                    name: RouteNames.ownerCollarDiagnostics,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const SmartCollarDiagnosticsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'settings',
+                    name: RouteNames.ownerCollarSettings,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) =>
+                        const SmartCollarSettingsScreen(),
+                  ),
+                ],
+              ),
+            ],
           ),
-          GoRoute(
-            path: 'search',
-            name: RouteNames.ownerSearch,
-            builder: (context, state) => const GlobalSearchScreen(),
-          ),
-          GoRoute(
-            path: 'settings',
-            name: RouteNames.ownerSettings,
-            builder: (context, state) => const SettingsScreen(),
+          // Branch 4 — Profile
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.ownerProfile,
+                name: RouteNames.ownerProfile,
+                builder: (context, state) => const ProfileScreen(),
+              ),
+            ],
           ),
         ],
       ),
@@ -907,10 +969,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
 
-/// Listenable adapter that triggers GoRouter redirect re-evaluation when a
-/// Stream (e.g. Supabase `onAuthStateChange`) emits an event.
+/// Re-evaluates [GoRouter] redirects only when the authenticated user ID
+/// changes, the verified server profile finishes loading/errors, or an active
+/// login/logout transaction settles (ignoring token refresh churn).
+class _AuthRouterRefreshNotifier extends ChangeNotifier {
+  _AuthRouterRefreshNotifier(Ref ref) {
+    ref.listen<String?>(currentUserIdProvider, (_, __) => notifyListeners());
+    ref.listen(currentUserProfileProvider, (_, __) => notifyListeners());
+    ref.listen<bool>(authTransitionBusyProvider, (prev, next) {
+      if (prev == true && next == false) notifyListeners();
+    });
+  }
+}
+
+/// Listenable adapter retained for backwards compatibility if referenced by
+/// external tests or utilities.
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();

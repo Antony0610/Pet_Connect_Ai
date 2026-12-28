@@ -40,8 +40,13 @@ abstract class StorageRepository {
   ResultFuture<void> deleteGalleryMedia(String mediaId, String storagePath);
 
   /// Upload private document to `health-documents` or `vaccination-certificates`.
+  ///
+  /// When a veterinarian uploads for a patient, pass [ownerId] so the file is
+  /// stored under `<ownerId>/<petId>/...` and the pet owner can read & delete it
+  /// natively under Storage RLS.
   ResultFuture<PetDocument> uploadPetDocument({
     required String userId,
+    String? ownerId,
     required String petId,
     required Uint8List bytes,
     required String fileName,

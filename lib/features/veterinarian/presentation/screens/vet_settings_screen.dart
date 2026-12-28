@@ -13,9 +13,9 @@ import 'package:petconnect_ai/core/providers/theme_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/patient_queue_notifier.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/vet_providers.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/widgets/vet_bottom_nav_bar.dart';
@@ -427,13 +427,18 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     final clinic = clinics.isNotEmpty ? clinics.first : null;
     final prefs = ref.read(sharedPreferencesProvider);
     final nameCtrl = TextEditingController(
-      text: clinic?.name ?? prefs.getString('vet_practice_name') ?? 'Oakwood Veterinary Centre',
+      text:
+          clinic?.name ??
+          prefs.getString('vet_practice_name') ??
+          'Oakwood Veterinary Centre',
     );
     final feeCtrl = TextEditingController(
       text: prefs.getString('vet_consultation_fee') ?? '600',
     );
     final hoursCtrl = TextEditingController(
-      text: prefs.getString('vet_operating_hours') ?? 'Mon - Sat: 8:00 AM - 7:00 PM',
+      text:
+          prefs.getString('vet_operating_hours') ??
+          'Mon - Sat: 8:00 AM - 7:00 PM',
     );
 
     final saved = await showDialog<bool>(
@@ -573,7 +578,7 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(signOutProvider)(const NoParams());
+      await ref.read(sessionServiceProvider).signOutAndReset();
       if (mounted) context.go(RoutePaths.login);
     }
   }
@@ -585,7 +590,10 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Theme.of(ctx).colorScheme.error),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: Theme.of(ctx).colorScheme.error,
+            ),
             const SizedBox(width: 8),
             const Text('Delete Practitioner Account?'),
           ],
@@ -616,7 +624,7 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
         final user = client.auth.currentUser;
         if (user != null) {
           await client.from('profiles').delete().eq('id', user.id);
-          await client.auth.signOut();
+          await ref.read(sessionServiceProvider).signOutAndReset();
         }
         if (mounted) {
           context.showSnackbar('Veterinarian account successfully deleted.');
@@ -650,8 +658,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
     final themeLabel = themeMode == ThemeMode.system
         ? AppStrings.system(context)
         : (themeMode == ThemeMode.light
-            ? AppStrings.light(context)
-            : AppStrings.dark(context));
+              ? AppStrings.light(context)
+              : AppStrings.dark(context));
 
     final languageLabel = locale.languageCode == 'ml'
         ? 'മലയാളം (Malayalam)'
@@ -676,12 +684,7 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
       ),
       bottomNavigationBar: const VetBottomNavBar(currentTab: VetTab.dashboard),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          0,
-          AppSpacing.sm,
-          0,
-          bottomPad,
-        ),
+        padding: EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, bottomPad),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -692,7 +695,10 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
               children: [
                 // ── Practitioner Identity Banner ──────────────────────
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: _buildPractitionerHeader(
                     context,
                     scheme,
@@ -709,7 +715,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                   icon: Icons.access_time_rounded,
                   iconBgColor: const Color(0xFF0D9488),
                   title: 'Operational Schedule & Rates',
-                  subtitle: '${ref.watch(sharedPreferencesProvider).getString('vet_operating_hours') ?? 'Mon - Sat: 8:00 AM - 7:00 PM'} • Standard rate ₹${ref.watch(sharedPreferencesProvider).getString('vet_consultation_fee') ?? '600'}',
+                  subtitle:
+                      '${ref.watch(sharedPreferencesProvider).getString('vet_operating_hours') ?? 'Mon - Sat: 8:00 AM - 7:00 PM'} • Standard rate ₹${ref.watch(sharedPreferencesProvider).getString('vet_consultation_fee') ?? '600'}',
                   onTap: _showPracticeHoursDialog,
                 ),
                 _buildTelegramSwitchTile(
@@ -770,7 +777,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                   icon: Icons.notifications_active_rounded,
                   iconBgColor: const Color(0xFFF59E0B),
                   title: 'Emergency Triage Siren',
-                  subtitle: 'Play loud audio siren for incoming P1 triage cases',
+                  subtitle:
+                      'Play loud audio siren for incoming P1 triage cases',
                   value: _emergencyAudioAlert,
                   onChanged: _toggleEmergencyAudio,
                 ),
@@ -785,12 +793,21 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                   subtitle: 'Frees up local image and offline record cache',
                   trailingWidget: FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: _clearCache,
-                    child: const Text('Clear', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Clear',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   onTap: _clearCache,
                 ),
@@ -809,7 +826,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                   icon: Icons.bug_report_rounded,
                   iconBgColor: const Color(0xFFEC4899),
                   title: 'Report System Bug',
-                  subtitle: 'Send direct diagnostic report to PetConnect engineering',
+                  subtitle:
+                      'Send direct diagnostic report to PetConnect engineering',
                   onTap: _showBugReportDialog,
                 ),
                 _buildSectionDivider(scheme),
@@ -827,7 +845,8 @@ class _VetSettingsScreenState extends ConsumerState<VetSettingsScreen> {
                   icon: Icons.delete_forever_rounded,
                   iconBgColor: const Color(0xFFEF4444),
                   title: 'Delete Practitioner Account',
-                  subtitle: 'Permanently remove practice records and license links',
+                  subtitle:
+                      'Permanently remove practice records and license links',
                   isDestructive: true,
                   onTap: _deleteAccount,
                 ),

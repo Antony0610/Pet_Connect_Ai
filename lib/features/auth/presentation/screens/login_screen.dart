@@ -6,13 +6,10 @@ import 'package:petconnect_ai/core/theme/portal_theme.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
-import 'package:petconnect_ai/core/usecase/usecase.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/domain/entities/user_profile.dart';
-import 'package:petconnect_ai/features/auth/domain/usecases/sign_in_with_password.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
-import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
-import 'package:petconnect_ai/router/route_guard.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
 import 'package:petconnect_ai/shared/widgets/inputs/app_text_field.dart';
@@ -122,86 +119,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isSubmitting = true);
-    final email = _emailController.text.trim();
-    final result = await ref.read(signInWithPasswordProvider)(
-      SignInParams(email: email, password: _passwordController.text),
-    );
+    final outcome = await ref
+        .read(sessionServiceProvider)
+        .completeLogin(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+          selectedPortal: _selectedPortal,
+        );
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    await result.fold(
-      (failure) async {
-        if (mounted) context.showErrorSnack(failure.message);
-      },
-      (session) async {
-        // 1. Fetch user's registered database role profile
-        final getUserProfile = ref.read(getUserProfileProvider);
-        final profileResult = await getUserProfile(session.userId);
-        final profile = profileResult.fold((_) => null, (p) => p);
-
-        // 1b. Check if account is suspended
-        if (profile?.isSuspended == true) {
-          await ref.read(signOutProvider)(const NoParams());
-          if (mounted) {
-            context.showErrorSnack(
-              'Account suspended: Your account has been suspended by an administrator. Please contact support at support@petconnect.ai.',
-            );
-          }
-          return;
+    switch (outcome) {
+      case LoginRejected(:final message, :final suggestedPortal):
+        if (suggestedPortal != null) {
+          setState(() => _selectedPortal = suggestedPortal);
+          ref.read(selectedPortalProvider.notifier).state = suggestedPortal;
         }
-
-        final registeredRole = profile?.role ?? AppPortal.petOwner;
-        final isAuthorizedAdmin = profile?.role == AppPortal.administrator;
-
-        // 2. Administrator Access Control: enforced strictly via database profiles.role
-        if (_selectedPortal == AppPortal.administrator && !isAuthorizedAdmin) {
-          await ref.read(signOutProvider)(const NoParams());
-          if (mounted) {
-            context.showErrorSnack(
-              'Access denied: administrator account required.',
-            );
-          }
-          return;
-        }
-
-        // 3. Strict Single-Portal Role Enforcement
-        if (registeredRole != _selectedPortal) {
-          await ref.read(signOutProvider)(const NoParams());
-          final registeredName = switch (registeredRole) {
-            AppPortal.petOwner => 'Pet Owner',
-            AppPortal.veterinarian => 'Veterinarian',
-            AppPortal.volunteerRescue => 'Volunteer & Rescue',
-            AppPortal.administrator => 'Administrator',
-          };
-          if (mounted) {
-            setState(() => _selectedPortal = registeredRole);
-            ref.read(selectedPortalProvider.notifier).state = registeredRole;
-            context.showErrorSnack(
-              'This email is registered under the $registeredName Portal. Please sign in via the $registeredName Portal.',
-            );
-          }
-          return;
-        }
-
-        // 4. Successful authenticated entry into matching portal
-        ref.invalidate(currentUserProfileProvider);
-        ref.invalidate(petsProvider);
-        ref.read(selectedPetIdProvider.notifier).state = null;
-        ref.read(selectedPortalProvider.notifier).state = _selectedPortal;
-        final targetPath = RouteGuard.portalHome(_selectedPortal);
-
+        context.showErrorSnack(message);
+      case LoginSuccess(:final targetPath, :final profile):
         if (_selectedPortal == AppPortal.petOwner &&
-            profile != null &&
             (profile.phone == null || profile.phone!.trim().isEmpty)) {
-          if (mounted) {
-            await _showAddPhonePrompt(context, profile, targetPath);
-            return;
-          }
+          await _showAddPhonePrompt(context, profile, targetPath);
+          return;
         }
-
-        if (mounted) context.go(targetPath);
-      },
-    );
+        context.go(targetPath);
+    }
   }
 
   Future<void> _showAddPhonePrompt(
@@ -617,8 +559,8 @@ class _CustomAccentCta extends StatelessWidget {
         Theme.of(context).filledButtonTheme.style ?? const ButtonStyle();
     final fg =
         ThemeData.estimateBrightnessForColor(accentColor) == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF111412);
+        ? Colors.white
+        : const Color(0xFF111412);
     return FilledButtonTheme(
       data: FilledButtonThemeData(
         style: baseStyle.copyWith(

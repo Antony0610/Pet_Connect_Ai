@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
@@ -147,20 +148,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   Future<void> _pickVideo() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickVideo(
-      source: ImageSource.gallery,
-      maxDuration: const Duration(minutes: 5),
-    );
-    if (picked == null) return;
-
-    final bytes = await picked.readAsBytes();
     if (!mounted) return;
-    setState(() {
-      _attachedImageBytes = bytes;
-      _attachedImageName = picked.name;
-      _isVideo = true;
-    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Video uploads are not supported yet — please attach a JPEG, PNG, or WEBP photo.',
+        ),
+      ),
+    );
   }
 
   void _removeMedia() {
@@ -177,12 +172,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (!selection.isValid || selection.start < 0) {
       selection = _lastKnownSelection;
     }
-    if (!selection.isValid || selection.start < 0 || selection.start > text.length) {
+    if (!selection.isValid ||
+        selection.start < 0 ||
+        selection.start > text.length) {
       selection = TextSelection.collapsed(offset: text.length);
     }
 
     final selectedText = selection.textInside(text);
-    final newText = selection.textBefore(text) +
+    final newText =
+        selection.textBefore(text) +
         prefix +
         selectedText +
         suffix +
@@ -193,7 +191,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       // Position cursor between prefix and suffix (e.g. inside **|**)
       newCursorPos = selection.start + prefix.length;
     } else {
-      newCursorPos = selection.start + prefix.length + selectedText.length + suffix.length;
+      newCursorPos =
+          selection.start + prefix.length + selectedText.length + suffix.length;
     }
 
     _bodyController.value = TextEditingValue(
@@ -207,7 +206,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 
   Future<void> _promptInsertLink() async {
     final selection = _bodyController.selection;
-    final selectedText = selection.isValid ? selection.textInside(_bodyController.text) : '';
+    final selectedText = selection.isValid
+        ? selection.textInside(_bodyController.text)
+        : '';
     final textController = TextEditingController(text: selectedText);
     final urlController = TextEditingController(text: 'https://');
 
@@ -319,7 +320,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         SizedBox(width: 8),
                         Text(
                           'Manage Hashtags',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -354,7 +358,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () {
-                        final clean = tagInputController.text.replaceAll('#', '').trim();
+                        final clean = tagInputController.text
+                            .replaceAll('#', '')
+                            .trim();
                         if (clean.isNotEmpty && !_tags.contains(clean)) {
                           setState(() => _tags.add(clean));
                           setModalState(() {});
@@ -459,7 +465,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     try {
       final aiRepo = ref.read(aiRepositoryProvider);
       final userTopic = _titleController.text.trim();
-      final prompt = 'You are a warm, certified veterinary and pet care community writer. '
+      final prompt =
+          'You are a warm, certified veterinary and pet care community writer. '
           'Write a helpful, engaging, and high-quality community post for pet parents in the category "$_selectedCategory"'
           '${userTopic.isNotEmpty ? ' with the specific topic: "$userTopic"' : ''}.\n'
           'Format your reply strictly as valid JSON with no backticks and no markdown formatting:\n'
@@ -501,7 +508,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             setState(() {
               _bodyController.text = clean;
               if (_titleController.text.trim().isEmpty) {
-                _titleController.text = '$_selectedCategory Community Discussion';
+                _titleController.text =
+                    '$_selectedCategory Community Discussion';
               }
               _isGeneratingDraft = false;
             });
@@ -559,32 +567,38 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       String? uploadedImageUrl;
 
       if (_attachedImageBytes != null) {
-        final storageRepo = ref.read(storageRepositoryProvider);
-        final uploadResult = await storageRepo.uploadGalleryMedia(
-          userId: userId,
-          petId: 'community',
-          bytes: _attachedImageBytes!,
-          fileName: _attachedImageName ??
-              (_isVideo
-                  ? 'post_video_${DateTime.now().millisecondsSinceEpoch}.mp4'
-                  : 'post_media_${DateTime.now().millisecondsSinceEpoch}.jpg'),
-          mimeType: _isVideo ? 'video/mp4' : 'image/jpeg',
-          caption: _titleController.text.trim(),
-        );
-        final uploadError = uploadResult.fold<String?>(
-          (failure) => failure.message,
-          (media) {
-            if (media.mediaUrl.isNotEmpty) {
-              uploadedImageUrl = media.mediaUrl;
-              return null;
-            }
-            return 'Storage returned an empty media URL.';
-          },
-        );
-        if (uploadError != null) {
+        final rawName =
+            _attachedImageName ??
+            'post_media_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final ext = rawName.contains('.')
+            ? rawName.split('.').last.toLowerCase()
+            : 'jpg';
+        final normalizedMime = switch (ext) {
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          _ => 'image/jpeg',
+        };
+        final safeFileName = rawName.replaceAll(RegExp(r'[^\w\.-]'), '_');
+        final storagePath =
+            '$userId/posts/${DateTime.now().millisecondsSinceEpoch}_$safeFileName';
+
+        final storageRemote = ref.read(storageRemoteDataSourceProvider);
+        try {
+          await storageRemote.uploadFile(
+            bucketId: 'community-media',
+            path: storagePath,
+            bytes: _attachedImageBytes!,
+            mimeType: normalizedMime,
+          );
+          uploadedImageUrl = ref
+              .read(supabaseClientProvider)
+              .storage
+              .from('community-media')
+              .getPublicUrl(storagePath);
+        } catch (uploadErr) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Media upload failed: $uploadError')),
+              SnackBar(content: Text('Media upload failed: $uploadErr')),
             );
           }
           return;
@@ -618,9 +632,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       GoRouter.of(context).pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to publish post: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to publish post: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -702,7 +716,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                         side: BorderSide(
-                          color: isSelected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.5),
+                          color: isSelected
+                              ? scheme.primary
+                              : scheme.outlineVariant.withValues(alpha: 0.5),
                         ),
                       ),
                       onSelected: (selected) {
@@ -746,7 +762,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(AppRadius.sm),
                     ),
-                    border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -766,7 +784,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 onPressed: () => _insertFormatting('*', '*'),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.format_strikethrough, size: 18),
+                                icon: const Icon(
+                                  Icons.format_strikethrough,
+                                  size: 18,
+                                ),
                                 tooltip: 'Strikethrough (~~text~~)',
                                 onPressed: () => _insertFormatting('~~', '~~'),
                               ),
@@ -786,12 +807,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 onPressed: _promptManageTags,
                               ),
                               IconButton(
-                                icon: const Icon(Icons.format_list_bulleted, size: 18),
+                                icon: const Icon(
+                                  Icons.format_list_bulleted,
+                                  size: 18,
+                                ),
                                 tooltip: 'Bullet List',
                                 onPressed: () => _insertFormatting('\n• ', ''),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.format_list_numbered, size: 18),
+                                icon: const Icon(
+                                  Icons.format_list_numbered,
+                                  size: 18,
+                                ),
                                 tooltip: 'Numbered List',
                                 onPressed: () => _insertFormatting('\n1. ', ''),
                               ),
@@ -821,7 +848,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           ButtonSegment(
                             value: true,
                             icon: Icon(Icons.visibility, size: 14),
-                            label: Text('Preview', style: TextStyle(fontSize: 11)),
+                            label: Text(
+                              'Preview',
+                              style: TextStyle(fontSize: 11),
+                            ),
                           ),
                         ],
                         selected: {_isPreviewMode},
@@ -830,7 +860,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                           visualDensity: VisualDensity.compact,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: WidgetStateProperty.all(
-                            const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                            const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 0,
+                            ),
                           ),
                         ),
                         onSelectionChanged: (selection) {
@@ -850,7 +883,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     focusNode: _bodyFocusNode,
                     maxLines: 7,
                     decoration: InputDecoration(
-                      hintText: 'Share your advice, update, or question with pet parents...',
+                      hintText:
+                          'Share your advice, update, or question with pet parents...',
                       filled: true,
                       fillColor: scheme.surfaceContainerLow,
                       border: const OutlineInputBorder(
@@ -869,7 +903,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _isPreviewMode ? '✓ Showing Markdown Preview' : 'Supports markdown formatting',
+                      _isPreviewMode
+                          ? '✓ Showing Markdown Preview'
+                          : 'Supports markdown formatting',
                       style: context.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -890,24 +926,33 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   children: [
                     OutlinedButton.icon(
                       onPressed: _showMediaPickerSheet,
-                      icon: Icon(_isVideo
-                          ? Icons.videocam_outlined
-                          : Icons.add_photo_alternate_outlined),
-                      label: Text(_attachedImageBytes != null
-                          ? (_isVideo ? 'Change Video' : 'Change Photo')
-                          : 'Add Media / Video'),
+                      icon: Icon(
+                        _isVideo
+                            ? Icons.videocam_outlined
+                            : Icons.add_photo_alternate_outlined,
+                      ),
+                      label: Text(
+                        _attachedImageBytes != null
+                            ? (_isVideo ? 'Change Video' : 'Change Photo')
+                            : 'Add Media / Video',
+                      ),
                     ),
                     AppSpacing.hGapSm,
                     OutlinedButton.icon(
                       onPressed: _promptLocation,
                       icon: const Icon(Icons.location_on_outlined),
-                      label: Text(_attachedLocation != null ? _attachedLocation! : 'Add Location'),
+                      label: Text(
+                        _attachedLocation != null
+                            ? _attachedLocation!
+                            : 'Add Location',
+                      ),
                     ),
                     if (_attachedLocation != null) ...[
                       IconButton(
                         icon: const Icon(Icons.close, size: 18),
                         tooltip: 'Remove location',
-                        onPressed: () => setState(() => _attachedLocation = null),
+                        onPressed: () =>
+                            setState(() => _attachedLocation = null),
                       ),
                     ],
                   ],
@@ -930,7 +975,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                   alignment: Alignment.center,
                                   children: [
                                     Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Icon(
                                           Icons.play_circle_fill_rounded,
@@ -939,7 +985,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
-                                          _attachedImageName ?? 'Video attached',
+                                          _attachedImageName ??
+                                              'Video attached',
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
@@ -950,7 +997,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                         Text(
                                           '${(_attachedImageBytes!.lengthInBytes / (1024 * 1024)).toStringAsFixed(1)} MB • Video ready to upload',
                                           style: TextStyle(
-                                            color: Colors.white.withValues(alpha: 0.7),
+                                            color: Colors.white.withValues(
+                                              alpha: 0.7,
+                                            ),
                                             fontSize: 11,
                                           ),
                                         ),
@@ -1105,11 +1154,17 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   children: [
                     Text(
                       user?.fullName ?? 'Pet Parent',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(4),
@@ -1128,11 +1183,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    Icon(Icons.public, size: 13, color: scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.public,
+                      size: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'Public to PetConnect Community',
-                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -1152,8 +1214,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.sm)),
-          border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(AppRadius.sm),
+          ),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.3),
+          ),
         ),
         child: Text(
           'Post preview will appear here...',
@@ -1175,7 +1241,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.sm)),
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadius.sm),
+        ),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
       ),
       child: Column(
@@ -1198,7 +1266,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   trimmed.substring(4),
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               );
             }
@@ -1207,7 +1278,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   trimmed.substring(3),
-                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               );
             }
@@ -1216,7 +1290,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                   trimmed.substring(2),
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               );
             }
@@ -1225,31 +1302,48 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4),
                 decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+                  border: Border(
+                    left: BorderSide(color: scheme.primary, width: 3),
+                  ),
                 ),
                 child: RichText(
                   text: TextSpan(
                     children: _parseInlineMarkdown(
                       trimmed.substring(2),
-                      baseStyle.copyWith(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant),
+                      baseStyle.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       scheme,
                     ),
                   ),
                 ),
               );
             }
-            if (trimmed.startsWith('• ') || trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            if (trimmed.startsWith('• ') ||
+                trimmed.startsWith('- ') ||
+                trimmed.startsWith('* ')) {
               final content = trimmed.substring(2);
               return Padding(
                 padding: const EdgeInsets.only(left: 4, top: 2, bottom: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('• ', style: TextStyle(color: scheme.primary, fontWeight: FontWeight.bold)),
+                    Text(
+                      '• ',
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          children: _parseInlineMarkdown(content, baseStyle, scheme),
+                          children: _parseInlineMarkdown(
+                            content,
+                            baseStyle,
+                            scheme,
+                          ),
                         ),
                       ),
                     ),
@@ -1279,11 +1373,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.play_circle_fill, size: 36, color: scheme.primary),
+                            Icon(
+                              Icons.play_circle_fill,
+                              size: 36,
+                              color: scheme.primary,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               _attachedImageName ?? 'Attached Video',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -1302,54 +1403,87 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     );
   }
 
-  List<InlineSpan> _parseInlineMarkdown(String line, TextStyle baseStyle, ColorScheme scheme) {
+  List<InlineSpan> _parseInlineMarkdown(
+    String line,
+    TextStyle baseStyle,
+    ColorScheme scheme,
+  ) {
     final spans = <InlineSpan>[];
-    final regExp = RegExp(r'(\*\*(.*?)\*\*|\*(.*?)\*|~~(.*?)~~|`(.*?)`|\[(.*?)\]\((.*?)\))');
+    final regExp = RegExp(
+      r'(\*\*(.*?)\*\*|\*(.*?)\*|~~(.*?)~~|`(.*?)`|\[(.*?)\]\((.*?)\))',
+    );
     int lastEnd = 0;
     for (final match in regExp.allMatches(line)) {
       if (match.start > lastEnd) {
-        spans.add(TextSpan(text: line.substring(lastEnd, match.start), style: baseStyle));
+        spans.add(
+          TextSpan(
+            text: line.substring(lastEnd, match.start),
+            style: baseStyle,
+          ),
+        );
       }
       final full = match.group(0)!;
       if (full.startsWith('**') && full.endsWith('**') && full.length >= 4) {
-        spans.add(TextSpan(
-          text: match.group(2) ?? '',
-          style: baseStyle.copyWith(fontWeight: FontWeight.bold),
-        ));
-      } else if (full.startsWith('*') && full.endsWith('*') && full.length >= 2) {
-        spans.add(TextSpan(
-          text: match.group(3) ?? '',
-          style: baseStyle.copyWith(fontStyle: FontStyle.italic),
-        ));
-      } else if (full.startsWith('~~') && full.endsWith('~~') && full.length >= 4) {
-        spans.add(TextSpan(
-          text: match.group(4) ?? '',
-          style: baseStyle.copyWith(decoration: TextDecoration.lineThrough),
-        ));
-      } else if (full.startsWith('`') && full.endsWith('`') && full.length >= 2) {
-        spans.add(WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              match.group(5) ?? '',
-              style: baseStyle.copyWith(fontFamily: 'monospace', fontSize: 13, color: scheme.primary),
+        spans.add(
+          TextSpan(
+            text: match.group(2) ?? '',
+            style: baseStyle.copyWith(fontWeight: FontWeight.bold),
+          ),
+        );
+      } else if (full.startsWith('*') &&
+          full.endsWith('*') &&
+          full.length >= 2) {
+        spans.add(
+          TextSpan(
+            text: match.group(3) ?? '',
+            style: baseStyle.copyWith(fontStyle: FontStyle.italic),
+          ),
+        );
+      } else if (full.startsWith('~~') &&
+          full.endsWith('~~') &&
+          full.length >= 4) {
+        spans.add(
+          TextSpan(
+            text: match.group(4) ?? '',
+            style: baseStyle.copyWith(decoration: TextDecoration.lineThrough),
+          ),
+        );
+      } else if (full.startsWith('`') &&
+          full.endsWith('`') &&
+          full.length >= 2) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                match.group(5) ?? '',
+                style: baseStyle.copyWith(
+                  fontFamily: 'monospace',
+                  fontSize: 13,
+                  color: scheme.primary,
+                ),
+              ),
             ),
           ),
-        ));
-      } else if (full.startsWith('[') && full.contains('](') && full.endsWith(')')) {
-        spans.add(TextSpan(
-          text: match.group(6) ?? '',
-          style: baseStyle.copyWith(
-            color: scheme.primary,
-            decoration: TextDecoration.underline,
-            fontWeight: FontWeight.w600,
+        );
+      } else if (full.startsWith('[') &&
+          full.contains('](') &&
+          full.endsWith(')')) {
+        spans.add(
+          TextSpan(
+            text: match.group(6) ?? '',
+            style: baseStyle.copyWith(
+              color: scheme.primary,
+              decoration: TextDecoration.underline,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ));
+        );
       }
       lastEnd = match.end;
     }

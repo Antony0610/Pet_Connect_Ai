@@ -12,6 +12,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 
@@ -495,7 +496,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await ref.read(supabaseClientProvider).auth.signOut();
+              await ref.read(sessionServiceProvider).signOutAndReset();
               if (mounted) {
                 context.goNamed(RouteNames.login);
               }
@@ -556,7 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final user = client.auth.currentUser;
         if (user != null) {
           await client.from('profiles').delete().eq('id', user.id);
-          await client.auth.signOut();
+          await ref.read(sessionServiceProvider).signOutAndReset();
         }
         if (mounted) {
           context.showSnackbar(

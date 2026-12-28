@@ -1,0 +1,101 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:petconnect_ai/features/ai_services/data/datasources/ai_remote_datasource.dart';
+import 'package:petconnect_ai/features/ai_services/data/models/ai_chat_message_model.dart';
+import 'package:petconnect_ai/features/ai_services/data/repositories/ai_repository_impl.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/screens/ai_assistant_chat_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _MockAiRemoteDataSource extends Mock implements AiRemoteDataSource {}
+
+class _MockSupabaseClient extends Mock implements SupabaseClient {}
+
+void main() {
+  group('buildAiConversationHistory', () {
+    test('maps user/model roles, filters errors/empty/streaming, caps at 15', () {
+      final turns = <({bool isUser, String text, bool isError, bool isStreaming})>[
+        (isUser: true, text: '   ', isError: false, isStreaming: false),
+        (isUser: false, text: 'Failed', isError: true, isStreaming: false),
+        (isUser: false, text: 'Partial', isError: false, isStreaming: true),
+        for (var i = 0; i < 18; i++)
+          (
+            isUser: i.isEven,
+            text: i == 17 ? 'A' * 2500 : 'Turn $i',
+            isError: false,
+            isStreaming: false,
+          ),
+      ];
+
+      final history = buildAiConversationHistory(turns, maxTurns: 15);
+      expect(history.length, 15);
+      expect(history.first['role'], 'model');
+      expect((history.first['parts'] as List).first['text'], 'Turn 3');
+      expect(history.last['role'], 'model');
+      expect(
+        ((history.last['parts'] as List).first['text'] as String).length,
+        2000,
+      );
+    });
+  });
+
+  group('AiRepositoryImpl.sendChatMessage history forwarding', () {
+    test('forwards multi-turn history to invokeAiAssistant', () async {
+      final remote = _MockAiRemoteDataSource();
+      final client = _MockSupabaseClient();
+      final repo = AiRepositoryImpl(remote, client);
+
+      const history = <Map<String, dynamic>>[
+        {
+          'role': 'user',
+          'parts': [
+            {'text': 'My dog weighs 12 kg.'},
+          ],
+        },
+        {
+          'role': 'model',
+          'parts': [
+            {'text': 'Got it, 12 kg noted!'},
+          ],
+        },
+      ];
+
+      final expected = AiChatMessageModel(
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        senderRole: 'assistant',
+        messageText: 'RER is ~451 kcal/day.',
+        createdAt: DateTime(2026, 12, 29),
+      );
+
+      when(
+        () => remote.invokeAiAssistant(
+          conversationId: 'conv-1',
+          prompt: 'Calculate his RER.',
+          petId: 'pet-1',
+          ragContext: null,
+          preferredModel: null,
+          history: history,
+        ),
+      ).thenAnswer((_) async => expected);
+
+      final result = await repo.sendChatMessage(
+        conversationId: 'conv-1',
+        prompt: 'Calculate his RER.',
+        petId: 'pet-1',
+        history: history,
+      );
+
+      expect(result.isRight(), isTrue);
+      verify(
+        () => remote.invokeAiAssistant(
+          conversationId: 'conv-1',
+          prompt: 'Calculate his RER.',
+          petId: 'pet-1',
+          ragContext: null,
+          preferredModel: null,
+          history: history,
+        ),
+      ).called(1);
+    });
+  });
+}

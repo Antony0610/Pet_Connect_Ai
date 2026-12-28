@@ -5,7 +5,11 @@ import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post_
 /// Clean Architecture Repository contract for Community Posts & Comments.
 abstract class CommunityRepository {
   /// Fetch recent community posts ordered by creation date descending.
-  ResultFuture<List<CommunityPost>> getCommunityPosts({String? category, int limit = 30});
+  ResultFuture<List<CommunityPost>> getCommunityPosts({
+    String? category,
+    int limit = 30,
+    bool forceRefresh = false,
+  });
 
   /// Create a new community post.
   ResultFuture<CommunityPost> createPost({

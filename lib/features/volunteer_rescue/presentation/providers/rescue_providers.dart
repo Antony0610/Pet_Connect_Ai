@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:petconnect_ai/core/providers/core_providers.dart';
+import 'package:petconnect_ai/core/utils/geo_distance_helper.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/data/datasources/rescue_remote_datasource.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/data/models/lost_pet_sighting_model.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/data/repositories/rescue_repository_impl.dart';
@@ -92,20 +91,16 @@ final volunteerRespondersProvider = FutureProvider<List<VolunteerResponder>>((
 /// Tracks current volunteer user's duty toggle state.
 final volunteerDutyStatusProvider = StateProvider<bool>((ref) => true);
 
-/// Real GPS Haversine Distance Calculation (in Kilometers)
+/// Real GPS Haversine Distance Calculation (in Kilometers), delegated to
+/// the shared [GeoDistanceHelper] utility.
 double calculateDistanceKm(
   double lat1,
   double lon1,
   double lat2,
   double lon2,
-) {
-  const p = 0.017453292519943295; // Math.PI / 180
-  final a = (0.5 -
-          math.cos((lat2 - lat1) * p) / 2 +
-          math.cos(lat1 * p) *
-              math.cos(lat2 * p) *
-              (1 - math.cos((lon2 - lon1) * p)) /
-              2)
-      .clamp(0.0, 1.0);
-  return 12742 * math.asin(math.sqrt(a)); // 2 * R; R = 6371 km
-}
+) => GeoDistanceHelper.distanceBetweenKm(
+  startLatitude: lat1,
+  startLongitude: lon1,
+  endLatitude: lat2,
+  endLongitude: lon2,
+);

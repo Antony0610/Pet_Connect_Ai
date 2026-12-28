@@ -7,6 +7,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/nearby_companions_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
@@ -60,15 +61,28 @@ class _CommunitySettingsScreenState extends ConsumerState<CommunitySettingsScree
     });
   }
 
+  Future<void> _syncDiscoveryToProfile(Map<String, dynamic> patch) async {
+    try {
+      final client = ref.read(supabaseClientProvider);
+      final uid = client.auth.currentUser?.id;
+      if (uid != null) {
+        await client.from('profiles').update(patch).eq('id', uid);
+      }
+      ref.invalidate(nearbyCompanionsProvider);
+    } catch (_) {}
+  }
+
   Future<void> _setPublicProfile(bool val) async {
     setState(() => _publicProfile = val);
     await ref.read(sharedPreferencesProvider).setBool(_kPublicProfile, val);
+    await _syncDiscoveryToProfile({'is_discoverable': val});
     if (mounted) context.showSnackbar(val ? 'Public profile enabled' : 'Profile set to private');
   }
 
   Future<void> _setShowLocation(bool val) async {
     setState(() => _showLocation = val);
     await ref.read(sharedPreferencesProvider).setBool(_kShowLocation, val);
+    await _syncDiscoveryToProfile({'share_coarse_location': val});
     if (mounted) context.showSnackbar(val ? 'Nearby location enabled' : 'Nearby location hidden');
   }
 
@@ -105,6 +119,7 @@ class _CommunitySettingsScreenState extends ConsumerState<CommunitySettingsScree
   Future<void> _setDiscoveryRadius(double val) async {
     setState(() => _discoveryRadius = val);
     await ref.read(sharedPreferencesProvider).setDouble(_kDiscoveryRadius, val);
+    await _syncDiscoveryToProfile({'discovery_radius_km': val});
   }
 
   void _showBlockedUsersDialog() {

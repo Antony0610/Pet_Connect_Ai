@@ -76,6 +76,7 @@ class UploadPetDocument {
 
   ResultFuture<PetDocument> call({
     required String userId,
+    String? ownerId,
     required String petId,
     required Uint8List bytes,
     required String fileName,
@@ -84,12 +85,28 @@ class UploadPetDocument {
     required String documentType,
   }) => _repository.uploadPetDocument(
     userId: userId,
+    ownerId: ownerId,
     petId: petId,
     bytes: bytes,
     fileName: fileName,
     mimeType: mimeType,
     documentName: documentName,
     documentType: documentType,
+  );
+}
+
+class DeletePetDocument {
+  const DeletePetDocument(this._repository);
+  final StorageRepository _repository;
+
+  ResultFuture<void> call({
+    required String documentId,
+    required String bucketId,
+    required String filePath,
+  }) => _repository.deletePetDocument(
+    documentId: documentId,
+    bucketId: bucketId,
+    filePath: filePath,
   );
 }
 

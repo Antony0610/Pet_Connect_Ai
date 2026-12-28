@@ -517,25 +517,25 @@ class _QuickActions extends StatelessWidget {
       QuickActionItemSpec(
         icon: Icons.my_location_rounded,
         title: 'Live\nRadar',
-        gradientColors: const [Color(0xFF06B6D4), Color(0xFF0E7490)],
+        gradientColors: const [Color(0xFF165B6B), Color(0xFF0F434F)],
         onTap: () => context.push(RoutePaths.ownerCollarTracking),
       ),
       QuickActionItemSpec(
         icon: Icons.shield_rounded,
         title: 'Safe\nZones',
-        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        gradientColors: const [Color(0xFF0F4C3A), Color(0xFF0A372A)],
         onTap: () => context.push(RoutePaths.ownerCollarGeofence),
       ),
       QuickActionItemSpec(
         icon: Icons.show_chart_rounded,
         title: 'Activity\nStats',
-        gradientColors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+        gradientColors: const [Color(0xFF3F4D7A), Color(0xFF2D3859)],
         onTap: () => context.push(RoutePaths.ownerCollarActivity),
       ),
       QuickActionItemSpec(
         icon: Icons.health_and_safety_rounded,
         title: 'Battery &\nDiag',
-        gradientColors: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+        gradientColors: const [Color(0xFF9A6F22), Color(0xFF7A5618)],
         onTap: () => context.push(RoutePaths.ownerCollarDiagnostics),
       ),
     ];

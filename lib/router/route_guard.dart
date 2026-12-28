@@ -32,16 +32,20 @@ class RouteGuard {
     final session = client.auth.currentSession;
     final isAuthenticated = session != null && !session.isExpired;
 
+    // Hold navigation steady while login verification or logout reset runs.
+    if (_ref.read(authTransitionBusyProvider)) return null;
+
     final isSplash = location == RoutePaths.splash;
     final isOnboarding = location == RoutePaths.onboarding;
+    final isPostSignupFlow =
+        location == RoutePaths.welcomeSuccess ||
+        location == RoutePaths.initialPetSetup;
     final isAuthRoute =
         location == RoutePaths.login ||
         location == RoutePaths.register ||
         location == RoutePaths.forgotPassword ||
         location == RoutePaths.roleSelection ||
         location == RoutePaths.otpVerification ||
-        location == RoutePaths.welcomeSuccess ||
-        location == RoutePaths.initialPetSetup ||
         _matchesSegment(location, '/reset-password');
 
     // Segment-bounded public QR routes — explicitly excludes `/verify-otp`.
@@ -51,33 +55,41 @@ class RouteGuard {
         _matchesSegment(location, '/adopt') ||
         _matchesSegment(location, '/verify');
 
-    // Splash screen handles its own deferred navigation; public QR landings bypass guards
+    // Splash screen handles its own deferred navigation; public QR landings bypass guards.
     if (isSplash || isPublicQrRoute) return null;
 
-    // 1. Unauthenticated or expired session → redirect to Login
+    // 1. Unauthenticated or expired session → redirect to Login.
     if (!isAuthenticated) {
-      if (isAuthRoute || isOnboarding) {
+      if (isAuthRoute || isOnboarding || isPostSignupFlow) {
         return null;
       }
       return RoutePaths.login;
     }
 
-    // Resolve authorized role strictly from verified server profile (never
-    // trust client-modifiable `selectedPortalProvider` for privileged access).
-    final profile = _ref.read(currentUserProfileProvider).valueOrNull;
+    // Never trust stale `AsyncLoading.copyWithPrevious` data from a prior user.
+    final profileAsync = _ref.read(currentUserProfileProvider);
+    final rawProfile =
+        (!profileAsync.isLoading && profileAsync.hasValue)
+            ? profileAsync.value
+            : null;
+    final profile = (rawProfile != null && rawProfile.id == session.user.id)
+        ? rawProfile
+        : null;
 
-    // 2. Authenticated user accessing auth/onboarding screens → redirect to portal home
+    // 2. Allow post-signup onboarding screens to finish smoothly when signed in.
+    if (isPostSignupFlow || _matchesSegment(location, '/reset-password')) {
+      return null;
+    }
+
+    // 3. Authenticated user accessing auth/onboarding screens → portal home.
     if (isAuthRoute || isOnboarding) {
-      if (_matchesSegment(location, '/reset-password')) {
-        return null;
-      }
       if (profile != null) {
         return portalHome(profile.role);
       }
       return RoutePaths.splash;
     }
 
-    // 3. Fail closed for privileged portals while profile is still loading or errored
+    // 4. Fail closed for privileged portals while profile is still loading or errored.
     if (profile == null) {
       if (_isPrivilegedRoute(location)) {
         return RoutePaths.splash;
@@ -85,7 +97,7 @@ class RouteGuard {
       return null;
     }
 
-    // 4. Enforce role-based cross-portal isolation (administrators may inspect portals)
+    // 5. Enforce role-based cross-portal isolation (administrators may inspect portals).
     if (!isPortalAuthorized(location, profile.role)) {
       return portalHome(profile.role);
     }

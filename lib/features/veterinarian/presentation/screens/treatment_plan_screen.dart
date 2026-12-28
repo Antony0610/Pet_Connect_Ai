@@ -10,14 +10,16 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
+import 'package:petconnect_ai/features/storage/domain/entities/pet_document.dart';
+import 'package:petconnect_ai/features/storage/presentation/providers/storage_providers.dart';
 import 'package:petconnect_ai/features/veterinarian/domain/entities/treatment_plan.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/vet_providers.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/cards/app_card.dart';
 import 'package:petconnect_ai/shared/widgets/chips/app_chip.dart';
-import 'package:share_plus/share_plus.dart';
 
 class VetTreatmentPlanScreen extends ConsumerStatefulWidget {
   final String? patientId;
@@ -29,7 +31,8 @@ class VetTreatmentPlanScreen extends ConsumerStatefulWidget {
       _VetTreatmentPlanScreenState();
 }
 
-class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen> {
+class _VetTreatmentPlanScreenState
+    extends ConsumerState<VetTreatmentPlanScreen> {
   String _diagnosis = '';
   String _category = 'General Medicine';
   String _notes = '';
@@ -39,17 +42,30 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
   String _stage3 = '';
   DateTime? _targetDate;
 
-  void _openEditPlanDialog(String targetPetId, [TreatmentPlan? existingPlan]) async {
-    final diagCtrl = TextEditingController(text: existingPlan?.title ?? _diagnosis);
-    final notesCtrl = TextEditingController(text: existingPlan != null ? _notes : '');
+  void _openEditPlanDialog(
+    String targetPetId, [
+    TreatmentPlan? existingPlan,
+  ]) async {
+    final diagCtrl = TextEditingController(
+      text: existingPlan?.title ?? _diagnosis,
+    );
+    final notesCtrl = TextEditingController(
+      text: existingPlan != null ? _notes : '',
+    );
     final stage1Ctrl = TextEditingController(
-      text: existingPlan != null ? _stage1 : 'Initial symptom relief and medication',
+      text: existingPlan != null
+          ? _stage1
+          : 'Initial symptom relief and medication',
     );
     final stage2Ctrl = TextEditingController(
-      text: existingPlan != null ? _stage2 : 'Monitoring and environmental adjustments',
+      text: existingPlan != null
+          ? _stage2
+          : 'Monitoring and environmental adjustments',
     );
     final stage3Ctrl = TextEditingController(
-      text: existingPlan != null ? _stage3 : 'Clinical re-evaluation and tapering',
+      text: existingPlan != null
+          ? _stage3
+          : 'Clinical re-evaluation and tapering',
     );
     String selectedCat = existingPlan?.category ?? _category;
     int progressVal = existingPlan?.progressPercent ?? _progress;
@@ -69,7 +85,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
-          title: Text(existingPlan != null ? 'Edit Clinical Treatment Plan' : 'Create Treatment Protocol'),
+          title: Text(
+            existingPlan != null
+                ? 'Edit Clinical Treatment Plan'
+                : 'Create Treatment Protocol',
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
@@ -87,7 +107,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: categories.contains(selectedCat) ? selectedCat : categories.first,
+                    initialValue: categories.contains(selectedCat)
+                        ? selectedCat
+                        : categories.first,
                     decoration: const InputDecoration(
                       labelText: 'Clinical Specialty / Category',
                       border: OutlineInputBorder(),
@@ -106,7 +128,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: targetDateVal ?? DateTime.now(),
-                        firstDate: DateTime.now().subtract(const Duration(days: 7)),
+                        firstDate: DateTime.now().subtract(
+                          const Duration(days: 7),
+                        ),
                         lastDate: DateTime.now().add(const Duration(days: 365)),
                       );
                       if (picked != null) {
@@ -115,14 +139,21 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     },
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.grey.shade400),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.event_available, color: Color(0xFF137A63), size: 20),
+                          const Icon(
+                            Icons.event_available,
+                            color: Color(0xFF137A63),
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -130,18 +161,30 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                               children: [
                                 const Text(
                                   'Target Completion Date (Optional)',
-                                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey,
+                                  ),
                                 ),
                                 Text(
                                   targetDateVal != null
-                                      ? DateFormat('EEEE, MMM dd, yyyy').format(targetDateVal!)
+                                      ? DateFormat(
+                                          'EEEE, MMM dd, yyyy',
+                                        ).format(targetDateVal!)
                                       : 'Not scheduled — tap to set',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.edit_calendar_outlined, size: 18, color: Colors.grey),
+                          const Icon(
+                            Icons.edit_calendar_outlined,
+                            size: 18,
+                            color: Colors.grey,
+                          ),
                         ],
                       ),
                     ),
@@ -176,7 +219,8 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Attending Clinician Directives & Goal',
-                      hintText: 'e.g. Dietary reintroduction and electrolyte hydration',
+                      hintText:
+                          'e.g. Dietary reintroduction and electrolyte hydration',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -184,8 +228,17 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Recovery Progress', style: TextStyle(fontWeight: FontWeight.w600)),
-                      Text('$progressVal%', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF137A63))),
+                      const Text(
+                        'Recovery Progress',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '$progressVal%',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF137A63),
+                        ),
+                      ),
                     ],
                   ),
                   Slider(
@@ -218,11 +271,21 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     );
 
     if (updated == true) {
-      final newDiag = diagCtrl.text.trim().isNotEmpty ? diagCtrl.text.trim() : 'Prescribed Care Protocol';
-      final newNotes = notesCtrl.text.trim().isNotEmpty ? notesCtrl.text.trim() : 'Monitor daily response.';
-      final s1 = stage1Ctrl.text.trim().isNotEmpty ? stage1Ctrl.text.trim() : 'Active medication regimen';
-      final s2 = stage2Ctrl.text.trim().isNotEmpty ? stage2Ctrl.text.trim() : 'Environmental management';
-      final s3 = stage3Ctrl.text.trim().isNotEmpty ? stage3Ctrl.text.trim() : 'Follow-up consultation';
+      final newDiag = diagCtrl.text.trim().isNotEmpty
+          ? diagCtrl.text.trim()
+          : 'Prescribed Care Protocol';
+      final newNotes = notesCtrl.text.trim().isNotEmpty
+          ? notesCtrl.text.trim()
+          : 'Monitor daily response.';
+      final s1 = stage1Ctrl.text.trim().isNotEmpty
+          ? stage1Ctrl.text.trim()
+          : 'Active medication regimen';
+      final s2 = stage2Ctrl.text.trim().isNotEmpty
+          ? stage2Ctrl.text.trim()
+          : 'Environmental management';
+      final s3 = stage3Ctrl.text.trim().isNotEmpty
+          ? stage3Ctrl.text.trim()
+          : 'Follow-up consultation';
 
       setState(() {
         _diagnosis = newDiag;
@@ -252,7 +315,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
         (failure) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to save to database: ${failure.message}')),
+              SnackBar(
+                content: Text('Failed to save to database: ${failure.message}'),
+              ),
             );
           }
         },
@@ -261,16 +326,22 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
           final prefs = ref.read(sharedPreferencesProvider);
           final historyKey = 'treatment_history_$targetPetId';
           final raw = prefs.getString(historyKey);
-          final List<dynamic> list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
+          final List<dynamic> list = raw != null
+              ? (jsonDecode(raw) as List<dynamic>)
+              : <dynamic>[];
           final profile = ref.read(currentUserProfileProvider).valueOrNull;
           final docName = profile?.fullName.isNotEmpty == true
-              ? (profile!.fullName.startsWith('Dr.') ? profile.fullName : 'Dr. ${profile.fullName}')
+              ? (profile!.fullName.startsWith('Dr.')
+                    ? profile.fullName
+                    : 'Dr. ${profile.fullName}')
               : 'Attending Clinician';
 
           list.insert(0, {
             'date': DateTime.now().toIso8601String(),
             'progress': progressVal,
-            'notes': existingPlan != null ? 'Treatment protocol updated. Goal set to $progressVal%.' : 'Treatment protocol created and initiated.',
+            'notes': existingPlan != null
+                ? 'Treatment protocol updated. Goal set to $progressVal%.'
+                : 'Treatment protocol created and initiated.',
             'clinician': docName,
           });
           await prefs.setString(historyKey, jsonEncode(list));
@@ -279,7 +350,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Treatment protocol saved & synchronized with pet passport!'),
+                content: Text(
+                  'Treatment protocol saved & synchronized with pet passport!',
+                ),
                 backgroundColor: Color(0xFF137A63),
               ),
             );
@@ -293,7 +366,8 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: plan.targetDate ?? _targetDate ?? now.add(const Duration(days: 14)),
+      initialDate:
+          plan.targetDate ?? _targetDate ?? now.add(const Duration(days: 14)),
       firstDate: now.subtract(const Duration(days: 7)),
       lastDate: now.add(const Duration(days: 365)),
     );
@@ -307,23 +381,30 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
       final prefs = ref.read(sharedPreferencesProvider);
       final historyKey = 'treatment_history_$targetPetId';
       final raw = prefs.getString(historyKey);
-      final List<dynamic> list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
+      final List<dynamic> list = raw != null
+          ? (jsonDecode(raw) as List<dynamic>)
+          : <dynamic>[];
       final profile = ref.read(currentUserProfileProvider).valueOrNull;
       final docName = profile?.fullName.isNotEmpty == true
-          ? (profile!.fullName.startsWith('Dr.') ? profile.fullName : 'Dr. ${profile.fullName}')
+          ? (profile!.fullName.startsWith('Dr.')
+                ? profile.fullName
+                : 'Dr. ${profile.fullName}')
           : 'Attending Clinician';
 
       list.insert(0, {
         'date': DateTime.now().toIso8601String(),
         'progress': plan.progressPercent,
-        'notes': 'Target completion date shifted to ${DateFormat("MMM dd, yyyy").format(picked)}.',
+        'notes':
+            'Target completion date shifted to ${DateFormat("MMM dd, yyyy").format(picked)}.',
         'clinician': docName,
       });
       await prefs.setString(historyKey, jsonEncode(list));
 
       ref.invalidate(treatmentPlansProvider(targetPetId));
       if (mounted) {
-        context.showSnackbar('✅ Target completion date updated to ${DateFormat("MMM dd, yyyy").format(picked)}');
+        context.showSnackbar(
+          '✅ Target completion date updated to ${DateFormat("MMM dd, yyyy").format(picked)}',
+        );
       }
     }
   }
@@ -350,8 +431,18 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Recovery Progress:', style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text('$newProgress%', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF137A63), fontSize: 16)),
+                  const Text(
+                    'Recovery Progress:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    '$newProgress%',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF137A63),
+                      fontSize: 16,
+                    ),
+                  ),
                 ],
               ),
               Slider(
@@ -369,14 +460,18 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Clinical Notes & Observations *',
-                  hintText: 'e.g. Swelling reduced, appetite restored, continue oral therapy...',
+                  hintText:
+                      'e.g. Swelling reduced, appetite restored, continue oral therapy...',
                   border: OutlineInputBorder(),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Save & Record Log'),
@@ -387,7 +482,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     );
 
     if (saved == true) {
-      final noteText = noteCtrl.text.trim().isNotEmpty ? noteCtrl.text.trim() : 'Progress evaluated at $newProgress%';
+      final noteText = noteCtrl.text.trim().isNotEmpty
+          ? noteCtrl.text.trim()
+          : 'Progress evaluated at $newProgress%';
       final updatedPlan = plan.copyWith(
         progressPercent: newProgress,
         status: newProgress >= 100 ? 'completed' : 'active',
@@ -399,10 +496,14 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
       final prefs = ref.read(sharedPreferencesProvider);
       final historyKey = 'treatment_history_$targetPetId';
       final raw = prefs.getString(historyKey);
-      final List<dynamic> list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
+      final List<dynamic> list = raw != null
+          ? (jsonDecode(raw) as List<dynamic>)
+          : <dynamic>[];
       final profile = ref.read(currentUserProfileProvider).valueOrNull;
       final docName = profile?.fullName.isNotEmpty == true
-          ? (profile!.fullName.startsWith('Dr.') ? profile.fullName : 'Dr. ${profile.fullName}')
+          ? (profile!.fullName.startsWith('Dr.')
+                ? profile.fullName
+                : 'Dr. ${profile.fullName}')
           : 'Attending Clinician';
 
       list.insert(0, {
@@ -430,8 +531,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
 
     final selectedPet = ref.watch(selectedPetProvider);
     final pets = ref.watch(petsProvider).valueOrNull ?? [];
-    final fallbackId = selectedPet?.id ?? (pets.isNotEmpty ? pets.first.id : 'ca970bed-278a-45c3-99cd-1133bf0c23cc');
-    final targetPetId = (widget.patientId != null &&
+    final fallbackId =
+        selectedPet?.id ?? (pets.isNotEmpty ? pets.first.id : '');
+    final targetPetId =
+        (widget.patientId != null &&
             widget.patientId!.isNotEmpty &&
             widget.patientId != 'p1')
         ? widget.patientId!
@@ -461,7 +564,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               ),
             ),
             Text(
-              _diagnosis.isNotEmpty ? '$_diagnosis ($_category)' : 'Clinical Protocol Workspace',
+              _diagnosis.isNotEmpty
+                  ? '$_diagnosis ($_category)'
+                  : 'Clinical Protocol Workspace',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -473,7 +578,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
         actions: [
           IconButton(
             icon: const Icon(Icons.add_task_rounded),
-            onPressed: () => _openEditPlanDialog(targetPetId, plansAsync.valueOrNull?.firstOrNull),
+            onPressed: () => _openEditPlanDialog(
+              targetPetId,
+              plansAsync.valueOrNull?.firstOrNull,
+            ),
             tooltip: 'Create / Edit Plan',
           ),
         ],
@@ -481,10 +589,16 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
       body: SafeArea(
         child: plansAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('Error loading treatment plan: $e')),
+          error: (e, _) =>
+              Center(child: Text('Error loading treatment plan: $e')),
           data: (existingPlans) {
             if (existingPlans.isEmpty) {
-              return _buildEmptyPlanView(context, theme, colorScheme, targetPetId);
+              return _buildEmptyPlanView(
+                context,
+                theme,
+                colorScheme,
+                targetPetId,
+              );
             }
 
             final plan = existingPlans.first;
@@ -498,9 +612,21 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               final parts = rawNotes.split('Stages:');
               _notes = parts.first.trim();
               final stageParts = parts.last.split('|');
-              if (stageParts.isNotEmpty) _stage1 = stageParts[0].replaceAll(RegExp(r'^\s*1\.\s*'), '').trim();
-              if (stageParts.length > 1) _stage2 = stageParts[1].replaceAll(RegExp(r'^\s*2\.\s*'), '').trim();
-              if (stageParts.length > 2) _stage3 = stageParts[2].replaceAll(RegExp(r'^\s*3\.\s*'), '').trim();
+              if (stageParts.isNotEmpty) {
+                _stage1 = stageParts[0]
+                    .replaceAll(RegExp(r'^\s*1\.\s*'), '')
+                    .trim();
+              }
+              if (stageParts.length > 1) {
+                _stage2 = stageParts[1]
+                    .replaceAll(RegExp(r'^\s*2\.\s*'), '')
+                    .trim();
+              }
+              if (stageParts.length > 2) {
+                _stage3 = stageParts[2]
+                    .replaceAll(RegExp(r'^\s*3\.\s*'), '')
+                    .trim();
+              }
             } else {
               _notes = rawNotes.isNotEmpty ? rawNotes : _notes;
             }
@@ -511,7 +637,13 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Hero Plan Title & Diagnosis Banner
-                  _buildPlanHeader(context, theme, colorScheme, plan, targetPetId),
+                  _buildPlanHeader(
+                    context,
+                    theme,
+                    colorScheme,
+                    plan,
+                    targetPetId,
+                  ),
                   const SizedBox(height: 16),
 
                   // Step-by-Step Protocol Timeline
@@ -530,8 +662,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     stepNumber: '1',
                     badge: 'Active Stage • Current',
                     badgeColor: colorScheme.primary,
-                    title: _stage1.isNotEmpty ? _stage1 : 'Therapeutic Stabilization',
-                    desc: 'Administer prescribed regimen daily to manage acute symptoms and inflammation. Monitor for tolerance.',
+                    title: _stage1.isNotEmpty
+                        ? _stage1
+                        : 'Therapeutic Stabilization',
+                    desc:
+                        'Administer prescribed regimen daily to manage acute symptoms and inflammation. Monitor for tolerance.',
                   ),
                   const SizedBox(height: 10),
                   _buildProtocolStep(
@@ -541,8 +676,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     stepNumber: '2',
                     badge: 'Next Phase',
                     badgeColor: colorScheme.secondary,
-                    title: _stage2.isNotEmpty ? _stage2 : 'Maintenance & Ongoing Care',
-                    desc: 'Implement environmental and dietary controls based on clinical panel results.',
+                    title: _stage2.isNotEmpty
+                        ? _stage2
+                        : 'Maintenance & Ongoing Care',
+                    desc:
+                        'Implement environmental and dietary controls based on clinical panel results.',
                   ),
                   const SizedBox(height: 10),
                   _buildProtocolStep(
@@ -552,8 +690,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     stepNumber: '3',
                     badge: 'Milestone',
                     badgeColor: colorScheme.tertiary,
-                    title: _stage3.isNotEmpty ? _stage3 : 'Clinical Discharge Evaluation',
-                    desc: 'Clinical re-assessment and scheduled in-clinic follow-up to evaluate complete remission.',
+                    title: _stage3.isNotEmpty
+                        ? _stage3
+                        : 'Clinical Discharge Evaluation',
+                    desc:
+                        'Clinical re-assessment and scheduled in-clinic follow-up to evaluate complete remission.',
                   ),
                   const SizedBox(height: 20),
 
@@ -562,7 +703,13 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                   const SizedBox(height: 16),
 
                   // Clinical Progress History Timeline
-                  _buildProgressHistoryCard(context, theme, colorScheme, plan, targetPetId),
+                  _buildProgressHistoryCard(
+                    context,
+                    theme,
+                    colorScheme,
+                    plan,
+                    targetPetId,
+                  ),
                   const SizedBox(height: 16),
 
                   // AI Prognosis & Recovery Tracking
@@ -595,18 +742,26 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                 color: colorScheme.primaryContainer.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.assignment_outlined, size: 48, color: colorScheme.primary),
+              child: Icon(
+                Icons.assignment_outlined,
+                size: 48,
+                color: colorScheme.primary,
+              ),
             ),
             const SizedBox(height: 20),
             Text(
               'No Active Treatment Protocol',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               'There is currently no published clinical treatment plan for this patient. Create a structured care protocol to track recovery stages, milestones, and target completion dates.',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
@@ -616,7 +771,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF0F4C3A),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
               ),
             ),
           ],
@@ -637,8 +795,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     final daysRemaining = targetDate?.difference(now).inDays;
     final countdownStr = daysRemaining != null
         ? (daysRemaining > 0
-            ? '$daysRemaining days remaining'
-            : (daysRemaining == 0 ? 'Target is Today' : 'Overdue by ${-daysRemaining} days'))
+              ? '$daysRemaining days remaining'
+              : (daysRemaining == 0
+                    ? 'Target is Today'
+                    : 'Overdue by ${-daysRemaining} days'))
         : 'Set Target Date';
 
     return AppCard(
@@ -669,7 +829,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     onTap: () => _openLogProgressDialog(plan, targetPetId),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
@@ -677,7 +840,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_chart_rounded, size: 14, color: colorScheme.primary),
+                          Icon(
+                            Icons.add_chart_rounded,
+                            size: 14,
+                            color: colorScheme.primary,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'Log',
@@ -704,7 +871,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            _notes.isNotEmpty ? _notes : 'Clinical protocol monitored by attending practitioner.',
+            _notes.isNotEmpty
+                ? _notes
+                : 'Clinical protocol monitored by attending practitioner.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -720,12 +889,18 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               decoration: BoxDecoration(
                 color: colorScheme.surface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.calendar_today_rounded, size: 14, color: colorScheme.primary),
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 14,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     targetDate != null
@@ -737,7 +912,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.edit, size: 12, color: colorScheme.primary.withValues(alpha: 0.7)),
+                  Icon(
+                    Icons.edit,
+                    size: 12,
+                    color: colorScheme.primary.withValues(alpha: 0.7),
+                  ),
                 ],
               ),
             ),
@@ -765,7 +944,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
     final prefs = ref.watch(sharedPreferencesProvider);
     final historyKey = 'treatment_history_$targetPetId';
     final raw = prefs.getString(historyKey);
-    final List<dynamic> list = raw != null ? (jsonDecode(raw) as List<dynamic>) : <dynamic>[];
+    final List<dynamic> list = raw != null
+        ? (jsonDecode(raw) as List<dynamic>)
+        : <dynamic>[];
 
     return AppCard(
       padding: const EdgeInsets.all(16),
@@ -777,7 +958,11 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
             children: [
               Row(
                 children: [
-                  Icon(Icons.history_rounded, color: colorScheme.primary, size: 20),
+                  Icon(
+                    Icons.history_rounded,
+                    color: colorScheme.primary,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Clinical Progress History',
@@ -802,7 +987,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                 child: Text(
                   'No milestone progress entries logged yet.\nTap "Add Entry" to record clinician observations.',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             )
@@ -815,19 +1002,30 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
               itemBuilder: (ctx, idx) {
                 final item = list[idx] as Map<String, dynamic>;
                 final dateStr = item['date'] != null
-                    ? DateFormat('MMM dd, yyyy • h:mm a').format(DateTime.tryParse(item['date'] as String? ?? '') ?? DateTime.now())
+                    ? DateFormat('MMM dd, yyyy • h:mm a').format(
+                        DateTime.tryParse(item['date'] as String? ?? '') ??
+                            DateTime.now(),
+                      )
                     : 'Recently';
                 final progress = item['progress'] ?? plan.progressPercent;
-                final notes = item['notes']?.toString() ?? 'Clinical observation recorded.';
-                final clinician = item['clinician']?.toString() ?? 'Attending Clinician';
+                final notes =
+                    item['notes']?.toString() ??
+                    'Clinical observation recorded.';
+                final clinician =
+                    item['clinician']?.toString() ?? 'Attending Clinician';
 
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                        color: colorScheme.primaryContainer.withValues(
+                          alpha: 0.5,
+                        ),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -986,7 +1184,9 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                 final lightBg = PdfColor.fromHex('#F8FAFC');
                 final borderColor = PdfColor.fromHex('#CBD5E1');
 
-                final doc = pw.Document(title: 'Veterinary Home Care Treatment Protocol');
+                final doc = pw.Document(
+                  title: 'Veterinary Home Care Treatment Protocol',
+                );
                 doc.addPage(
                   pw.MultiPage(
                     pageFormat: PdfPageFormat.a4,
@@ -997,7 +1197,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                         margin: const pw.EdgeInsets.only(bottom: 14),
                         decoration: pw.BoxDecoration(
                           border: pw.Border(
-                            bottom: pw.BorderSide(color: primaryColor, width: 2.5),
+                            bottom: pw.BorderSide(
+                              color: primaryColor,
+                              width: 2.5,
+                            ),
                           ),
                         ),
                         child: pw.Row(
@@ -1018,20 +1221,35 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                                 pw.SizedBox(height: 2),
                                 pw.Text(
                                   'PetConnect AI Veterinary Network | Attending Clinic Prescription Sheet',
-                                  style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 8.5),
+                                  style: const pw.TextStyle(
+                                    color: PdfColors.grey700,
+                                    fontSize: 8.5,
+                                  ),
                                 ),
                               ],
                             ),
                             pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const pw.EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: pw.BoxDecoration(
                                 color: PdfColor.fromHex('#E6F4F1'),
-                                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                                border: pw.Border.all(color: primaryColor, width: 0.8),
+                                borderRadius: const pw.BorderRadius.all(
+                                  pw.Radius.circular(6),
+                                ),
+                                border: pw.Border.all(
+                                  color: primaryColor,
+                                  width: 0.8,
+                                ),
                               ),
                               child: pw.Text(
                                 'ISSUED: $nowStr',
-                                style: pw.TextStyle(color: primaryColor, fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                                style: pw.TextStyle(
+                                  color: primaryColor,
+                                  fontSize: 8.5,
+                                  fontWeight: pw.FontWeight.bold,
+                                ),
                               ),
                             ),
                           ],
@@ -1043,13 +1261,30 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                         margin: const pw.EdgeInsets.only(top: 14),
                         padding: const pw.EdgeInsets.only(top: 8),
                         decoration: const pw.BoxDecoration(
-                          border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+                          border: pw.Border(
+                            top: pw.BorderSide(
+                              color: PdfColors.grey300,
+                              width: 0.5,
+                            ),
+                          ),
                         ),
                         child: pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('PetConnect AI Veterinary Protocol Sheet | For Guardian Reference', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
-                            pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+                            pw.Text(
+                              'PetConnect AI Veterinary Protocol Sheet | For Guardian Reference',
+                              style: const pw.TextStyle(
+                                fontSize: 7.5,
+                                color: PdfColors.grey600,
+                              ),
+                            ),
+                            pw.Text(
+                              'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+                              style: const pw.TextStyle(
+                                fontSize: 7.5,
+                                color: PdfColors.grey600,
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -1061,30 +1296,70 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                           padding: const pw.EdgeInsets.all(12),
                           decoration: pw.BoxDecoration(
                             color: lightBg,
-                            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-                            border: pw.Border.all(color: borderColor, width: 0.8),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(8),
+                            ),
+                            border: pw.Border.all(
+                              color: borderColor,
+                              width: 0.8,
+                            ),
                           ),
                           child: pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                                pw.MainAxisAlignment.spaceBetween,
                             children: [
                               pw.Column(
                                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                                 children: [
-                                  pw.Text('PRIMARY DIAGNOSIS / CLINICAL CONDITION', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+                                  pw.Text(
+                                    'PRIMARY DIAGNOSIS / CLINICAL CONDITION',
+                                    style: const pw.TextStyle(
+                                      fontSize: 8,
+                                      color: PdfColors.grey600,
+                                    ),
+                                  ),
                                   pw.SizedBox(height: 2),
-                                  pw.Text(_diagnosis, style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                                  pw.Text(
+                                    _diagnosis,
+                                    style: pw.TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: pw.FontWeight.bold,
+                                      color: primaryColor,
+                                    ),
+                                  ),
                                   pw.SizedBox(height: 2),
-                                  pw.Text('Specialty: $_category', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+                                  pw.Text(
+                                    'Specialty: $_category',
+                                    style: const pw.TextStyle(
+                                      fontSize: 8.5,
+                                      color: PdfColors.grey700,
+                                    ),
+                                  ),
                                 ],
                               ),
                               pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const pw.EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: pw.BoxDecoration(
                                   color: PdfColor.fromHex('#E0E7FF'),
-                                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                                  border: pw.Border.all(color: secondaryColor, width: 0.8),
+                                  borderRadius: const pw.BorderRadius.all(
+                                    pw.Radius.circular(6),
+                                  ),
+                                  border: pw.Border.all(
+                                    color: secondaryColor,
+                                    width: 0.8,
+                                  ),
                                 ),
-                                child: pw.Text('$_progress% Complete', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: secondaryColor)),
+                                child: pw.Text(
+                                  '$_progress% Complete',
+                                  style: pw.TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: pw.FontWeight.bold,
+                                    color: secondaryColor,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1092,60 +1367,178 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                         pw.SizedBox(height: 12),
 
                         // ── 2. CLINICAL PROTOCOL STAGES ──────────────────────
-                        pw.Text('CLINICAL PROTOCOL PHASES & TARGETS', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                        pw.Text(
+                          'CLINICAL PROTOCOL PHASES & TARGETS',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: primaryColor,
+                          ),
+                        ),
                         pw.SizedBox(height: 6),
                         pw.TableHelper.fromTextArray(
-                          border: pw.TableBorder.all(color: borderColor, width: 0.5),
-                          headerStyle: const pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 8.5),
-                          headerDecoration: pw.BoxDecoration(color: primaryColor),
+                          border: pw.TableBorder.all(
+                            color: borderColor,
+                            width: 0.5,
+                          ),
+                          headerStyle: const pw.TextStyle(
+                            color: PdfColors.white,
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 8.5,
+                          ),
+                          headerDecoration: pw.BoxDecoration(
+                            color: primaryColor,
+                          ),
                           cellStyle: const pw.TextStyle(fontSize: 8),
-                          cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          cellPadding: const pw.EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
                           headers: ['Stage', 'Milestone Objective', 'Status'],
                           data: [
-                            ['Phase 1', _stage1, _progress >= 33 ? 'Completed' : 'Active Stage'],
-                            ['Phase 2', _stage2, _progress >= 66 ? 'Completed' : (_progress >= 33 ? 'Active Stage' : 'Pending')],
-                            ['Phase 3', _stage3, _progress >= 100 ? 'Achieved' : 'Scheduled Goal'],
+                            [
+                              'Phase 1',
+                              _stage1,
+                              _progress >= 33 ? 'Completed' : 'Active Stage',
+                            ],
+                            [
+                              'Phase 2',
+                              _stage2,
+                              _progress >= 66
+                                  ? 'Completed'
+                                  : (_progress >= 33
+                                        ? 'Active Stage'
+                                        : 'Pending'),
+                            ],
+                            [
+                              'Phase 3',
+                              _stage3,
+                              _progress >= 100 ? 'Achieved' : 'Scheduled Goal',
+                            ],
                           ],
                         ),
                         pw.SizedBox(height: 12),
 
                         // ── 3. DAILY MONITORING CHECKLIST ────────────────────
-                        pw.Text('DAILY CLINICAL MONITORING CHECKLIST', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: secondaryColor)),
+                        pw.Text(
+                          'DAILY CLINICAL MONITORING CHECKLIST',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: secondaryColor,
+                          ),
+                        ),
                         pw.SizedBox(height: 6),
                         pw.Container(
                           padding: const pw.EdgeInsets.all(10),
                           decoration: pw.BoxDecoration(
                             color: lightBg,
-                            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                            border: pw.Border.all(color: borderColor, width: 0.6),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(6),
+                            ),
+                            border: pw.Border.all(
+                              color: borderColor,
+                              width: 0.6,
+                            ),
                           ),
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
-                              pw.Row(children: [pw.Text('[ ] ', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.Text('Body Temperature: Normal baseline is 101.0-102.5 deg F (38.3-39.2 deg C)', style: const pw.TextStyle(fontSize: 8.5))]),
+                              pw.Row(
+                                children: [
+                                  pw.Text(
+                                    '[ ] ',
+                                    style: const pw.TextStyle(
+                                      fontWeight: pw.FontWeight.bold,
+                                    ),
+                                  ),
+                                  pw.Text(
+                                    'Body Temperature: Normal baseline is 101.0-102.5 deg F (38.3-39.2 deg C)',
+                                    style: const pw.TextStyle(fontSize: 8.5),
+                                  ),
+                                ],
+                              ),
                               pw.SizedBox(height: 4),
-                              pw.Row(children: [pw.Text('[ ] ', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.Text('Hydration & Appetite: Ensure complete water intake and normal food consumption', style: const pw.TextStyle(fontSize: 8.5))]),
+                              pw.Row(
+                                children: [
+                                  pw.Text(
+                                    '[ ] ',
+                                    style: const pw.TextStyle(
+                                      fontWeight: pw.FontWeight.bold,
+                                    ),
+                                  ),
+                                  pw.Text(
+                                    'Hydration & Appetite: Ensure complete water intake and normal food consumption',
+                                    style: const pw.TextStyle(fontSize: 8.5),
+                                  ),
+                                ],
+                              ),
                               pw.SizedBox(height: 4),
-                              pw.Row(children: [pw.Text('[ ] ', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.Text('Incision / Wound / Skin Inspection: Check daily for redness, swelling, or changes', style: const pw.TextStyle(fontSize: 8.5))]),
+                              pw.Row(
+                                children: [
+                                  pw.Text(
+                                    '[ ] ',
+                                    style: const pw.TextStyle(
+                                      fontWeight: pw.FontWeight.bold,
+                                    ),
+                                  ),
+                                  pw.Text(
+                                    'Incision / Wound / Skin Inspection: Check daily for redness, swelling, or changes',
+                                    style: const pw.TextStyle(fontSize: 8.5),
+                                  ),
+                                ],
+                              ),
                               pw.SizedBox(height: 4),
-                              pw.Row(children: [pw.Text('[ ] ', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.Text('Elimination Habits: Confirm regular urination and normal stool consistency', style: const pw.TextStyle(fontSize: 8.5))]),
+                              pw.Row(
+                                children: [
+                                  pw.Text(
+                                    '[ ] ',
+                                    style: const pw.TextStyle(
+                                      fontWeight: pw.FontWeight.bold,
+                                    ),
+                                  ),
+                                  pw.Text(
+                                    'Elimination Habits: Confirm regular urination and normal stool consistency',
+                                    style: const pw.TextStyle(fontSize: 8.5),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
                         pw.SizedBox(height: 12),
 
                         // ── 4. ATTENDING VETERINARIAN NOTES ────────────────────
-                        pw.Text('ATTENDING CLINICAL DIRECTIVES & PROTOCOL NOTES', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: primaryColor)),
+                        pw.Text(
+                          'ATTENDING CLINICAL DIRECTIVES & PROTOCOL NOTES',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: primaryColor,
+                          ),
+                        ),
                         pw.SizedBox(height: 6),
                         pw.Container(
                           width: double.infinity,
                           padding: const pw.EdgeInsets.all(10),
                           decoration: pw.BoxDecoration(
                             color: lightBg,
-                            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                            border: pw.Border.all(color: borderColor, width: 0.6),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(6),
+                            ),
+                            border: pw.Border.all(
+                              color: borderColor,
+                              width: 0.6,
+                            ),
                           ),
-                          child: pw.Text(_notes, style: const pw.TextStyle(fontSize: 9, height: 1.35, color: PdfColors.grey900)),
+                          child: pw.Text(
+                            _notes,
+                            style: const pw.TextStyle(
+                              fontSize: 9,
+                              height: 1.35,
+                              color: PdfColors.grey900,
+                            ),
+                          ),
                         ),
                         pw.SizedBox(height: 12),
 
@@ -1154,15 +1547,33 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
                           padding: const pw.EdgeInsets.all(10),
                           decoration: pw.BoxDecoration(
                             color: PdfColor.fromHex('#FEF2F2'),
-                            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                            border: pw.Border.all(color: PdfColor.fromHex('#FCA5A5'), width: 0.8),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(6),
+                            ),
+                            border: pw.Border.all(
+                              color: PdfColor.fromHex('#FCA5A5'),
+                              width: 0.8,
+                            ),
                           ),
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
-                              pw.Text('[!] CRITICAL RED FLAGS - CONTACT CLINIC IMMEDIATELY IF OBSERVED:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#991B1B'))),
+                              pw.Text(
+                                '[!] CRITICAL RED FLAGS - CONTACT CLINIC IMMEDIATELY IF OBSERVED:',
+                                style: pw.TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: PdfColor.fromHex('#991B1B'),
+                                ),
+                              ),
                               pw.SizedBox(height: 3),
-                              pw.Text('- Persistent vomiting or refusal to drink water for >12 hours.\n- Pale, blue, or muddy gum color.\n- Labored respiration, extreme lethargy, or inability to stand.', style: pw.TextStyle(fontSize: 8, color: PdfColor.fromHex('#7F1D1D'))),
+                              pw.Text(
+                                '- Persistent vomiting or refusal to drink water for >12 hours.\n- Pale, blue, or muddy gum color.\n- Labored respiration, extreme lethargy, or inability to stand.',
+                                style: pw.TextStyle(
+                                  fontSize: 8,
+                                  color: PdfColor.fromHex('#7F1D1D'),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1173,45 +1584,79 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
 
                 final bytes = await doc.save();
                 final tempDir = await getTemporaryDirectory();
-                final file = File('${tempDir.path}/Home_Care_Treatment_Protocol.pdf');
+                final now = DateTime.now();
+                final stamp = DateFormat('yyyyMMdd_HHmmss').format(now);
+                final uniqueFileName = 'Treatment_Protocol_$stamp.pdf';
+                final file = File('${tempDir.path}/$uniqueFileName');
                 await file.writeAsBytes(bytes, flush: true);
 
-                // Persist treatment plan PDF to pet_documents & health_records
+                // Upload PDF to private Supabase Storage under the pet owner's folder
                 final client = ref.read(supabaseClientProvider);
                 final user = client.auth.currentUser;
-                await client.from('pet_documents').insert({
-                  'pet_id': targetPetId,
-                  'document_name': 'Treatment Protocol - $_diagnosis.pdf',
-                  'document_type': 'Treatment Plan',
-                  'file_path': file.path,
-                  'file_size': bytes.length,
-                  'mime_type': 'application/pdf',
-                  if (user != null) 'uploaded_by': user.id,
-                  'created_at': DateTime.now().toIso8601String(),
-                }).catchError((_) => null);
+                final vetName =
+                    ref
+                        .read(currentUserProfileProvider)
+                        .valueOrNull
+                        ?.fullName ??
+                    'Attending Veterinarian';
 
-                await client.from('health_records').insert({
-                  'pet_id': targetPetId,
-                  'record_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-                  'category': 'Treatment Plan',
-                  'title': 'Treatment Protocol: $_diagnosis',
-                  'notes': _notes,
-                  'diagnosis': _diagnosis,
-                  'treatment': 'Step-by-step clinical protocol (Recovery progress: $_progress%)',
-                  'veterinarian_name': 'Dr. Prithiviraj',
-                  'created_at': DateTime.now().toIso8601String(),
-                }).catchError((_) => null);
+                if (user != null && targetPetId.isNotEmpty) {
+                  String? petOwnerId;
+                  try {
+                    final petRow = await client
+                        .from('pets')
+                        .select('owner_id')
+                        .eq('id', targetPetId)
+                        .maybeSingle();
+                    petOwnerId = petRow?['owner_id'] as String?;
+                  } catch (_) {}
 
-                // ignore: deprecated_member_use
-                await Share.shareXFiles(
-                  [XFile(file.path, mimeType: 'application/pdf')],
-                  text: '📋 Attached is the Veterinary Treatment Protocol (PDF).',
+                  await ref
+                      .read(storageRepositoryProvider)
+                      .uploadPetDocument(
+                        userId: user.id,
+                        ownerId: petOwnerId ?? user.id,
+                        petId: targetPetId,
+                        bytes: bytes,
+                        fileName: uniqueFileName,
+                        mimeType: 'application/pdf',
+                        documentName:
+                            'Treatment Protocol - $_diagnosis (${DateFormat('MMM d, y').format(now)}).pdf',
+                        documentType: DocumentCategory.treatmentPlan,
+                      );
+                  ref.invalidate(petDocumentsProvider(targetPetId));
+                }
+
+                await client
+                    .from('health_records')
+                    .insert({
+                      'pet_id': targetPetId,
+                      'record_date': DateFormat('yyyy-MM-dd').format(now),
+                      'category': 'Treatment Plan',
+                      'title': 'Treatment Protocol: $_diagnosis',
+                      'notes': _notes,
+                      'diagnosis': _diagnosis,
+                      'treatment':
+                          'Step-by-step clinical protocol (Recovery progress: $_progress%)',
+                      'veterinarian_name': vetName,
+                      'created_at': now.toIso8601String(),
+                    })
+                    .catchError((_) => null);
+
+                await ExternalActions.shareFiles(
+                  [file.path],
+                  mimeTypes: const ['application/pdf'],
+                  text: 'Attached is the Veterinary Treatment Protocol (PDF).',
                   subject: 'Treatment Protocol (PDF)',
                 );
               } catch (_) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not generate treatment protocol PDF.')),
+                    const SnackBar(
+                      content: Text(
+                        'Could not generate treatment protocol PDF.',
+                      ),
+                    ),
                   );
                 }
               }
@@ -1254,7 +1699,10 @@ class _VetTreatmentPlanScreenState extends ConsumerState<VetTreatmentPlanScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Clinical Remission Index:', style: theme.textTheme.bodySmall),
+              Text(
+                'Clinical Remission Index:',
+                style: theme.textTheme.bodySmall,
+              ),
               Text(
                 '$_progress% (On Target)',
                 style: theme.textTheme.bodySmall?.copyWith(

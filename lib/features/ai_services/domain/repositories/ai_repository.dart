@@ -24,6 +24,7 @@ abstract class AiRepository {
     String? petId,
     String? ragContext,
     String? preferredModel,
+    List<Map<String, dynamic>>? history,
   });
 
   /// Invoke `ai-symptom-scan` Edge Function or Vision Model for visual/textual symptom scan.

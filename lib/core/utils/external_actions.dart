@@ -145,20 +145,29 @@ class ExternalActions {
     return false;
   }
 
-  /// Native share files with optional text and subject.
-  static Future<void> shareFiles(
+  /// Native share files with optional MIME types, text, and subject.
+  /// Returns `true` when the share sheet was invoked successfully.
+  static Future<bool> shareFiles(
     List<String> filePaths, {
+    List<String>? mimeTypes,
     String? text,
     String? subject,
   }) async {
     try {
-      // ignore: deprecated_member_use
-      await Share.shareXFiles(
-        filePaths.map((p) => XFile(p)).toList(),
-        text: text,
-        subject: subject,
+      final files = <XFile>[];
+      for (var i = 0; i < filePaths.length; i++) {
+        final mime = (mimeTypes != null && i < mimeTypes.length)
+            ? mimeTypes[i]
+            : null;
+        files.add(XFile(filePaths[i], mimeType: mime));
+      }
+      await SharePlus.instance.share(
+        ShareParams(files: files, text: text, subject: subject),
       );
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Alias for callPhoneNumber.

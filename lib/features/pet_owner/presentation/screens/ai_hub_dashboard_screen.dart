@@ -256,26 +256,26 @@ class _QuickActions extends StatelessWidget {
       QuickActionItemSpec(
         icon: Icons.biotech_rounded,
         title: 'Disease\nAI',
-        gradientColors: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+        gradientColors: const [Color(0xFF9A6F22), Color(0xFF7A5618)],
         badgeText: 'AI',
         onTap: () => context.push(RoutePaths.ownerAiDiagnostic),
       ),
       QuickActionItemSpec(
         icon: Icons.camera_alt_rounded,
         title: 'Visual\nScanner',
-        gradientColors: const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+        gradientColors: const [Color(0xFF1E4E79), Color(0xFF163A5C)],
         onTap: () => context.push(RoutePaths.ownerAiScan),
       ),
       QuickActionItemSpec(
         icon: Icons.local_florist_rounded,
         title: 'Toxicity\nChecker',
-        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        gradientColors: const [Color(0xFF0F4C3A), Color(0xFF0A372A)],
         onTap: () => context.push(RoutePaths.ownerAiToxicity),
       ),
       QuickActionItemSpec(
         icon: Icons.assessment_rounded,
         title: 'AI Health\nReports',
-        gradientColors: const [Color(0xFFEC4899), Color(0xFFBE185D)],
+        gradientColors: const [Color(0xFF6D3B5E), Color(0xFF512A45)],
         onTap: () => context.push(RoutePaths.ownerAiReports),
       ),
     ];

@@ -75,32 +75,20 @@ class OwnerBottomNavBar extends StatefulWidget {
 }
 
 class _OwnerBottomNavBarState extends State<OwnerBottomNavBar> {
-  static int _lastKnownIndex = 0;
   late int _displayIndex;
 
   @override
   void initState() {
     super.initState();
-    final targetIndex = OwnerTab.values.indexOf(widget.currentTab);
-    _displayIndex = _lastKnownIndex;
-    if (_displayIndex != targetIndex) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _displayIndex = targetIndex;
-          _lastKnownIndex = targetIndex;
-        });
-      });
-    }
+    _displayIndex = OwnerTab.values.indexOf(widget.currentTab);
   }
 
   @override
   void didUpdateWidget(covariant OwnerBottomNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     final targetIndex = OwnerTab.values.indexOf(widget.currentTab);
-    if (oldWidget.currentTab != widget.currentTab) {
+    if (_displayIndex != targetIndex) {
       _displayIndex = targetIndex;
-      _lastKnownIndex = targetIndex;
     }
   }
 

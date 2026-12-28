@@ -33,29 +33,67 @@ class CommunityPost extends Equatable {
   final String? authorAvatarUrl;
 
   factory CommunityPost.fromJson(Map<String, dynamic> json) {
-    final profiles = json['profiles'] as Map<String, dynamic>?;
-    final rawName = profiles?['full_name'] as String?;
-    final rawEmail = profiles?['email'] as String?;
+    final rawProfiles = json['profiles'];
+    Map<String, dynamic>? profiles;
+    if (rawProfiles is Map<String, dynamic>) {
+      profiles = rawProfiles;
+    } else if (rawProfiles is Map) {
+      profiles = Map<String, dynamic>.from(rawProfiles);
+    } else if (rawProfiles is List && rawProfiles.isNotEmpty) {
+      final first = rawProfiles.first;
+      if (first is Map) profiles = Map<String, dynamic>.from(first);
+    }
+
+    final rawName = profiles?['full_name']?.toString();
     final resolvedAuthorName = (rawName != null && rawName.trim().isNotEmpty)
         ? rawName.trim()
-        : (rawEmail != null && rawEmail.contains('@') ? rawEmail.split('@').first : null);
+        : null;
+
+    // Support image_url directly plus fallback media_urls / images arrays.
+    String? resolvedImageUrl = json['image_url']?.toString();
+    if (resolvedImageUrl == null || resolvedImageUrl.trim().isEmpty) {
+      final mediaList = json['media_urls'] ?? json['images'];
+      if (mediaList is List && mediaList.isNotEmpty) {
+        final first = mediaList.first?.toString();
+        if (first != null && first.trim().isNotEmpty) {
+          resolvedImageUrl = first.trim();
+        }
+      }
+    }
+
+    final rawTags = json['tags'];
+    final parsedTags = rawTags is List
+        ? rawTags.map((e) => e.toString()).toList()
+        : const <String>[];
+
+    final rawCreatedAt = json['created_at']?.toString();
+    final parsedCreatedAt = rawCreatedAt != null
+        ? (DateTime.tryParse(rawCreatedAt) ?? DateTime.now())
+        : DateTime.now();
 
     return CommunityPost(
-      id: json['id'] as String,
-      userId: json['user_id'] as String,
-      petId: json['pet_id'] as String?,
-      category: json['category'] as String? ?? 'General',
-      title: json['title'] as String? ?? '',
-      content: json['content'] as String? ?? '',
-      imageUrl: json['image_url'] as String?,
-      location: json['location'] as String?,
-      tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-      likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : DateTime.now(),
-      authorName: resolvedAuthorName ?? (json['author_name'] as String?) ?? 'Community Member',
-      authorAvatarUrl: profiles?['avatar_url'] as String? ?? json['author_avatar_url'] as String?,
+      id: json['id']?.toString() ?? '',
+      userId: (json['user_id'] ?? json['author_id'])?.toString() ?? '',
+      petId: json['pet_id']?.toString(),
+      category: json['category']?.toString() ?? 'General',
+      title: (json['title'] ?? json['caption'])?.toString() ?? '',
+      content: (json['content'] ?? json['body'])?.toString() ?? '',
+      imageUrl: (resolvedImageUrl != null && resolvedImageUrl.trim().isNotEmpty)
+          ? resolvedImageUrl.trim()
+          : null,
+      location: json['location']?.toString(),
+      tags: parsedTags,
+      likesCount: (json['likes_count'] is num)
+          ? (json['likes_count'] as num).toInt()
+          : (int.tryParse(json['likes_count']?.toString() ?? '') ?? 0),
+      createdAt: parsedCreatedAt,
+      authorName:
+          resolvedAuthorName ??
+          json['author_name']?.toString() ??
+          'Community Member',
+      authorAvatarUrl:
+          profiles?['avatar_url']?.toString() ??
+          json['author_avatar_url']?.toString(),
     );
   }
 
@@ -109,16 +147,16 @@ class CommunityPost extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        userId,
-        petId,
-        category,
-        title,
-        content,
-        imageUrl,
-        location,
-        tags,
-        likesCount,
-        createdAt,
-      ];
+    id,
+    userId,
+    petId,
+    category,
+    title,
+    content,
+    imageUrl,
+    location,
+    tags,
+    likesCount,
+    createdAt,
+  ];
 }

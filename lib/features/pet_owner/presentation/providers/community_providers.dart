@@ -9,15 +9,25 @@ final communityRepositoryProvider = Provider<CommunityRepository>((ref) {
   return CommunityRepositoryImpl(supabase);
 });
 
-final selectedCommunityCategoryProvider = StateProvider<String>((ref) => 'All Topics');
+final selectedCommunityCategoryProvider = StateProvider<String>(
+  (ref) => 'All Topics',
+);
+
+/// Bumped on manual pull-to-refresh so the 2-minute repository cache is
+/// bypassed cleanly without permanently disabling caching on tab switches.
+final communityRefreshTickProvider = StateProvider<int>((ref) => 0);
 
 final communityPostsProvider =
     FutureProvider.family<List<CommunityPost>, String?>((ref, category) async {
-  ref.keepAlive();
-  final repo = ref.watch(communityRepositoryProvider);
-  final result = await repo.getCommunityPosts(category: category);
-  return result.fold(
-    (failure) => <CommunityPost>[],
-    (posts) => posts,
-  );
-});
+      ref.watch(sessionEpochProvider);
+      final refreshTick = ref.watch(communityRefreshTickProvider);
+      final repo = ref.watch(communityRepositoryProvider);
+      final result = await repo.getCommunityPosts(
+        category: category,
+        forceRefresh: refreshTick > 0,
+      );
+      return result.fold(
+        (failure) => throw Exception(failure.message),
+        (posts) => posts,
+      );
+    });
