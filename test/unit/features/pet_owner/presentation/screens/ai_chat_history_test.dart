@@ -27,14 +27,13 @@ void main() {
       ];
 
       final history = buildAiConversationHistory(turns, maxTurns: 15);
+      final firstParts = history.first['parts'] as List<Map<String, String>>;
+      final lastParts = history.last['parts'] as List<Map<String, String>>;
       expect(history.length, 15);
       expect(history.first['role'], 'model');
-      expect((history.first['parts'] as List).first['text'], 'Turn 3');
+      expect(firstParts.first['text'], 'Turn 3');
       expect(history.last['role'], 'model');
-      expect(
-        ((history.last['parts'] as List).first['text'] as String).length,
-        2000,
-      );
+      expect((lastParts.first['text'] ?? '').length, 2000);
     });
   });
 
