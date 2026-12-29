@@ -213,7 +213,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           _biometricStatus = 'Analyzed';
         }
       } else {
-        // Honest unavailable state — never claim fake 99% biometric verification
+        // Honest unavailable state â€” never claim fake 99% biometric verification
         _hasMatch = true;
         _matchedTitle = 'AI Vision Service Unavailable';
         _confidenceScore = 'N/A';
@@ -232,7 +232,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
   String _extractFirstLine(String text, {required String defaultVal}) {
     final lines = text.split('\n');
     for (final l in lines) {
-      final clean = l.replaceAll(RegExp(r'[#*•\-]'), '').trim();
+      final clean = l.replaceAll(RegExp(r'[#*â€¢\-]'), '').trim();
       if (clean.isNotEmpty &&
           clean.length < 40 &&
           !clean.toLowerCase().contains('summary')) {
@@ -275,7 +275,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Pet Target Selector (Universal vs Registered Companion) ──
+                // â”€â”€ Pet Target Selector (Universal vs Registered Companion) â”€â”€
                 _buildPetTargetSelector(
                   scheme,
                   pets,
@@ -283,19 +283,19 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                 ),
                 AppSpacing.vGapSm,
 
-                // ── Segmented Mode Selector ──────────────────────
+                // â”€â”€ Segmented Mode Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildModeSelector(theme, scheme),
                 AppSpacing.vGapSm,
 
-                // ── Mode Description Card ────────────────────────
+                // â”€â”€ Mode Description Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildModeDescriptionCard(scheme),
                 AppSpacing.vGapMd,
 
-                // ── Camera Scanner Viewfinder HUD ─────────────────
+                // â”€â”€ Camera Scanner Viewfinder HUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildViewfinderHud(theme, scheme),
                 AppSpacing.vGapLg,
 
-                // ── Analysis Results or Guidance Card ─────────────
+                // â”€â”€ Analysis Results or Guidance Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (_hasMatch)
                   _buildResultsCard(theme, scheme)
                 else
@@ -327,7 +327,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                 ? scheme.primary.withValues(alpha: 0.25)
                 : scheme.primaryContainer,
             backgroundColor: isDark
-                ? const Color(0xFF1E293B)
+                ? const Color(0xFF1C2420)
                 : const Color(0xFFF1F5F9),
             labelStyle: TextStyle(
               fontSize: 12,
@@ -338,13 +338,13 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                   ? (isDark ? Colors.white : scheme.onPrimaryContainer)
                   : (isDark
                         ? const Color(0xFFCBD5E1)
-                        : const Color(0xFF0F172A)),
+                        : const Color(0xFF0E1210)),
             ),
             side: BorderSide(
               color: _selectedPetId == null
                   ? scheme.primary
                   : (isDark
-                        ? const Color(0xFF334155)
+                        ? const Color(0xFF2E3A34)
                         : const Color(0xFFCBD5E1)),
             ),
             onSelected: (_) {
@@ -366,7 +366,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                     ? scheme.primary.withValues(alpha: 0.25)
                     : scheme.primaryContainer,
                 backgroundColor: isDark
-                    ? const Color(0xFF1E293B)
+                    ? const Color(0xFF1C2420)
                     : const Color(0xFFF1F5F9),
                 labelStyle: TextStyle(
                   fontSize: 12,
@@ -375,13 +375,13 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                       ? (isDark ? Colors.white : scheme.onPrimaryContainer)
                       : (isDark
                             ? const Color(0xFFCBD5E1)
-                            : const Color(0xFF0F172A)),
+                            : const Color(0xFF0E1210)),
                 ),
                 side: BorderSide(
                   color: isSelected
                       ? scheme.primary
                       : (isDark
-                            ? const Color(0xFF334155)
+                            ? const Color(0xFF2E3A34)
                             : const Color(0xFFCBD5E1)),
                 ),
                 onSelected: (_) {
@@ -486,7 +486,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       height: 380,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF0E1210),
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
           color: scheme.primary.withValues(alpha: 0.6),
@@ -519,7 +519,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                   gradient: RadialGradient(
                     center: Alignment.center,
                     radius: 1.0,
-                    colors: [Color(0xFF1E293B), Color(0xFF090D16)],
+                    colors: [Color(0xFF1C2420), Color(0xFF0A0D0B)],
                   ),
                 ),
               ),
@@ -663,7 +663,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Hero Verification Header ────────────────────────
+          // â”€â”€ Hero Verification Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -725,7 +725,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           ),
           AppSpacing.vGapLg,
 
-          // ── 4-Box Phenotype & Biometric Matrix ───────────────
+          // â”€â”€ 4-Box Phenotype & Biometric Matrix â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Row(
             children: [
               Expanded(
@@ -773,7 +773,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           const Divider(),
           AppSpacing.vGapSm,
 
-          // ── Detailed Clinical / Biometric Findings ───────────
+          // â”€â”€ Detailed Clinical / Biometric Findings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Text(
             'DETAILED OPTICAL ASSESSMENT',
             style: TextStyle(
@@ -798,14 +798,14 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
               _matchedDescription
                   .replaceAll('**', '')
                   .replaceAll('###', '')
-                  .replaceAll(RegExp(r'\*\s*'), '• ')
+                  .replaceAll(RegExp(r'\*\s*'), 'â€¢ ')
                   .trim(),
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
             ),
           ),
           AppSpacing.vGapLg,
 
-          // ── Action Buttons ──────────────────────────────────
+          // â”€â”€ Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Row(
             children: [
               Expanded(

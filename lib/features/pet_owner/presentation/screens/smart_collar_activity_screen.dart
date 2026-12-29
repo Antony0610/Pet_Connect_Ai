@@ -203,7 +203,7 @@ class _UnpairedState extends StatelessWidget {
               ),
               AppSpacing.vGapMd,
               FilledButton.icon(
-                onPressed: () => context.push(RoutePaths.ownerCollar),
+                onPressed: () => context.go(RoutePaths.ownerCollar),
                 icon: const Icon(Icons.bluetooth_searching_rounded, size: 18),
                 label: const Text('Go to Smart Collar'),
               ),

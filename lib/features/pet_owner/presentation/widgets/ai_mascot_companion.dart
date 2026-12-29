@@ -11,6 +11,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/mascot_provider.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_bottom_nav_bar.dart';
 
 /// Available 3D AI Mascot Companion styles (100% procedural ceramic-3D).
 enum AiMascotStyle {
@@ -21,13 +22,7 @@ enum AiMascotStyle {
 }
 
 /// Interactive emotes playable inside the studio preview (and on tap/triggers).
-enum MascotEmote {
-  idle,
-  wave,
-  spin360,
-  celebrate,
-  peek,
-}
+enum MascotEmote { idle, wave, spin360, celebrate, peek }
 
 extension MascotEmoteExt on MascotEmote {
   String get label => switch (this) {
@@ -53,6 +48,52 @@ extension MascotEmoteExt on MascotEmote {
     MascotEmote.celebrate => const Duration(milliseconds: 1350),
     MascotEmote.peek => const Duration(milliseconds: 1250),
   };
+}
+
+/// Picks the next autonomous reaction weighted by [tab] while guaranteeing no
+/// back-to-back repeat of [previous].
+MascotEmote pickAutonomousMascotEmote({
+  OwnerTab? tab,
+  required MascotEmote previous,
+  required math.Random random,
+}) {
+  final weights = switch (tab) {
+    OwnerTab.community => const <MascotEmote, int>{
+      MascotEmote.wave: 40,
+      MascotEmote.peek: 35,
+      MascotEmote.celebrate: 15,
+      MascotEmote.spin360: 10,
+    },
+    OwnerTab.collar => const <MascotEmote, int>{
+      MascotEmote.spin360: 35,
+      MascotEmote.peek: 30,
+      MascotEmote.wave: 25,
+      MascotEmote.celebrate: 10,
+    },
+    OwnerTab.profile => const <MascotEmote, int>{
+      MascotEmote.celebrate: 30,
+      MascotEmote.wave: 30,
+      MascotEmote.peek: 25,
+      MascotEmote.spin360: 15,
+    },
+    OwnerTab.home || OwnerTab.pets || null => const <MascotEmote, int>{
+      MascotEmote.wave: 35,
+      MascotEmote.peek: 25,
+      MascotEmote.spin360: 20,
+      MascotEmote.celebrate: 20,
+    },
+  };
+
+  final candidates = weights.entries
+      .where((e) => e.key != previous)
+      .toList(growable: false);
+  final total = candidates.fold<int>(0, (sum, e) => sum + e.value);
+  var roll = random.nextInt(total);
+  for (final entry in candidates) {
+    roll -= entry.value;
+    if (roll < 0) return entry.key;
+  }
+  return candidates.first.key;
 }
 
 extension AiMascotStyleExt on AiMascotStyle {
@@ -694,10 +735,7 @@ class SculptedMascotAvatar extends ConsumerWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: container,
-        border: Border.all(
-          color: accent.withValues(alpha: 0.45),
-          width: 1.0,
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.0),
       ),
       child: CustomPaint(
         size: Size.square(size),
@@ -772,6 +810,9 @@ class MascotOrb3D extends StatefulWidget {
     this.emote = MascotEmote.idle,
     this.emoteTrigger = 0,
     this.resetAngleTrigger = 0,
+    this.autonomousEmotes = false,
+    this.autonomousEmoteTab,
+    this.onEmotePlayed,
     super.key,
   });
 
@@ -791,18 +832,33 @@ class MascotOrb3D extends StatefulWidget {
   final int emoteTrigger;
   final int resetAngleTrigger;
 
+  /// Opt-in ambient reactions (wave, peek, spin360, celebrate) scheduled via a
+  /// jittered one-shot timer with zero widget rebuilds and 6 strict pause gates.
+  final bool autonomousEmotes;
+  final OwnerTab? autonomousEmoteTab;
+
+  /// Optional observer invoked when an emote starts (used by tests/telemetry).
+  final ValueChanged<MascotEmote>? onEmotePlayed;
+
   @override
   State<MascotOrb3D> createState() => _MascotOrb3DState();
 }
 
 class _MascotOrb3DState extends State<MascotOrb3D>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _ambientCtrl;
   late final AnimationController _emoteCtrl;
   late final AnimationController _inertiaCtrl;
   late final _MascotPoseNotifier _pose;
 
   MascotEmote _activeEmote = MascotEmote.idle;
+  MascotEmote _lastAutoEmote = MascotEmote.idle;
+  Timer? _autoEmoteTimer;
+  final math.Random _rng = math.Random();
+  bool _hasPlayedInitialWave = false;
+  bool _appResumed = true;
+  bool _tickerEnabled = true;
+  bool _routeIsCurrent = true;
   double _resetFromYaw = 0.0;
   double _resetFromPitch = 0.0;
   bool _isResetting = false;
@@ -812,23 +868,34 @@ class _MascotOrb3DState extends State<MascotOrb3D>
 
   // Master ambient cycle lengths (single clock drives everything smoothly!).
   static const _cycleMs = 15600; // Clean harmonic LCM-like cycle
+  static const _initialWaveDelay = Duration(seconds: 4);
+  static const _minAutoIntervalMs = 10000;
+  static const _autoIntervalJitterMs = 8001; // 10s–18s inclusive
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    MascotChangeNotifier.instance.isStudioOpen.addListener(
+      _onStudioOpenChanged,
+    );
+
     _pose = _MascotPoseNotifier();
     _ambientCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: _cycleMs),
     );
-    _emoteCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1150),
-    )..addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _activeEmote = MascotEmote.idle;
-      }
-    });
+    _emoteCtrl =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 1150),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            _activeEmote = MascotEmote.idle;
+          }
+        });
     _inertiaCtrl = AnimationController.unbounded(vsync: this)
       ..addListener(_onInertiaTick);
 
@@ -837,9 +904,77 @@ class _MascotOrb3DState extends State<MascotOrb3D>
     }
   }
 
+  void _onStudioOpenChanged() {
+    if (!mounted) return;
+    _syncAutonomousTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appResumed = state == AppLifecycleState.resumed;
+    _syncAutonomousTimer();
+  }
+
+  bool get _canScheduleAutonomous {
+    return widget.autonomousEmotes &&
+        _tickerEnabled &&
+        !MascotChangeNotifier.instance.isStudioOpen.value &&
+        !_reducedMotion &&
+        _appResumed &&
+        _routeIsCurrent;
+  }
+
+  void _cancelAutonomousTimer() {
+    _autoEmoteTimer?.cancel();
+    _autoEmoteTimer = null;
+  }
+
+  void _syncAutonomousTimer() {
+    if (!_canScheduleAutonomous) {
+      _cancelAutonomousTimer();
+      return;
+    }
+    if (_autoEmoteTimer != null) return;
+    final delay = !_hasPlayedInitialWave
+        ? _initialWaveDelay
+        : Duration(
+            milliseconds:
+                _minAutoIntervalMs + _rng.nextInt(_autoIntervalJitterMs),
+          );
+    _autoEmoteTimer = Timer(delay, _onAutonomousTick);
+  }
+
+  void _onAutonomousTick() {
+    _autoEmoteTimer = null;
+    if (!mounted || !_canScheduleAutonomous) return;
+
+    // Gate 6: never interrupt an active drag or running emote.
+    if (_isDragging || _emoteCtrl.isAnimating) {
+      _syncAutonomousTimer();
+      return;
+    }
+
+    final MascotEmote next;
+    if (!_hasPlayedInitialWave) {
+      _hasPlayedInitialWave = true;
+      next = MascotEmote.wave;
+    } else {
+      next = pickAutonomousMascotEmote(
+        tab: widget.autonomousEmoteTab,
+        previous: _lastAutoEmote,
+        random: _rng,
+      );
+    }
+    _lastAutoEmote = next;
+    _playEmote(next);
+    _syncAutonomousTimer();
+  }
+
   void _onInertiaTick() {
     if (_isResetting) {
-      final t = Curves.easeOutBack.transform(_inertiaCtrl.value.clamp(0.0, 1.0));
+      final t = Curves.easeOutBack.transform(
+        _inertiaCtrl.value.clamp(0.0, 1.0),
+      );
       _pose.update(
         nextYaw: _resetFromYaw * (1.0 - t),
         nextPitch: _resetFromPitch * (1.0 - t),
@@ -863,7 +998,10 @@ class _MascotOrb3DState extends State<MascotOrb3D>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reducedMotion = AppDurations.prefersReducedMotion(context);
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     _syncAmbientLoops();
+    _syncAutonomousTimer();
   }
 
   @override
@@ -871,6 +1009,9 @@ class _MascotOrb3DState extends State<MascotOrb3D>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.animateAmbient != widget.animateAmbient) {
       _syncAmbientLoops();
+    }
+    if (oldWidget.autonomousEmotes != widget.autonomousEmotes) {
+      _syncAutonomousTimer();
     }
     if (oldWidget.resetAngleTrigger != widget.resetAngleTrigger) {
       _animateAngleReset();
@@ -897,6 +1038,7 @@ class _MascotOrb3DState extends State<MascotOrb3D>
       _pose.update(nextPitch: 0.0);
     }
     _activeEmote = emote;
+    widget.onEmotePlayed?.call(emote);
     _emoteCtrl.duration = emote.duration;
     _emoteCtrl.forward(from: 0.0);
   }
@@ -960,6 +1102,11 @@ class _MascotOrb3DState extends State<MascotOrb3D>
 
   @override
   void dispose() {
+    _cancelAutonomousTimer();
+    MascotChangeNotifier.instance.isStudioOpen.removeListener(
+      _onStudioOpenChanged,
+    );
+    WidgetsBinding.instance.removeObserver(this);
     _ambientCtrl.dispose();
     _emoteCtrl.dispose();
     _inertiaCtrl.dispose();
@@ -1015,7 +1162,9 @@ class _MascotOrb3DState extends State<MascotOrb3D>
           animation: repaintListenable,
           builder: (context, _) {
             final active = !reduced && widget.animateAmbient;
-            final tSec = active ? _ambientCtrl.value * (_cycleMs / 1000.0) : 0.0;
+            final tSec = active
+                ? _ambientCtrl.value * (_cycleMs / 1000.0)
+                : 0.0;
             final floatPhase = tSec * (math.pi * 2 / 3.9);
             final wavePhase = tSec * (math.pi * 2 / 2.6);
             final orbitPhase = active ? tSec * (math.pi * 2 / 7.8) : 0.4;
@@ -1033,12 +1182,14 @@ class _MascotOrb3DState extends State<MascotOrb3D>
             } else if (emote == MascotEmote.peek) {
               extraYaw = math.sin(ep * math.pi) * 0.46;
             } else if (active && !_isDragging && !_inertiaCtrl.isAnimating) {
-              extraYaw = math.sin(floatPhase * 0.65) *
+              extraYaw =
+                  math.sin(floatPhase * 0.65) *
                   (widget.allowSpin360 ? 0.06 : 0.14);
             }
 
             final effectiveYaw = _pose.yaw + extraYaw;
-            final effectivePitch = _pose.pitch +
+            final effectivePitch =
+                _pose.pitch +
                 (active ? math.cos(floatPhase * 0.9) * 0.04 : 0.0);
 
             // Resolve facial expression from emote / hover / drag.
@@ -1073,9 +1224,10 @@ class _MascotOrb3DState extends State<MascotOrb3D>
                 activeEmote: emote,
                 emoteProgress: ep,
                 burstProgress:
-                    (emote == MascotEmote.celebrate || emote == MascotEmote.wave)
-                        ? ep
-                        : 0.0,
+                    (emote == MascotEmote.celebrate ||
+                        emote == MascotEmote.wave)
+                    ? ep
+                    : 0.0,
                 showShadow: widget.showShadow && !widget.bustOnly,
                 showHaloAura: widget.showOrbitRing && !widget.bustOnly,
                 bustOnly: widget.bustOnly,
@@ -1193,7 +1345,8 @@ class _SculptedMascot3DPainter extends CustomPainter {
         // Joyful double-bounce hop!
         final bounce = math.sin(emoteProgress * math.pi * 2).abs();
         hopY = -bounce * (h * 0.125);
-        final sq = math.cos(emoteProgress * math.pi * 4) * 0.06 * (1 - emoteProgress);
+        final sq =
+            math.cos(emoteProgress * math.pi * 4) * 0.06 * (1 - emoteProgress);
         squashX = 1.0 + sq;
         squashY = 1.0 - sq;
         celebrateArmLift = math.sin(emoteProgress * math.pi);
@@ -1289,12 +1442,11 @@ class _SculptedMascot3DPainter extends CustomPainter {
 
     final leftSway = math.sin(floatPhase - 0.5) * 0.14;
     final leftAngle =
-        0.42 +
-        leftSway -
-        celebrateArmLift * 2.55 -
-        peekTuck * 0.95;
+        0.42 + leftSway - celebrateArmLift * 2.55 - peekTuck * 0.95;
 
-    final wavePrimary = math.sin(wavePhase + (waveBoost > 0 ? emoteProgress * math.pi * 4 : 0));
+    final wavePrimary = math.sin(
+      wavePhase + (waveBoost > 0 ? emoteProgress * math.pi * 4 : 0),
+    );
     final waveDouble = math.sin(wavePhase * 2.0 + 0.4);
     final rightAngle =
         -1.08 +
@@ -1305,9 +1457,23 @@ class _SculptedMascot3DPainter extends CustomPainter {
 
     void drawTail() {
       if (style == AiMascotStyle.cat) {
-        _paintCatTail(canvas, Offset(cx - sinY * w * 0.12, h * 0.74 + bodyBob), w, h, sinY, cosY);
+        _paintCatTail(
+          canvas,
+          Offset(cx - sinY * w * 0.12, h * 0.74 + bodyBob),
+          w,
+          h,
+          sinY,
+          cosY,
+        );
       } else if (style == AiMascotStyle.dog) {
-        _paintDogTail(canvas, Offset(cx - sinY * w * 0.12, h * 0.74 + bodyBob), w, h, sinY, cosY);
+        _paintDogTail(
+          canvas,
+          Offset(cx - sinY * w * 0.12, h * 0.74 + bodyBob),
+          w,
+          h,
+          sinY,
+          cosY,
+        );
       }
     }
 
@@ -1337,7 +1503,16 @@ class _SculptedMascot3DPainter extends CustomPainter {
     }
 
     // 3. Sculpted torso (front chest core OR genuine back detail!)
-    _paintTorso(canvas, Offset(cx, h * 0.715 + bodyBob), w, h, breathe, sinY, cosY, isBack);
+    _paintTorso(
+      canvas,
+      Offset(cx, h * 0.715 + bodyBob),
+      w,
+      h,
+      breathe,
+      sinY,
+      cosY,
+      isBack,
+    );
 
     // Near-side arm in front of torso
     if (leftArmZ >= 0) {
@@ -1394,7 +1569,17 @@ class _SculptedMascot3DPainter extends CustomPainter {
     }
 
     // Accessories projected around head circumference
-    _paintHeadAccessories(canvas, headCenter, w, h, earLag, sinY, cosY, isBack, backPass: true);
+    _paintHeadAccessories(
+      canvas,
+      headCenter,
+      w,
+      h,
+      earLag,
+      sinY,
+      cosY,
+      isBack,
+      backPass: true,
+    );
 
     // Sculpted 3D pearl-ceramic helmet (adapts highlights with yaw!)
     final helmetW = w * (0.62 - sinY.abs() * 0.06);
@@ -1420,7 +1605,17 @@ class _SculptedMascot3DPainter extends CustomPainter {
     }
 
     // Foreground ears / side pods when facing viewer
-    _paintHeadAccessories(canvas, headCenter, w, h, earLag, sinY, cosY, isBack, backPass: false);
+    _paintHeadAccessories(
+      canvas,
+      headCenter,
+      w,
+      h,
+      earLag,
+      sinY,
+      cosY,
+      isBack,
+      backPass: false,
+    );
 
     // Front half of Astral tilted halo ring
     if (style == AiMascotStyle.astral) {
@@ -1433,7 +1628,12 @@ class _SculptedMascot3DPainter extends CustomPainter {
     // 6. Confetti / sparkle burst for Wave & Celebrate emotes!
     if (burstProgress > 0.01 && burstProgress < 0.99) {
       final count = activeEmote == MascotEmote.celebrate ? 8 : 5;
-      _paintSparkleBurst(canvas, Offset(cx, h * 0.42 + headBob), w * 0.46, count);
+      _paintSparkleBurst(
+        canvas,
+        Offset(cx, h * 0.42 + headBob),
+        w * 0.46,
+        count,
+      );
     }
   }
 
@@ -1452,26 +1652,84 @@ class _SculptedMascot3DPainter extends CustomPainter {
       switch (style) {
         case AiMascotStyle.classic:
           _paintAeroAntenna(canvas, headCenter, w, h, earLag, sinY);
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, farSideOnly: true);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            farSideOnly: true,
+          );
         case AiMascotStyle.cat:
-          if (!isBack) _paintCatEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          if (!isBack) {
+            _paintCatEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          }
         case AiMascotStyle.dog:
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, subtle: true, farSideOnly: true);
-          if (!isBack) _paintDogEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            subtle: true,
+            farSideOnly: true,
+          );
+          if (!isBack) {
+            _paintDogEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          }
         case AiMascotStyle.astral:
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, farSideOnly: true);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            farSideOnly: true,
+          );
       }
     } else {
       switch (style) {
         case AiMascotStyle.classic:
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, farSideOnly: false);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            farSideOnly: false,
+          );
         case AiMascotStyle.cat:
-          if (isBack) _paintCatEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          if (isBack) {
+            _paintCatEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          }
         case AiMascotStyle.dog:
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, subtle: true, farSideOnly: false);
-          if (isBack) _paintDogEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            subtle: true,
+            farSideOnly: false,
+          );
+          if (isBack) {
+            _paintDogEars(canvas, headCenter, w, h, earLag, sinY, isBack);
+          }
         case AiMascotStyle.astral:
-          _paintSidePods(canvas, headCenter, w, h, sinY, cosY, farSideOnly: false);
+          _paintSidePods(
+            canvas,
+            headCenter,
+            w,
+            h,
+            sinY,
+            cosY,
+            farSideOnly: false,
+          );
       }
     }
   }
@@ -1487,15 +1745,38 @@ class _SculptedMascot3DPainter extends CustomPainter {
   ) {
     final headCenter = Offset(cx, h * 0.56);
     if (style == AiMascotStyle.astral) {
-      _paintAstralRing(canvas, headCenter, w * 1.15, h * 1.15, frontHalf: false, sinY: sinY);
+      _paintAstralRing(
+        canvas,
+        headCenter,
+        w * 1.15,
+        h * 1.15,
+        frontHalf: false,
+        sinY: sinY,
+      );
     }
     switch (style) {
       case AiMascotStyle.classic:
         _paintAeroAntenna(canvas, headCenter, w * 1.1, h * 1.05, 0.0, sinY);
       case AiMascotStyle.cat:
-        _paintCatEars(canvas, headCenter, w * 1.18, h * 1.18, 0.0, sinY, isBack);
+        _paintCatEars(
+          canvas,
+          headCenter,
+          w * 1.18,
+          h * 1.18,
+          0.0,
+          sinY,
+          isBack,
+        );
       case AiMascotStyle.dog:
-        _paintDogEars(canvas, headCenter, w * 1.15, h * 1.15, 0.0, sinY, isBack);
+        _paintDogEars(
+          canvas,
+          headCenter,
+          w * 1.15,
+          h * 1.15,
+          0.0,
+          sinY,
+          isBack,
+        );
       case AiMascotStyle.astral:
         break;
     }
@@ -1510,7 +1791,14 @@ class _SculptedMascot3DPainter extends CustomPainter {
       );
     }
     if (style == AiMascotStyle.astral) {
-      _paintAstralRing(canvas, headCenter, w * 1.15, h * 1.15, frontHalf: true, sinY: sinY);
+      _paintAstralRing(
+        canvas,
+        headCenter,
+        w * 1.15,
+        h * 1.15,
+        frontHalf: true,
+        sinY: sinY,
+      );
     }
   }
 
@@ -1627,12 +1915,15 @@ class _SculptedMascot3DPainter extends CustomPainter {
         coreCenter,
         coreR * 1.6,
         Paint()
-          ..shader = RadialGradient(
-            colors: [
-              visorGlow.withValues(alpha: 0.42),
-              visorGlow.withValues(alpha: 0.0),
-            ],
-          ).createShader(Rect.fromCircle(center: coreCenter, radius: coreR * 1.6)),
+          ..shader =
+              RadialGradient(
+                colors: [
+                  visorGlow.withValues(alpha: 0.42),
+                  visorGlow.withValues(alpha: 0.0),
+                ],
+              ).createShader(
+                Rect.fromCircle(center: coreCenter, radius: coreR * 1.6),
+              ),
       );
       canvas.drawCircle(
         coreCenter,
@@ -1690,7 +1981,11 @@ class _SculptedMascot3DPainter extends CustomPainter {
         case AiMascotStyle.cat:
           _drawMiniHeart(canvas, packRect.center, tw * 0.10, badgeColor);
         case AiMascotStyle.dog:
-          canvas.drawCircle(packRect.center, tw * 0.095, Paint()..color = brass);
+          canvas.drawCircle(
+            packRect.center,
+            tw * 0.095,
+            Paint()..color = brass,
+          );
           canvas.drawCircle(
             packRect.center,
             tw * 0.045,
@@ -1753,10 +2048,13 @@ class _SculptedMascot3DPainter extends CustomPainter {
       cuffCenter,
       thickness * 0.42,
       Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.3),
-          colors: [Color.lerp(accent, Colors.white, 0.32)!, accent],
-        ).createShader(Rect.fromCircle(center: cuffCenter, radius: thickness * 0.42)),
+        ..shader =
+            RadialGradient(
+              center: const Alignment(-0.3, -0.3),
+              colors: [Color.lerp(accent, Colors.white, 0.32)!, accent],
+            ).createShader(
+              Rect.fromCircle(center: cuffCenter, radius: thickness * 0.42),
+            ),
     );
 
     canvas.drawLine(
@@ -2191,10 +2489,7 @@ class _SculptedMascot3DPainter extends CustomPainter {
       ),
       Radius.circular(height * 0.05),
     );
-    canvas.drawRRect(
-      bandRect,
-      Paint()..color = accent.withValues(alpha: 0.72),
-    );
+    canvas.drawRRect(bandRect, Paint()..color = accent.withValues(alpha: 0.72));
     // Small glowing rear status dot
     canvas.drawCircle(
       Offset(seamX, center.dy + height * 0.24),
@@ -2244,7 +2539,10 @@ class _SculptedMascot3DPainter extends CustomPainter {
     // Zero-blur rosy cheeks using soft RadialGradient
     for (final side in [-1.0, 1.0]) {
       final cheekRect = Rect.fromCenter(
-        center: Offset(center.dx + side * visorW * 0.30, center.dy + visorH * 0.18),
+        center: Offset(
+          center.dx + side * visorW * 0.30,
+          center.dy + visorH * 0.18,
+        ),
         width: visorW * 0.20,
         height: visorH * 0.18,
       );
@@ -2263,7 +2561,10 @@ class _SculptedMascot3DPainter extends CustomPainter {
     for (final side in [-1.0, 1.0]) {
       final ec = Offset(center.dx + side * eyeDx, eyeY);
       final isWinkingRight =
-          activeEmote == MascotEmote.wave && side > 0 && emoteProgress > 0.2 && emoteProgress < 0.75;
+          activeEmote == MascotEmote.wave &&
+          side > 0 &&
+          emoteProgress > 0.2 &&
+          emoteProgress < 0.75;
 
       if (expression == _MascotExpression.love && eyeOpen > 0.35) {
         _drawMiniHeart(canvas, ec, visorH * 0.17, const Color(0xFFFF7A8A));
@@ -2307,7 +2608,8 @@ class _SculptedMascot3DPainter extends CustomPainter {
             ..color = visorGlow,
         );
       } else {
-        final eh = visorH *
+        final eh =
+            visorH *
             (expression == _MascotExpression.attentive ? 0.34 : 0.30) *
             eyeOpen;
         final ew = visorW * 0.125;
@@ -2361,7 +2663,10 @@ class _SculptedMascot3DPainter extends CustomPainter {
           mouthY - visorH * 0.01,
         )
         ..close();
-      canvas.drawPath(openSmile, Paint()..color = visorGlow.withValues(alpha: 0.92));
+      canvas.drawPath(
+        openSmile,
+        Paint()..color = visorGlow.withValues(alpha: 0.92),
+      );
     } else {
       final smile = Path()
         ..moveTo(center.dx - visorW * 0.085, mouthY)
@@ -2380,7 +2685,10 @@ class _SculptedMascot3DPainter extends CustomPainter {
       ..lineTo(rect.left + visorW * 0.06, rect.bottom)
       ..lineTo(rect.left - visorW * 0.06, rect.bottom)
       ..close();
-    canvas.drawPath(glint, Paint()..color = Colors.white.withValues(alpha: 0.10));
+    canvas.drawPath(
+      glint,
+      Paint()..color = Colors.white.withValues(alpha: 0.10),
+    );
 
     canvas.restore();
   }
@@ -2578,6 +2886,8 @@ class AiMascotCompanion extends ConsumerStatefulWidget {
     this.isAppBarMode = false,
     this.enableHero = false,
     this.heroTag = 'ai-mascot-avatar-hero',
+    this.autonomousEmotes = false,
+    this.autonomousEmoteTab,
     this.onTap,
     super.key,
   });
@@ -2588,6 +2898,8 @@ class AiMascotCompanion extends ConsumerStatefulWidget {
   final bool isAppBarMode;
   final bool enableHero;
   final String heroTag;
+  final bool autonomousEmotes;
+  final OwnerTab? autonomousEmoteTab;
   final VoidCallback? onTap;
 
   @override
@@ -2607,6 +2919,8 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
 
   int _greetingIndex = 0;
   int _burstCount = 0;
+  int _cueTrigger = 0;
+  MascotEmote _cueEmote = MascotEmote.idle;
   bool _pressed = false;
 
   @override
@@ -2656,6 +2970,11 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
   }
 
   void _openSwitcher() {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _cueTrigger++;
+      _cueEmote = _cueTrigger.isEven ? MascotEmote.spin360 : MascotEmote.peek;
+    });
     final current = ref.read(mascotStyleProvider);
     showAiMascotSwitcherModal(
       context,
@@ -2682,31 +3001,32 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
       transitionOnUserGestures: true,
       createRectTween: (begin, end) =>
           MaterialRectArcTween(begin: begin, end: end),
-      flightShuttleBuilder: (
-        flightContext,
-        animation,
-        flightDirection,
-        fromHeroContext,
-        toHeroContext,
-      ) {
-        final fromIsBust =
-            fromHeroContext
-                .findAncestorWidgetOfExactType<AiMascotCompanion>()
-                ?.isAppBarMode ??
-            isBust;
-        final toIsBust =
-            toHeroContext
-                .findAncestorWidgetOfExactType<AiMascotCompanion>()
-                ?.isAppBarMode ??
-            isBust;
-        return _MascotHeroShuttle(
-          style: style,
-          animation: animation,
-          flightDirection: flightDirection,
-          fromBust: fromIsBust,
-          toBust: toIsBust,
-        );
-      },
+      flightShuttleBuilder:
+          (
+            flightContext,
+            animation,
+            flightDirection,
+            fromHeroContext,
+            toHeroContext,
+          ) {
+            final fromIsBust =
+                fromHeroContext
+                    .findAncestorWidgetOfExactType<AiMascotCompanion>()
+                    ?.isAppBarMode ??
+                isBust;
+            final toIsBust =
+                toHeroContext
+                    .findAncestorWidgetOfExactType<AiMascotCompanion>()
+                    ?.isAppBarMode ??
+                isBust;
+            return _MascotHeroShuttle(
+              style: style,
+              animation: animation,
+              flightDirection: flightDirection,
+              fromBust: fromIsBust,
+              toBust: toIsBust,
+            );
+          },
       child: child,
     );
   }
@@ -2762,6 +3082,10 @@ class _AiMascotCompanionState extends ConsumerState<AiMascotCompanion>
                 showShadow: true,
                 showOrbitRing: false,
                 burstTrigger: _burstCount,
+                emote: _cueEmote,
+                emoteTrigger: _cueTrigger,
+                autonomousEmotes: widget.autonomousEmotes,
+                autonomousEmoteTab: widget.autonomousEmoteTab,
               ),
               style,
               isBust: false,

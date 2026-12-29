@@ -583,7 +583,7 @@ class _BatteryHero extends StatelessWidget {
             label: 'Pair Smart Collar',
             icon: Icons.bluetooth_searching_rounded,
             borderRadius: AppRadius.brPill,
-            onPressed: () => context.goNamed(RouteNames.ownerCollarSettings),
+            onPressed: () => context.pushNamed(RouteNames.ownerCollarSettings),
           ),
         ],
       ],

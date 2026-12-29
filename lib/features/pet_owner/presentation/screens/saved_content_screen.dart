@@ -192,7 +192,14 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search saved items…',
                   hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+                  filled: false,
+                  fillColor: Colors.transparent,
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
                 ),
                 onChanged: (val) => setState(() => _searchQuery = val),
               )

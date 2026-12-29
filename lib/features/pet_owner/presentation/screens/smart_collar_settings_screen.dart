@@ -170,7 +170,9 @@ class _SmartCollarSettingsScreenState
     );
 
     if (confirmed == true && mounted) {
-      context.showSnackbar('Collar unpaired successfully');
+      context.showSnackbar(
+        'Cloud unpairing is not yet enabled. Disconnect the collar from phone Bluetooth settings to stop syncing.',
+      );
     }
   }
 

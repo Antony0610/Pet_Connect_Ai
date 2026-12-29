@@ -11,11 +11,13 @@ import 'package:petconnect_ai/router/route_paths.dart';
 /// without mounting duplicate bottom bars or duplicate mascot FABs.
 class OwnerPortalShellScope extends InheritedWidget {
   const OwnerPortalShellScope({
+    required this.activeTab,
     required this.onFabVisibilityChanged,
     required super.child,
     super.key,
   });
 
+  final OwnerTab activeTab;
   final ValueChanged<bool> onFabVisibilityChanged;
 
   static OwnerPortalShellScope? maybeOf(BuildContext context) =>
@@ -23,6 +25,7 @@ class OwnerPortalShellScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(covariant OwnerPortalShellScope oldWidget) =>
+      oldWidget.activeTab != activeTab ||
       oldWidget.onFabVisibilityChanged != onFabVisibilityChanged;
 }
 
@@ -79,6 +82,7 @@ class _OwnerPortalShellState extends State<OwnerPortalShell> {
     final effectiveVisible = showMascotFab && _isFabVisible;
 
     return OwnerPortalShellScope(
+      activeTab: currentTab,
       onFabVisibilityChanged: _setFabVisible,
       child: Scaffold(
         extendBody: true,
@@ -99,11 +103,18 @@ class _OwnerPortalShellState extends State<OwnerPortalShell> {
                 opacity: effectiveVisible ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 180),
                 // Keep the mascot mounted across tab switches so its ticker
-                // never resets; disable Hero only while hidden/off-screen.
-                child: HeroMode(
+                // never resets; pause TickerMode & Hero while hidden/off-screen.
+                child: TickerMode(
                   enabled: effectiveVisible,
-                  child: RepaintBoundary(
-                    child: OwnerAiFab(onPressed: _openAiAssistant),
+                  child: HeroMode(
+                    enabled: effectiveVisible,
+                    child: RepaintBoundary(
+                      child: OwnerAiFab(
+                        onPressed: _openAiAssistant,
+                        autonomousEmotes: true,
+                        currentTab: currentTab,
+                      ),
+                    ),
                   ),
                 ),
               ),

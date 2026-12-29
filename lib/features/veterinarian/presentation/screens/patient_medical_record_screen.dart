@@ -22,7 +22,8 @@ class PatientMedicalRecordScreen extends ConsumerStatefulWidget {
       _PatientMedicalRecordScreenState();
 }
 
-class _PatientMedicalRecordScreenState extends ConsumerState<PatientMedicalRecordScreen>
+class _PatientMedicalRecordScreenState
+    extends ConsumerState<PatientMedicalRecordScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   VetPatient? _loadedPatient;
@@ -43,10 +44,13 @@ class _PatientMedicalRecordScreenState extends ConsumerState<PatientMedicalRecor
       final recentDx = _treatmentPlans.isNotEmpty
           ? _treatmentPlans.first['diagnosis'] ?? 'Clinical review'
           : (_healthRecords.isNotEmpty
-              ? _healthRecords.first['diagnosis'] ?? _healthRecords.first['treatment'] ?? 'Routine consultation'
-              : 'Routine preventive health assessment');
+                ? _healthRecords.first['diagnosis'] ??
+                      _healthRecords.first['treatment'] ??
+                      'Routine consultation'
+                : 'Routine preventive health assessment');
 
-      final prompt = '''You are a veterinary clinical AI specialist. Provide an objective clinical prognosis and medical insight for this patient:
+      final prompt =
+          '''You are a veterinary clinical AI specialist. Provide an objective clinical prognosis and medical insight for this patient:
 Name: ${patient.name}
 Species: ${patient.species}
 Breed: ${patient.breedLine}
@@ -57,11 +61,13 @@ Respond with 2 concise sentences:
 Sentence 1: Clinical prognosis and organ/metabolic state.
 Sentence 2: Preventive veterinary care action or monitoring priority.''';
 
-      final res = await repo.sendChatMessage(
-        conversationId: 'vet-record-${patient.id}',
-        prompt: prompt,
-        petId: patient.id,
-      ).timeout(const Duration(seconds: 15));
+      final res = await repo
+          .sendChatMessage(
+            conversationId: 'vet-record-${patient.id}',
+            prompt: prompt,
+            petId: patient.id,
+          )
+          .timeout(const Duration(seconds: 15));
 
       res.fold((_) {}, (msg) {
         if (mounted && msg.messageText.trim().isNotEmpty) {
@@ -70,7 +76,8 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
           });
         }
       });
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (mounted) {
         setState(() => _isLoadingGeminiPrognosis = false);
       }
@@ -90,7 +97,7 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
   Future<void> _loadPatientAndRecords() async {
     try {
       final client = ref.read(supabaseClientProvider);
-      
+
       // Load real pet with owner details
       final petRes = await client
           .from('pets')
@@ -105,9 +112,14 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
         final species = petRes['species'] as String? ?? 'canine';
         final breed = petRes['breed'] as String? ?? 'Mixed Breed';
         final gender = petRes['gender'] as String? ?? 'Companion';
-        final ownerName = owner != null ? (owner['full_name'] as String? ?? 'Registered Owner') : 'Registered Owner';
-        final ownerPhone = owner != null ? (owner['phone'] as String? ?? '') : '';
-        final realMicrochip = petRes['microchip_id'] as String? ??
+        final ownerName = owner != null
+            ? (owner['full_name'] as String? ?? 'Registered Owner')
+            : 'Registered Owner';
+        final ownerPhone = owner != null
+            ? (owner['phone'] as String? ?? '')
+            : '';
+        final realMicrochip =
+            petRes['microchip_id'] as String? ??
             (petRes['microchip_number'] as String? ?? 'Not registered');
 
         _loadedPatient = VetPatient(
@@ -193,20 +205,22 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
 
     final patientsAsync = ref.watch(vetPatientsProvider(null));
     final patients = patientsAsync.valueOrNull ?? [];
-    final patient = _loadedPatient ?? patients.firstWhere(
-      (p) => p.id == widget.patientId,
-      orElse: () => VetPatient(
-        id: widget.patientId,
-        name: 'Patient Record',
-        species: 'canine',
-        breed: 'Companion',
-        gender: 'Neutered',
-        ownerName: 'Registered Owner',
-        status: 'Stable',
-        healthStatus: 'optimal',
-        weightKg: 5.0,
-      ),
-    );
+    final patient =
+        _loadedPatient ??
+        patients.firstWhere(
+          (p) => p.id == widget.patientId,
+          orElse: () => VetPatient(
+            id: widget.patientId,
+            name: 'Patient Record',
+            species: 'canine',
+            breed: 'Companion',
+            gender: 'Neutered',
+            ownerName: 'Registered Owner',
+            status: 'Stable',
+            healthStatus: 'optimal',
+            weightKg: 5.0,
+          ),
+        );
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -254,7 +268,9 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
           ),
           IconButton(
             icon: const Icon(Icons.assignment_outlined),
-            onPressed: () => context.push('${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}'),
+            onPressed: () => context.push(
+              '${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}',
+            ),
             tooltip: 'Treatment Plan',
           ),
         ],
@@ -263,196 +279,254 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
         child: _isLoading
             ? const Center(child: CircularProgressIndicator.adaptive())
             : SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildPatientHeroCard(context, theme, colorScheme, patient),
-              const SizedBox(height: 16),
-
-              _buildLiveCollarWidget(context, theme, colorScheme, patient),
-              const SizedBox(height: 16),
-
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                labelColor: colorScheme.primary,
-                unselectedLabelColor: colorScheme.onSurfaceVariant,
-                indicatorColor: colorScheme.primary,
-                tabs: const [
-                  Tab(text: 'History & Notes'),
-                  Tab(text: 'Vaccines'),
-                  Tab(text: 'Treatment Plan'),
-                  Tab(text: 'AI Insights'),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              if (_tabController.index == 0) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Clinical History Timeline',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.note_add, size: 16),
-                      label: const Text('Add Note / Rx'),
-                      onPressed: () {
-                        context.push(RoutePaths.vetConsultationPath(patient.id));
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_healthRecords.isNotEmpty) ...[
-                  for (final r in _healthRecords) ...[
-                    _buildTimelineCard(
+                    _buildPatientHeroCard(context, theme, colorScheme, patient),
+                    const SizedBox(height: 16),
+
+                    _buildLiveCollarWidget(
                       context,
                       theme,
                       colorScheme,
-                      title: r['title'] as String? ?? r['category'] as String? ?? 'Clinical Consultation',
-                      doctor: r['veterinarian_name'] as String? ?? 'Attending Veterinarian',
-                      date: DateFormat('MMM d, yyyy').format(
-                        DateTime.tryParse(r['record_date']?.toString() ?? r['created_at']?.toString() ?? '') ?? DateTime.now(),
-                      ),
-                      content: r['notes'] as String? ?? r['treatment'] as String? ?? r['diagnosis'] as String? ?? 'Clinical encounter recorded.',
-                      badges: [
-                        r['category'] as String? ?? 'Consultation',
-                        if (r['diagnosis'] != null && (r['diagnosis'] as String).isNotEmpty) r['diagnosis'] as String,
+                      patient,
+                    ),
+                    const SizedBox(height: 16),
+
+                    TabBar(
+                      controller: _tabController,
+                      isScrollable: true,
+                      labelColor: colorScheme.primary,
+                      unselectedLabelColor: colorScheme.onSurfaceVariant,
+                      indicatorColor: colorScheme.primary,
+                      tabs: const [
+                        Tab(text: 'History & Notes'),
+                        Tab(text: 'Vaccines'),
+                        Tab(text: 'Treatment Plan'),
+                        Tab(text: 'AI Insights'),
                       ],
                     ),
                     const SizedBox(height: 12),
-                  ],
-                ] else ...[
-                  AppCard(
-                    padding: const EdgeInsets.all(20),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(Icons.history_rounded, size: 36, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
-                          const SizedBox(height: 8),
-                          Text(
-                            'No clinical history recorded yet for ${patient.name}.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            icon: const Icon(Icons.medical_services_outlined, size: 16),
-                            label: const Text('Start First Consultation'),
-                            onPressed: () => context.push(RoutePaths.vetConsultationPath(patient.id)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ] else if (_tabController.index == 1) ...[
-                _buildVaccinesSummaryCard(context, theme, colorScheme, patient, _vaccines),
-              ] else if (_tabController.index == 2) ...[
-                AppCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+
+                    if (_tabController.index == 0) ...[
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(Icons.assignment_outlined, color: colorScheme.primary, size: 20),
-                          const SizedBox(width: 8),
                           Text(
-                            'Active Clinical Protocol & Targets',
+                            'Clinical History Timeline',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          TextButton.icon(
+                            icon: const Icon(Icons.note_add, size: 16),
+                            label: const Text('Add Note / Rx'),
+                            onPressed: () => context.push(
+                              '${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}',
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      if (_treatmentPlans.isNotEmpty) ...[
-                        Text(
-                          'Diagnosis: ${_treatmentPlans.first['diagnosis'] ?? "Clinical Care Protocol"}',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Target Goal: ${_treatmentPlans.first['treatment_goal'] ?? "Sustained remission and vitality"}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (_treatmentPlans.first['dietary_recommendations'] != null) ...[
-                          Text(
-                            'Nutrition: ${_treatmentPlans.first['dietary_recommendations']}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 10),
+                      if (_healthRecords.isNotEmpty) ...[
+                        for (final r in _healthRecords) ...[
+                          _buildTimelineCard(
+                            context,
+                            theme,
+                            colorScheme,
+                            title:
+                                r['title'] as String? ??
+                                r['category'] as String? ??
+                                'Clinical Consultation',
+                            doctor:
+                                r['veterinarian_name'] as String? ??
+                                'Attending Veterinarian',
+                            date: DateFormat('MMM d, yyyy').format(
+                              DateTime.tryParse(
+                                    r['record_date']?.toString() ??
+                                        r['created_at']?.toString() ??
+                                        '',
+                                  ) ??
+                                  DateTime.now(),
                             ),
+                            content:
+                                r['notes'] as String? ??
+                                r['treatment'] as String? ??
+                                r['diagnosis'] as String? ??
+                                'Clinical encounter recorded.',
+                            badges: [
+                              r['category'] as String? ?? 'Consultation',
+                              if (r['diagnosis'] != null &&
+                                  (r['diagnosis'] as String).isNotEmpty)
+                                r['diagnosis'] as String,
+                            ],
                           ),
-                          const SizedBox(height: 4),
-                        ],
-                        if (_treatmentPlans.first['exercise_plan'] != null) ...[
-                          Text(
-                            'Exercise: ${_treatmentPlans.first['exercise_plan']}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                          const SizedBox(height: 12),
                         ],
                       ] else ...[
-                        Text(
-                          'No treatment plan currently active for ${patient.name}.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                        AppCard(
+                          padding: const EdgeInsets.all(20),
+                          child: Center(
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.history_rounded,
+                                  size: 36,
+                                  color: colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.5),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'No clinical history recorded yet for ${patient.name}.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton.icon(
+                                  icon: const Icon(
+                                    Icons.medical_services_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Start First Consultation'),
+                                  onPressed: () => context.push(
+                                    RoutePaths.vetAppointments,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 16),
-                      FilledButton.tonalIcon(
-                        icon: const Icon(Icons.edit_document, size: 18),
-                        label: Text(_treatmentPlans.isNotEmpty ? 'Edit Treatment Protocol' : 'Create Treatment Plan'),
-                        onPressed: () => context.push('${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}'),
+                    ] else if (_tabController.index == 1) ...[
+                      _buildVaccinesSummaryCard(
+                        context,
+                        theme,
+                        colorScheme,
+                        patient,
+                        _vaccines,
+                      ),
+                    ] else if (_tabController.index == 2) ...[
+                      AppCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.assignment_outlined,
+                                  color: colorScheme.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Active Clinical Protocol & Targets',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            if (_treatmentPlans.isNotEmpty) ...[
+                              Text(
+                                'Diagnosis: ${_treatmentPlans.first['diagnosis'] ?? "Clinical Care Protocol"}',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Target Goal: ${_treatmentPlans.first['treatment_goal'] ?? "Sustained remission and vitality"}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              if (_treatmentPlans
+                                      .first['dietary_recommendations'] !=
+                                  null) ...[
+                                Text(
+                                  'Nutrition: ${_treatmentPlans.first['dietary_recommendations']}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                              if (_treatmentPlans.first['exercise_plan'] !=
+                                  null) ...[
+                                Text(
+                                  'Exercise: ${_treatmentPlans.first['exercise_plan']}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ] else ...[
+                              Text(
+                                'No treatment plan currently active for ${patient.name}.',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.edit_document, size: 18),
+                              label: Text(
+                                _treatmentPlans.isNotEmpty
+                                    ? 'Edit Treatment Protocol'
+                                    : 'Create Treatment Plan',
+                              ),
+                              onPressed: () => context.push(
+                                '${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else ...[
+                      _buildAiInsightBanner(
+                        context,
+                        theme,
+                        colorScheme,
+                        patient,
                       ),
                     ],
-                  ),
-                ),
-              ] else ...[
-                _buildAiInsightBanner(context, theme, colorScheme, patient),
-              ],
-              const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.assignment),
-                      label: const Text('Treatment Plan'),
-                      onPressed: () => context.push('${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.assignment),
+                            label: const Text('Treatment Plan'),
+                            onPressed: () => context.push(
+                              '${RoutePaths.vetTreatmentPlan}?patientId=${patient.id}',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppButton(
+                            text: 'Book / Schedule',
+                            onPressed: () =>
+                                context.push(RoutePaths.vetAppointments),
+                            backgroundColor: colorScheme.primary,
+                            textColor: colorScheme.onPrimary,
+                            height: 44,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppButton(
-                      text: 'Start Consultation',
-                      onPressed: () => context.push(RoutePaths.vetConsultationPath(patient.id)),
-                      backgroundColor: colorScheme.primary,
-                      textColor: colorScheme.onPrimary,
-                      height: 44,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -517,10 +591,25 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildMetaItem(theme, colorScheme, 'Weight', '${patient.weightKg ?? 30.0} kg'),
-              _buildMetaItem(theme, colorScheme, 'Status', patient.healthStatus.toUpperCase()),
+              _buildMetaItem(
+                theme,
+                colorScheme,
+                'Weight',
+                '${patient.weightKg ?? 30.0} kg',
+              ),
+              _buildMetaItem(
+                theme,
+                colorScheme,
+                'Status',
+                patient.healthStatus.toUpperCase(),
+              ),
               _buildMetaItem(theme, colorScheme, 'Owner', patient.ownerName),
-              _buildMetaItem(theme, colorScheme, 'Phone', patient.ownerPhone ?? 'On File'),
+              _buildMetaItem(
+                theme,
+                colorScheme,
+                'Phone',
+                patient.ownerPhone ?? 'On File',
+              ),
             ],
           ),
         ],
@@ -565,11 +654,17 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
         ),
         child: Row(
           children: [
-            Icon(Icons.sensors_off_rounded, color: colorScheme.onSurfaceVariant, size: 28),
+            Icon(
+              Icons.sensors_off_rounded,
+              color: colorScheme.onSurfaceVariant,
+              size: 28,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -586,7 +681,10 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.outline.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
@@ -613,19 +711,32 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.arrow_forward_ios, size: 16),
+              icon: const Icon(Icons.info_outline_rounded, size: 18),
               color: colorScheme.primary,
-              tooltip: 'Pair / Track Collar',
-              onPressed: () => context.push(RoutePaths.ownerCollarTracking),
+              tooltip: 'Owner manages collar pairing',
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Collar pairing is managed from the pet owner portal.',
+                  ),
+                ),
+              ),
             ),
           ],
         ),
       );
     }
 
-    final battery = _pairedCollar!['battery_level'] ?? _pairedCollar!['battery_pct'] ?? '100';
-    final hr = _pairedCollar!['heart_rate'] != null ? '${_pairedCollar!['heart_rate']} BPM' : 'Syncing...';
-    final temp = _pairedCollar!['temperature'] != null ? '${_pairedCollar!['temperature']}°C' : 'Normal';
+    final battery =
+        _pairedCollar!['battery_level'] ??
+        _pairedCollar!['battery_pct'] ??
+        '100';
+    final hr = _pairedCollar!['heart_rate'] != null
+        ? '${_pairedCollar!['heart_rate']} BPM'
+        : 'Syncing...';
+    final temp = _pairedCollar!['temperature'] != null
+        ? '${_pairedCollar!['temperature']}°C'
+        : 'Normal';
     final status = _pairedCollar!['status'] ?? 'Active';
 
     return Container(
@@ -654,7 +765,10 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF10B981).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(6),
@@ -681,10 +795,16 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.arrow_forward_ios, size: 16),
+            icon: const Icon(Icons.info_outline_rounded, size: 18),
             color: colorScheme.tertiary,
-            tooltip: 'View Live Collar',
-            onPressed: () => context.push(RoutePaths.ownerCollarTracking),
+            tooltip: 'Telemetry overview',
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Live telemetry synced for ${patient.name} ($status, battery $battery%).',
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -697,7 +817,8 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
     ColorScheme colorScheme,
     VetPatient patient,
   ) {
-    final isCat = patient.species.toLowerCase().contains('cat') ||
+    final isCat =
+        patient.species.toLowerCase().contains('cat') ||
         patient.species.toLowerCase().contains('feline');
 
     final title = isCat
@@ -759,7 +880,9 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
             runSpacing: 6,
             children: [
               AppChip(
-                label: _geminiPrognosis != null ? 'Gemini 3.1 Live' : 'Clinical Protocol',
+                label: _geminiPrognosis != null
+                    ? 'Gemini 3.1 Live'
+                    : 'Clinical Protocol',
                 backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
                 textColor: colorScheme.primary,
               ),
@@ -868,8 +991,14 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
               ),
               AppChip(
                 label: vaccines.isNotEmpty ? 'Up to Date' : 'Pending Intake',
-                backgroundColor: (vaccines.isNotEmpty ? AppColors.success : colorScheme.primary).withValues(alpha: 0.15),
-                textColor: vaccines.isNotEmpty ? AppColors.success : colorScheme.primary,
+                backgroundColor:
+                    (vaccines.isNotEmpty
+                            ? AppColors.success
+                            : colorScheme.primary)
+                        .withValues(alpha: 0.15),
+                textColor: vaccines.isNotEmpty
+                    ? AppColors.success
+                    : colorScheme.primary,
               ),
             ],
           ),
@@ -887,7 +1016,11 @@ Sentence 2: Preventive veterinary care action or monitoring priority.''';
           ] else ...[
             Row(
               children: [
-                Icon(Icons.info_outline, color: colorScheme.onSurfaceVariant, size: 20),
+                Icon(
+                  Icons.info_outline,
+                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

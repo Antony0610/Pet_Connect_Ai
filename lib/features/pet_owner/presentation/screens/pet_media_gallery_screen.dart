@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
@@ -13,6 +14,8 @@ import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_prov
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/widgets.dart';
 import 'package:petconnect_ai/features/storage/domain/entities/pet_gallery_media.dart';
 import 'package:petconnect_ai/features/storage/presentation/providers/storage_providers.dart';
+import 'package:petconnect_ai/router/route_paths.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// The Pet Owner **Pet Media Gallery** screen.
 ///
@@ -48,7 +51,13 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         tooltip: 'Back',
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () {
+          if (context.canPop()) {
+            GoRouter.of(context).pop();
+          } else {
+            context.go(RoutePaths.ownerPets);
+          }
+        },
       ),
       title: Text(
         selectedPet != null ? '${selectedPet.name}’s Gallery' : 'Gallery',
@@ -66,16 +75,13 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
       ],
     );
 
-    final topPad = context.viewPadding.top + appBar.preferredSize.height;
-
-    return OwnerScaffold(
-      currentTab: OwnerTab.pets,
+    return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: appBar,
-      showAiFab: false,
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           AppSpacing.marginMobile,
-          topPad + AppSpacing.sm,
+          AppSpacing.sm,
           AppSpacing.marginMobile,
           AppSpacing.xxl,
         ),
@@ -173,8 +179,7 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
       final bytes = await picked.readAsBytes();
       final userId =
           ref.read(currentUserProfileProvider).valueOrNull?.id ?? 'anon';
-      final fileName =
-          'gallery_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName = 'gallery_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
       final repo = ref.read(storageRepositoryProvider);
       final result = await repo.uploadGalleryMedia(
@@ -186,7 +191,8 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
       );
 
       result.fold(
-        (failure) => context.showErrorSnack('Upload failed: ${failure.message}'),
+        (failure) =>
+            context.showErrorSnack('Upload failed: ${failure.message}'),
         (item) {
           ref.invalidate(petGalleryMediaProvider(petId));
           if (mounted) {
@@ -236,9 +242,9 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
       (_) {
         ref.invalidate(petGalleryMediaProvider(petId));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Photo deleted.')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Photo deleted.')));
         }
       },
     );
@@ -250,10 +256,7 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
 // ═══════════════════════════════════════════════════════════════════
 
 class _EmptyGalleryCard extends StatelessWidget {
-  const _EmptyGalleryCard({
-    required this.petName,
-    required this.onUpload,
-  });
+  const _EmptyGalleryCard({required this.petName, required this.onUpload});
 
   final String petName;
   final VoidCallback onUpload;
@@ -291,9 +294,7 @@ class _EmptyGalleryCard extends StatelessWidget {
           Text(
             'Capture and upload memorable moments with $petName.',
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
           AppSpacing.vGapLg,
           FilledButton.icon(
@@ -312,10 +313,7 @@ class _EmptyGalleryCard extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 
 class _GridGallery extends StatelessWidget {
-  const _GridGallery({
-    required this.mediaList,
-    required this.onDelete,
-  });
+  const _GridGallery({required this.mediaList, required this.onDelete});
 
   final List<PetGalleryMedia> mediaList;
   final ValueChanged<PetGalleryMedia> onDelete;
@@ -337,10 +335,7 @@ class _GridGallery extends StatelessWidget {
       itemCount: mediaList.length,
       itemBuilder: (context, index) {
         final item = mediaList[index];
-        return _MediaItemTile(
-          item: item,
-          onDelete: () => onDelete(item),
-        );
+        return _MediaItemTile(item: item, onDelete: () => onDelete(item));
       },
     );
   }
@@ -351,10 +346,7 @@ class _GridGallery extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 
 class _TimelineGallery extends StatelessWidget {
-  const _TimelineGallery({
-    required this.mediaList,
-    required this.onDelete,
-  });
+  const _TimelineGallery({required this.mediaList, required this.onDelete});
 
   final List<PetGalleryMedia> mediaList;
   final ValueChanged<PetGalleryMedia> onDelete;
@@ -405,10 +397,11 @@ class _TimelineGallery extends StatelessWidget {
               borderRadius: AppRadius.brCard,
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Image.network(
-                  item.mediaUrl,
+                child: AppCachedImage(
+                  imageUrl: item.mediaUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  memCacheWidth: 960,
+                  errorWidget: (_) => Container(
                     color: scheme.surfaceContainerHighest,
                     child: const Icon(Icons.broken_image),
                   ),
@@ -434,10 +427,7 @@ class _TimelineGallery extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 
 class _MediaItemTile extends StatelessWidget {
-  const _MediaItemTile({
-    required this.item,
-    required this.onDelete,
-  });
+  const _MediaItemTile({required this.item, required this.onDelete});
 
   final PetGalleryMedia item;
   final VoidCallback onDelete;
@@ -451,15 +441,13 @@ class _MediaItemTile extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            item.mediaUrl,
+          AppCachedImage(
+            imageUrl: item.mediaUrl,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => ColoredBox(
+            memCacheWidth: 480,
+            errorWidget: (_) => ColoredBox(
               color: scheme.surfaceContainerHighest,
-              child: Icon(
-                Icons.image_outlined,
-                color: scheme.onSurfaceVariant,
-              ),
+              child: Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
             ),
           ),
           Positioned(
@@ -469,13 +457,13 @@ class _MediaItemTile extends StatelessWidget {
               color: Colors.black45,
               shape: const CircleBorder(),
               child: IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: Colors.white, size: 16),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.white,
+                  size: 16,
                 ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 onPressed: onDelete,
               ),
             ),

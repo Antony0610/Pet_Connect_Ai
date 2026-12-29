@@ -123,9 +123,9 @@ class _PetDocumentsVaultScreenState
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxContentWidth),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
+                padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
-                  context.viewPadding.top + 64 + AppSpacing.sm,
+                  AppSpacing.sm,
                   AppSpacing.md,
                   AppSpacing.xl,
                 ),

@@ -327,36 +327,42 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'medical',
                         name: RouteNames.ownerHealthMedical,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const MedicalHistoryRecordScreen(),
                       ),
                       GoRoute(
                         path: 'vaccinations',
                         name: RouteNames.ownerHealthVaccinations,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const VaccinationOverviewScreen(),
                       ),
                       GoRoute(
                         path: 'timeline',
                         name: RouteNames.ownerHealthTimeline,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const HealthPassportTimelineScreen(),
                       ),
                       GoRoute(
                         path: 'growth',
                         name: RouteNames.ownerHealthGrowth,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const GrowthWeightAnalyticsScreen(),
                       ),
                       GoRoute(
                         path: 'vault',
                         name: RouteNames.ownerHealthVault,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const PetDocumentsVaultScreen(),
                       ),
                       GoRoute(
                         path: 'treatment',
                         name: RouteNames.ownerHealthTreatment,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const TreatmentPlanScreen(),
                       ),
@@ -402,46 +408,54 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'insights',
                         name: RouteNames.ownerAiInsights,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const AiHealthInsightsScreen(),
                       ),
                       GoRoute(
                         path: 'recommendations',
                         name: RouteNames.ownerAiRecommendations,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const AiRecommendationsScreen(),
                       ),
                       GoRoute(
                         path: 'reports',
                         name: RouteNames.ownerAiReports,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) => const AiReportsScreen(),
                       ),
                       GoRoute(
                         path: 'history',
                         name: RouteNames.ownerAiHistory,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) => const AiHistoryScreen(),
                       ),
                       GoRoute(
                         path: 'analysis',
                         name: RouteNames.ownerAiAnalysis,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const AiHealthAnalysisScreen(),
                       ),
                       GoRoute(
                         path: 'diagnostic',
                         name: RouteNames.ownerAiDiagnostic,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const AiDiagnosticCenterScreen(),
                       ),
                       GoRoute(
                         path: 'scan',
                         name: RouteNames.ownerAiScan,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const AiScanIdentifyScreen(),
                       ),
                       GoRoute(
                         path: 'toxicity',
                         name: RouteNames.ownerAiToxicity,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const IngredientPlantToxicityScreen(),
                       ),
@@ -498,29 +512,34 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'edit',
                         name: RouteNames.ownerPetEdit,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const EditPetProfileScreen(),
                       ),
                       GoRoute(
                         path: 'settings',
                         name: RouteNames.ownerPetSettings,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) => const PetSettingsScreen(),
                       ),
                       GoRoute(
                         path: 'delete',
                         name: RouteNames.ownerPetDelete,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const DeletePetConfirmationScreen(),
                       ),
                       GoRoute(
                         path: 'gallery',
                         name: RouteNames.ownerPetGallery,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
                             const PetMediaGalleryScreen(),
                       ),
                       GoRoute(
                         path: 'sharing',
                         name: RouteNames.ownerPetSharing,
+                        parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) => const PetSharingScreen(),
                       ),
                     ],
@@ -979,7 +998,16 @@ final routerProvider = Provider<GoRouter>((ref) {
 class _AuthRouterRefreshNotifier extends ChangeNotifier {
   _AuthRouterRefreshNotifier(Ref ref) {
     ref.listen<String?>(currentUserIdProvider, (_, __) => notifyListeners());
-    ref.listen(currentUserProfileProvider, (_, __) => notifyListeners());
+    ref.listen<String?>(
+      currentUserProfileProvider.select(
+        (a) => a.hasValue
+            ? '${a.value?.id}:${a.value?.role.name}'
+            : (a.hasError ? 'error' : null),
+      ),
+      (prev, next) {
+        if (prev != next) notifyListeners();
+      },
+    );
     ref.listen<bool>(authTransitionBusyProvider, (prev, next) {
       if (prev == true && next == false) notifyListeners();
     });

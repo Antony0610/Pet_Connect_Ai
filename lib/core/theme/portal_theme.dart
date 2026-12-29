@@ -96,8 +96,9 @@ class PortalPalette {
     if (portal == AppPortal.petOwner) {
       return isDark ? AppColors.petOwnerOnAccentContainerDark : accent;
     }
+    // Lift dark portal accents toward warm chalk (~72% white) for WCAG AA+.
     return isDark
-        ? Color.alphaBlend(accent.withValues(alpha: 0.85), AppColors.white)
+        ? Color.alphaBlend(accent.withValues(alpha: 0.28), AppColors.white)
         : accent;
   }
 }

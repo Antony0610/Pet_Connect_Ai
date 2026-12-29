@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/theme/portal_theme.dart';
-import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/features/volunteer_rescue/domain/entities/lost_pet_alert.dart';
@@ -175,7 +174,7 @@ class _MissionDashboardScreenState
             height: 12,
             decoration: BoxDecoration(
               color: isOnDuty
-                  ? AppColors.success
+                  ? colorScheme.primary
                   : colorScheme.onSurfaceVariant,
               shape: BoxShape.circle,
             ),
@@ -235,9 +234,13 @@ class _MissionDashboardScreenState
       return Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: colorScheme.surface,
+          color: theme.brightness == Brightness.dark
+              ? colorScheme.surfaceContainerLow
+              : colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
+          border: Border.all(
+            color: colorScheme.primary.withValues(alpha: 0.35),
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -252,12 +255,12 @@ class _MissionDashboardScreenState
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppColors.success,
+                color: colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.verified_user_rounded,
-                color: Colors.white,
+                color: colorScheme.onPrimaryContainer,
                 size: 22,
               ),
             ),
@@ -421,7 +424,7 @@ class _MissionDashboardScreenState
                 ? '$nearbyRequestsCount Urgent'
                 : '0 Active',
             icon: Icons.warning_amber_rounded,
-            color: AppColors.warning,
+            color: colorScheme.tertiary,
             onTap: () => context.push(RoutePaths.rescueRequests),
           ),
         ),
@@ -565,29 +568,14 @@ class _MissionDashboardScreenState
           ),
         ),
         AppSpacing.vGapSm,
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth >= 600;
-            final crossAxisCount = isDesktop ? 6 : 3;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: actions.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.25,
-              ),
-              itemBuilder: (context, index) {
-                return QuickActionButton.fromSpec(
-                  actions[index],
-                  containerSize: 38,
-                  iconSize: 20,
-                );
-              },
-            );
-          },
+        QuickActionsGridContainer(
+          items: actions,
+          crossAxisCount: 3,
+          tabletCrossAxisCount: 6,
+          containerSize: 48,
+          iconSize: 22,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
         ),
       ],
     );
@@ -622,11 +610,11 @@ class _MissionDashboardScreenState
           width: double.infinity,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: colorScheme.surface,
+            color: theme.brightness == Brightness.dark
+                ? colorScheme.surfaceContainerLow
+                : colorScheme.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-            ),
+            border: Border.all(color: colorScheme.outlineVariant),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.02),
@@ -641,7 +629,7 @@ class _MissionDashboardScreenState
                     final isResolved =
                         alert.alertStatus.toLowerCase() == 'resolved';
                     final statusColor = isResolved
-                        ? AppColors.success
+                        ? colorScheme.primary
                         : colorScheme.error;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),

@@ -35,12 +35,12 @@ abstract final class AppTheme {
   static ThemeData lightWithAccent(Color primary, Color container) {
     final onPrimary =
         ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-            ? const Color(0xFFFCFBF7)
-            : const Color(0xFF111412);
+        ? const Color(0xFFFCFBF7)
+        : const Color(0xFF111412);
     final onPrimaryContainer =
         ThemeData.estimateBrightnessForColor(container) == Brightness.dark
-            ? const Color(0xFFFCFBF7)
-            : const Color(0xFF111412);
+        ? const Color(0xFFFCFBF7)
+        : const Color(0xFF111412);
     final customScheme = AppColorScheme.light.copyWith(
       primary: primary,
       onPrimary: onPrimary,
@@ -50,17 +50,21 @@ abstract final class AppTheme {
     return _buildTheme(colorScheme: customScheme, brightness: Brightness.light);
   }
 
-  /// Dynamic Dark theme with custom accent color palette.
+  /// Dynamic Dark theme with custom accent color palette preserving Obsidian Pine.
   static ThemeData darkWithAccent(Color primary, Color container) {
-    final darkDerived = ColorScheme.fromSeed(
-      seedColor: primary,
-      brightness: Brightness.dark,
+    final liftedPrimary =
+        Color.lerp(primary, const Color(0xFFFCFBF7), 0.36) ?? primary;
+    final darkContainer = Color.alphaBlend(
+      primary.withValues(alpha: 0.28),
+      AppColorScheme.dark.surfaceContainer,
     );
     final customScheme = AppColorScheme.dark.copyWith(
-      primary: darkDerived.primary,
-      onPrimary: darkDerived.onPrimary,
-      primaryContainer: darkDerived.primaryContainer,
-      onPrimaryContainer: darkDerived.onPrimaryContainer,
+      primary: liftedPrimary,
+      onPrimary: const Color(0xFF0A1410),
+      primaryContainer: darkContainer,
+      onPrimaryContainer:
+          Color.lerp(primary, const Color(0xFFFCFBF7), 0.78) ??
+          const Color(0xFFF2EFE8),
     );
     return _buildTheme(colorScheme: customScheme, brightness: Brightness.dark);
   }
@@ -84,10 +88,12 @@ abstract final class AppTheme {
       applyElevationOverlayColor: false,
 
       // ── Component themes ───────────────────────────────────────
-      // Card — flat architectural dossier card with hairline border
+      // Card — crisp lifted architectural dossier card in both Light & Dark
       cardTheme: CardThemeData(
         elevation: 0,
-        color: colorScheme.surfaceContainerLowest,
+        color: brightness == Brightness.dark
+            ? colorScheme.surfaceContainerLow
+            : colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.brCard,
@@ -205,7 +211,9 @@ abstract final class AppTheme {
           borderRadius: AppRadius.brSection,
           side: BorderSide(color: colorScheme.outlineVariant),
         ),
-        backgroundColor: colorScheme.surfaceContainerLowest,
+        backgroundColor: brightness == Brightness.dark
+            ? colorScheme.surfaceContainer
+            : colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
       ),
 
@@ -217,7 +225,9 @@ abstract final class AppTheme {
           borderRadius: AppRadius.brBottomSheet,
           side: BorderSide(color: colorScheme.outlineVariant),
         ),
-        backgroundColor: colorScheme.surfaceContainerLowest,
+        backgroundColor: brightness == Brightness.dark
+            ? colorScheme.surfaceContainer
+            : colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
       ),
 
@@ -242,7 +252,9 @@ abstract final class AppTheme {
         elevation: 0,
         height: 80,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: brightness == Brightness.dark
+            ? colorScheme.surfaceContainerLow
+            : colorScheme.surface,
         indicatorColor: colorScheme.secondaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {

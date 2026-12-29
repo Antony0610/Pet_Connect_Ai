@@ -24,6 +24,7 @@ class OwnerScaffold extends StatefulWidget {
     required this.body,
     this.appBar,
     this.showAiFab = true,
+    this.extendBodyBehindAppBar = true,
     this.floatingActionButton,
     super.key,
   });
@@ -40,6 +41,10 @@ class OwnerScaffold extends StatefulWidget {
   /// Whether to show the floating AI Assistant button. Ignored when a custom
   /// [floatingActionButton] is supplied.
   final bool showAiFab;
+
+  /// Set to `false` when scrollable content must always start cleanly below
+  /// the app bar with zero translucent overlap/clipping.
+  final bool extendBodyBehindAppBar;
 
   /// A screen-specific floating action button that replaces the default AI
   /// Assistant FAB (e.g. the "add pet" action on the My Pets list). It is
@@ -69,10 +74,17 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
     final fab =
         widget.floatingActionButton ??
         ((shellScope == null && widget.showAiFab)
-            ? HeroMode(
+            ? TickerMode(
                 enabled: _isFabVisible,
-                child: RepaintBoundary(
-                  child: OwnerAiFab(onPressed: () => _openAiAssistant(context)),
+                child: HeroMode(
+                  enabled: _isFabVisible,
+                  child: RepaintBoundary(
+                    child: OwnerAiFab(
+                      onPressed: () => _openAiAssistant(context),
+                      autonomousEmotes: true,
+                      currentTab: widget.currentTab,
+                    ),
+                  ),
                 ),
               )
             : null);
@@ -98,7 +110,7 @@ class _OwnerScaffoldState extends State<OwnerScaffold> {
       },
       child: Scaffold(
         extendBody: true,
-        extendBodyBehindAppBar: true,
+        extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
         appBar: widget.appBar,
         body: widget.body,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,

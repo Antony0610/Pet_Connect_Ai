@@ -126,8 +126,6 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
       actions: const [SizedBox(width: AppIconSizes.xxl)],
     );
 
-    final topPad = context.viewPadding.top + appBar.preferredSize.height;
-
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: appBar,
@@ -136,9 +134,9 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
         onContinue: _isSaving ? () {} : _savePet,
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           AppSpacing.marginMobile,
-          topPad + AppSpacing.sm,
+          AppSpacing.sm,
           AppSpacing.marginMobile,
           AppSpacing.xxl,
         ),
@@ -264,8 +262,9 @@ class _AddPetScreenState extends ConsumerState<AddPetScreen> {
                 AppTextField(
                   controller: _weightController,
                   hintText: 'e.g. 12.5',
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
               ],
             ),
@@ -346,10 +345,7 @@ class _StepProgress extends StatelessWidget {
 /// A circular photo picker — tapping opens the gallery, uploads to Supabase
 /// Storage and returns the public URL via [onUploaded].
 class _PhotoUploader extends ConsumerStatefulWidget {
-  const _PhotoUploader({
-    required this.onUploaded,
-    this.initialImageUrl,
-  });
+  const _PhotoUploader({required this.onUploaded, this.initialImageUrl});
 
   final ValueChanged<String> onUploaded;
   final String? initialImageUrl;
@@ -381,13 +377,16 @@ class _PhotoUploaderState extends ConsumerState<_PhotoUploader> {
     try {
       final bytes = await picked.readAsBytes();
       final client = ref.read(supabaseClientProvider);
-      final String? userId = client.auth.currentUser?.id ??
+      final String? userId =
+          client.auth.currentUser?.id ??
           ref.read(currentUserProfileProvider).valueOrNull?.id;
 
       if (userId == null || userId.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please sign in to upload a pet photo.')),
+            const SnackBar(
+              content: Text('Please sign in to upload a pet photo.'),
+            ),
           );
         }
         return;
@@ -417,9 +416,9 @@ class _PhotoUploaderState extends ConsumerState<_PhotoUploader> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Photo upload failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Photo upload failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -431,10 +430,7 @@ class _PhotoUploaderState extends ConsumerState<_PhotoUploader> {
       try {
         final commaIdx = url.indexOf(',');
         final base64Str = commaIdx != -1 ? url.substring(commaIdx + 1) : url;
-        return Image.memory(
-          base64Decode(base64Str),
-          fit: BoxFit.cover,
-        );
+        return Image.memory(base64Decode(base64Str), fit: BoxFit.cover);
       } catch (_) {
         return _defaultContent(scheme, text);
       }
@@ -474,7 +470,9 @@ class _PhotoUploaderState extends ConsumerState<_PhotoUploader> {
                               color: Colors.black.withValues(alpha: 0.40),
                               child: const Center(
                                 child: CircularProgressIndicator(
-                                    color: Colors.white, strokeWidth: 2),
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
                         ],

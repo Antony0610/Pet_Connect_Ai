@@ -11,12 +11,12 @@ import 'package:petconnect_ai/features/administrator/presentation/providers/admi
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/states/error_view.dart';
 
-/// **Administrator Platform Reports** — `/admin/reports` (Phase 11).
+/// **Administrator Platform Reports** â€” `/admin/reports` (Phase 11).
 ///
 /// Reads live data from `vw_platform_reports` via [adminPlatformReportsProvider].
 /// The backend enforces that only the `administrator` role can access this view.
 ///
-/// All KPI values are real database counts — no hardcoded values.
+/// All KPI values are real database counts â€” no hardcoded values.
 class AdminPlatformReportsScreen extends ConsumerStatefulWidget {
   const AdminPlatformReportsScreen({super.key});
 
@@ -123,12 +123,12 @@ class _ReportsBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Summary Header ────────────────────────────────────────────
+              // â”€â”€ Summary Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               _buildSummaryCard(theme, colorScheme),
 
               AppSpacing.vGapLg,
 
-              // ── User Growth KPI Grid ──────────────────────────────────────
+              // â”€â”€ User Growth KPI Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Text(
                 'User Growth',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -140,7 +140,7 @@ class _ReportsBody extends StatelessWidget {
 
               AppSpacing.vGapLg,
 
-              // ── Platform Activity KPI Grid ────────────────────────────────
+              // â”€â”€ Platform Activity KPI Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Text(
                 'Platform Activity',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -152,7 +152,7 @@ class _ReportsBody extends StatelessWidget {
 
               AppSpacing.vGapLg,
 
-              // ── Detailed Report Categories ────────────────────────────────
+              // â”€â”€ Detailed Report Categories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Text(
                 'Ecosystem Analytics Reports',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -220,7 +220,7 @@ class _ReportsBody extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -388,7 +388,7 @@ class _ReportsBody extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -472,7 +472,7 @@ class _ReportsBody extends StatelessWidget {
     );
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
+  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   static String _formatCount(int n) {
     if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
@@ -531,7 +531,7 @@ class _KpiCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(

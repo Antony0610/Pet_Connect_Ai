@@ -360,7 +360,7 @@ class _AdminStaffManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Search & Role Filters ────────────────────────────
+                // â”€â”€ Search & Role Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 AppTextField(
                   controller: _searchController,
                   hintText:
@@ -375,7 +375,7 @@ class _AdminStaffManagementScreenState
 
                 AppSpacing.vGapLg,
 
-                // ── Staff Roster List Header ────────────────────────
+                // â”€â”€ Staff Roster List Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -492,7 +492,7 @@ class _AdminStaffManagementScreenState
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -533,7 +533,7 @@ class _AdminStaffManagementScreenState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${member.title} • ${member.department}',
+                      '${member.title} â€¢ ${member.department}',
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 12,

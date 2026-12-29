@@ -191,12 +191,12 @@ class _AdminPlatformHealthScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ── Health Header Banner ─────────────────────────────
+                      // â”€â”€ Health Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                       _buildSystemHealthBanner(theme, colorScheme),
 
                       AppSpacing.vGapLg,
 
-                      // ── Live Database Volume Assessment ─────────────────
+                      // â”€â”€ Live Database Volume Assessment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                       _buildDatabaseVolumeSection(
                         theme,
                         colorScheme,
@@ -205,7 +205,7 @@ class _AdminPlatformHealthScreenState
 
                       AppSpacing.vGapLg,
 
-                      // ── Services Operational List ────────────────────────
+                      // â”€â”€ Services Operational List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -468,7 +468,7 @@ class _AdminPlatformHealthScreenState
       width: 145,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        color: isDark ? const Color(0xFF0E1210) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: accentColor.withValues(alpha: isDark ? 0.3 : 0.15),
@@ -535,7 +535,7 @@ class _AdminPlatformHealthScreenState
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(

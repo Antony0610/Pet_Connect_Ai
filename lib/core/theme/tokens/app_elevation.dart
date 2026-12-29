@@ -90,12 +90,11 @@ abstract final class AppElevation {
     ),
   ];
 
-  /// Colored "glow" cast beneath the floating primary action — the design's
-  /// `shadow-glow: 0 8px 30px rgba(103,80,164,0.3)` (seed-primary tinted).
+  /// Colored "glow" cast beneath the floating primary action (Botanical Pine).
   static const List<BoxShadow> shadowGlow = <BoxShadow>[
     BoxShadow(
-      color: Color(0x4D6750A4), // 30% seed primary
-      blurRadius: 30,
+      color: Color(0x470F4C3A), // 28% Botanical Pine
+      blurRadius: 28,
       offset: Offset(0, 8),
     ),
   ];

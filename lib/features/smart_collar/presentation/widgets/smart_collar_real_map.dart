@@ -8,11 +8,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 
 /// Supported Map Layer Styles.
-enum MapLayerStyle {
-  street,
-  satellite,
-  darkNight,
-}
+enum MapLayerStyle { street, satellite, darkNight }
 
 /// Geofence Circle Data Model.
 class MapSafeZone {
@@ -74,6 +70,7 @@ class SmartCollarRealMap extends StatefulWidget {
     this.onMapTap,
     this.isEditMode = false,
     this.editModeMessage,
+    this.recenterTrigger = 0,
   });
 
   final double height;
@@ -89,6 +86,7 @@ class SmartCollarRealMap extends StatefulWidget {
   final ValueChanged<LatLng>? onMapTap;
   final bool isEditMode;
   final String? editModeMessage;
+  final int recenterTrigger;
 
   @override
   State<SmartCollarRealMap> createState() => _SmartCollarRealMapState();
@@ -115,10 +113,21 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    final animationsEnabled =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+        TickerMode.valuesOf(context).enabled;
+    if (!animationsEnabled) {
       _pulseController.stop();
     } else if (!_pulseController.isAnimating) {
       _pulseController.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SmartCollarRealMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recenterTrigger != widget.recenterTrigger) {
+      _recenter();
     }
   }
 
@@ -210,8 +219,10 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
           color: _currentLayer == MapLayerStyle.satellite
               ? const Color(0xFF14241C)
               : (_currentLayer == MapLayerStyle.darkNight
-                  ? const Color(0xFF0F172A)
-                  : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+                    ? const Color(0xFF0E1210)
+                    : (isDark
+                          ? const Color(0xFF1C2420)
+                          : const Color(0xFFE2E8F0))),
           border: Border.all(
             color: scheme.outlineVariant.withValues(alpha: 0.3),
           ),
@@ -219,7 +230,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // ── Real OpenStreetMap Tile Canvas ─────────────────────────────
+            // â”€â”€ Real OpenStreetMap Tile Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
@@ -249,7 +260,8 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 if (_showGeofences)
                   CircleLayer(
                     circles: activeSafeZones.map((zone) {
-                      final center = zone.centerLatLng ??
+                      final center =
+                          zone.centerLatLng ??
                           LatLng(
                             widget.latitude + (zone.centerOffset.dy * 0.00004),
                             widget.longitude + (zone.centerOffset.dx * 0.00004),
@@ -282,7 +294,8 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                   markers: [
                     // Safe Zone Badges
                     ...activeSafeZones.map((zone) {
-                      final center = zone.centerLatLng ??
+                      final center =
+                          zone.centerLatLng ??
                           LatLng(
                             widget.latitude + (zone.centerOffset.dy * 0.00004),
                             widget.longitude + (zone.centerOffset.dx * 0.00004),
@@ -303,7 +316,11 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                               ),
                             ],
                           ),
-                          child: const Icon(Icons.shield, color: Colors.white, size: 14),
+                          child: const Icon(
+                            Icons.shield,
+                            color: Colors.white,
+                            size: 14,
+                          ),
                         ),
                       );
                     }),
@@ -326,7 +343,9 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                                 height: 32 + (pulse * 28),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: scheme.primary.withValues(alpha: (1.0 - pulse) * 0.45),
+                                  color: scheme.primary.withValues(
+                                    alpha: (1.0 - pulse) * 0.45,
+                                  ),
                                 ),
                               ),
                               // Halo
@@ -336,7 +355,10 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: scheme.primary.withValues(alpha: 0.25),
-                                  border: Border.all(color: Colors.white, width: 2),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                               // Core Pin
@@ -348,13 +370,19 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                                   color: scheme.primary,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.35),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.35,
+                                      ),
                                       blurRadius: 5,
                                       offset: const Offset(0, 2),
                                     ),
                                   ],
                                 ),
-                                child: const Icon(Icons.pets, color: Colors.white, size: 15),
+                                child: const Icon(
+                                  Icons.pets,
+                                  color: Colors.white,
+                                  size: 15,
+                                ),
                               ),
                             ],
                           );
@@ -366,14 +394,17 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
               ],
             ),
 
-            // ── Floating Edit Mode Banner ──────────────────────────────────
+            // â”€â”€ Floating Edit Mode Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (widget.isEditMode)
               Positioned(
                 top: AppSpacing.sm,
                 left: 70,
                 right: 70,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.primary,
                     borderRadius: AppRadius.brPill,
@@ -389,11 +420,16 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.touch_app_rounded, color: scheme.onPrimary, size: 16),
+                      Icon(
+                        Icons.touch_app_rounded,
+                        color: scheme.onPrimary,
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          widget.editModeMessage ?? 'Tap map to relocate safe zone',
+                          widget.editModeMessage ??
+                              'Tap map to relocate safe zone',
                           style: TextStyle(
                             color: scheme.onPrimary,
                             fontWeight: FontWeight.bold,
@@ -408,70 +444,78 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 ),
               ),
 
-            // ── Top-Left: Map Layer & Telemetry Indicator ──────────────────
+            // â”€â”€ Top-Left: Map Layer & Telemetry Indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (!widget.isEditMode)
               Positioned(
                 top: AppSpacing.sm,
                 left: AppSpacing.sm,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: 0.88),
-                  borderRadius: AppRadius.brPill,
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.25),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
+                  decoration: BoxDecoration(
+                    color: scheme.surface.withValues(alpha: 0.88),
+                    borderRadius: AppRadius.brPill,
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.25),
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${widget.latitude.abs().toStringAsFixed(4)}° ${widget.latitude >= 0 ? 'N' : 'S'}, ${widget.longitude.abs().toStringAsFixed(4)}° ${widget.longitude >= 0 ? 'E' : 'W'}',
-                      style: context.textTheme.labelSmall?.copyWith(
-                        fontWeight: AppTypography.bold,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _currentLayer == MapLayerStyle.street
-                            ? 'OSM STREET'
-                            : (_currentLayer == MapLayerStyle.satellite ? 'SATELLITE' : 'NIGHT GPS'),
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: scheme.onPrimaryContainer,
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.success,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        '${widget.latitude.abs().toStringAsFixed(4)}Â° ${widget.latitude >= 0 ? 'N' : 'S'}, ${widget.longitude.abs().toStringAsFixed(4)}Â° ${widget.longitude >= 0 ? 'E' : 'W'}',
+                        style: context.textTheme.labelSmall?.copyWith(
+                          fontWeight: AppTypography.bold,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          _currentLayer == MapLayerStyle.street
+                              ? 'OSM STREET'
+                              : (_currentLayer == MapLayerStyle.satellite
+                                    ? 'SATELLITE'
+                                    : 'NIGHT GPS'),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // ── Top-Right: Map Floating Control Actions ────────────────────
+            // â”€â”€ Top-Right: Map Floating Control Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (widget.showControls)
               Positioned(
                 top: AppSpacing.sm,
@@ -483,8 +527,8 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                       icon: _currentLayer == MapLayerStyle.street
                           ? Icons.layers_outlined
                           : (_currentLayer == MapLayerStyle.satellite
-                              ? Icons.satellite_alt_outlined
-                              : Icons.dark_mode_outlined),
+                                ? Icons.satellite_alt_outlined
+                                : Icons.dark_mode_outlined),
                       tooltip: 'Switch Map Style (OSM / Satellite / Night)',
                       onPressed: _cycleLayer,
                       scheme: scheme,
@@ -515,12 +559,15 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 ),
               ),
 
-            // ── Bottom-Left: Live GPS Status Telemetry Pill ────────────────
+            // â”€â”€ Bottom-Left: Live GPS Status Telemetry Pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             Positioned(
               bottom: AppSpacing.sm,
               left: AppSpacing.sm,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surface.withValues(alpha: 0.90),
                   borderRadius: AppRadius.brPill,
@@ -538,11 +585,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.radar_rounded,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
+                    Icon(Icons.radar_rounded, size: 16, color: scheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       widget.locationLabel,
@@ -556,7 +599,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
               ),
             ),
 
-            // ── Bottom-Right: Geofence & Breadcrumb Toggles ────────────────
+            // â”€â”€ Bottom-Right: Geofence & Breadcrumb Toggles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (widget.showControls)
               Positioned(
                 bottom: AppSpacing.sm,
@@ -565,17 +608,23 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     InkWell(
-                      onTap: () => setState(() => _showGeofences = !_showGeofences),
+                      onTap: () =>
+                          setState(() => _showGeofences = !_showGeofences),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: _showGeofences
                               ? AppColors.success.withValues(alpha: 0.2)
                               : scheme.surface.withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: _showGeofences ? AppColors.success : scheme.outlineVariant,
+                            color: _showGeofences
+                                ? AppColors.success
+                                : scheme.outlineVariant,
                           ),
                         ),
                         child: Row(
@@ -584,7 +633,9 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                             Icon(
                               Icons.shield_outlined,
                               size: 14,
-                              color: _showGeofences ? AppColors.success : scheme.onSurfaceVariant,
+                              color: _showGeofences
+                                  ? AppColors.success
+                                  : scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -592,7 +643,9 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: _showGeofences ? AppColors.success : scheme.onSurfaceVariant,
+                                color: _showGeofences
+                                    ? AppColors.success
+                                    : scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -601,17 +654,23 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                     ),
                     const SizedBox(width: 6),
                     InkWell(
-                      onTap: () => setState(() => _showBreadcrumbs = !_showBreadcrumbs),
+                      onTap: () =>
+                          setState(() => _showBreadcrumbs = !_showBreadcrumbs),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: _showBreadcrumbs
                               ? scheme.primary.withValues(alpha: 0.2)
                               : scheme.surface.withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: _showBreadcrumbs ? scheme.primary : scheme.outlineVariant,
+                            color: _showBreadcrumbs
+                                ? scheme.primary
+                                : scheme.outlineVariant,
                           ),
                         ),
                         child: Row(
@@ -620,7 +679,9 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                             Icon(
                               Icons.route_outlined,
                               size: 14,
-                              color: _showBreadcrumbs ? scheme.primary : scheme.onSurfaceVariant,
+                              color: _showBreadcrumbs
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -628,7 +689,9 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: _showBreadcrumbs ? scheme.primary : scheme.onSurfaceVariant,
+                                color: _showBreadcrumbs
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
                               ),
                             ),
                           ],

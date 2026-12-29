@@ -197,6 +197,8 @@ class AiRemoteDataSourceImpl implements AiRemoteDataSource {
       final responseMetadata = <String, dynamic>{
         'source': responseData['source'] ?? 'supabase-edge-ai-assistant',
         if (responseData['model'] != null) 'model': responseData['model'],
+        if (responseData['latency_ms'] != null)
+          'latency_ms': responseData['latency_ms'],
         if (responseData['degraded'] == true) 'degraded': true,
       };
 

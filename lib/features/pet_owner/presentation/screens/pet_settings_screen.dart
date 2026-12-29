@@ -17,15 +17,15 @@ class PetSettingsScreen extends ConsumerWidget {
   const PetSettingsScreen({super.key});
 
   static Widget _avatarPlaceholder(ColorScheme scheme) => Container(
-        width: 40,
-        height: 40,
-        color: scheme.surfaceContainerHighest,
-        child: Icon(
-          Icons.pets,
-          size: AppIconSizes.sm,
-          color: scheme.onSurfaceVariant,
-        ),
-      );
+    width: 40,
+    height: 40,
+    color: scheme.surfaceContainerHighest,
+    child: Icon(
+      Icons.pets,
+      size: AppIconSizes.sm,
+      color: scheme.onSurfaceVariant,
+    ),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,7 +84,9 @@ class PetSettingsScreen extends ConsumerWidget {
     final bottomPad = context.viewPadding.bottom + AppSpacing.xxl;
 
     final petName = pet?.name ?? 'Companion';
-    final petBreed = pet?.breed ?? (pet?.species == 'cat' ? 'Domestic Cat' : 'Companion Dog');
+    final petBreed =
+        pet?.breed ??
+        (pet?.species == 'cat' ? 'Domestic Cat' : 'Companion Dog');
 
     final items = <_SettingRowData>[
       _SettingRowData(
@@ -169,12 +171,16 @@ class PetSettingsScreen extends ConsumerWidget {
                 _DeleteButton(
                   onTap: () {
                     if (pet != null) {
-                      context.goNamed(
+                      context.pushNamed(
                         RouteNames.ownerPetDelete,
                         pathParameters: {'petId': pet.id},
                       );
                     } else {
-                      context.goNamed(RouteNames.ownerPetDelete);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No pet selected to delete.'),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -220,7 +226,9 @@ class PetSettingsScreen extends ConsumerWidget {
       await ref.read(petsProvider.notifier).refreshPets();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Pet name updated to ${controller.text.trim()}')),
+          SnackBar(
+            content: Text('Pet name updated to ${controller.text.trim()}'),
+          ),
         );
       }
     }
@@ -276,7 +284,9 @@ class PetSettingsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Pet Privacy Settings'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -284,7 +294,10 @@ class PetSettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: const Icon(Icons.public),
-                title: const Text('Public Profile', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Public Profile',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: const Text('Visible in Local Community Hub'),
                 value: publicProfile,
                 onChanged: (val) {
@@ -296,7 +309,10 @@ class PetSettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: const Icon(Icons.share_location),
-                title: const Text('Emergency GPS Sharing', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Emergency GPS Sharing',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: const Text('Shared with Volunteers in Lost Mode'),
                 value: gpsSharing,
                 onChanged: (val) {
@@ -311,7 +327,9 @@ class PetSettingsScreen extends ConsumerWidget {
               onPressed: () {
                 Navigator.pop(ctx);
                 if (context.mounted) {
-                  context.showSnackbar('Privacy settings updated for ${pet?.name ?? "companion"}');
+                  context.showSnackbar(
+                    'Privacy settings updated for ${pet?.name ?? "companion"}',
+                  );
                 }
               },
               child: const Text('Done'),
@@ -322,7 +340,11 @@ class PetSettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _openNotificationsDialog(BuildContext context, WidgetRef ref, Pet? pet) async {
+  void _openNotificationsDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Pet? pet,
+  ) async {
     final petId = pet?.id ?? 'default_pet';
     final prefs = ref.read(sharedPreferencesProvider);
     bool mealAlerts = prefs.getBool('pet_notif_meal_$petId') ?? true;
@@ -333,7 +355,9 @@ class PetSettingsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Notification Preferences'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -341,7 +365,10 @@ class PetSettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: const Icon(Icons.restaurant),
-                title: const Text('Meal & Feeding Alerts', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Meal & Feeding Alerts',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 value: mealAlerts,
                 onChanged: (val) {
                   setDlgState(() => mealAlerts = val);
@@ -352,7 +379,10 @@ class PetSettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: const Icon(Icons.directions_walk),
-                title: const Text('Daily Walk Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Daily Walk Reminders',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 value: walkAlerts,
                 onChanged: (val) {
                   setDlgState(() => walkAlerts = val);
@@ -363,7 +393,10 @@ class PetSettingsScreen extends ConsumerWidget {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 secondary: const Icon(Icons.medical_services),
-                title: const Text('Vaccine & Vet Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Vaccine & Vet Reminders',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 value: vetAlerts,
                 onChanged: (val) {
                   setDlgState(() => vetAlerts = val);
@@ -377,7 +410,9 @@ class PetSettingsScreen extends ConsumerWidget {
               onPressed: () {
                 Navigator.pop(ctx);
                 if (context.mounted) {
-                  context.showSnackbar('Preferences saved for ${pet?.name ?? "companion"}');
+                  context.showSnackbar(
+                    'Preferences saved for ${pet?.name ?? "companion"}',
+                  );
                 }
               },
               child: const Text('Save Preferences'),
@@ -405,9 +440,9 @@ class PetSettingsScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${pet.name} archived.')),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('${pet.name} archived.')));
             },
             child: const Text('Archive'),
           ),

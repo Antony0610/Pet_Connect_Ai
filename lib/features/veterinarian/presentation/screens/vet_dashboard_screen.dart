@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
-import 'package:petconnect_ai/core/theme/tokens/app_colors.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/features/veterinarian/presentation/providers/patient_queue_notifier.dart';
@@ -23,7 +21,9 @@ class VetDashboardScreen extends ConsumerWidget {
     final clinicsAsync = ref.watch(vetClinicsProvider);
     final clinics = clinicsAsync.valueOrNull ?? [];
     final clinicId = clinics.isNotEmpty ? clinics.first.id : null;
-    final clinicName = clinics.isNotEmpty ? clinics.first.name : 'Veterinary Clinic';
+    final clinicName = clinics.isNotEmpty
+        ? clinics.first.name
+        : 'Veterinary Clinic';
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -90,10 +90,16 @@ class VetDashboardScreen extends ConsumerWidget {
                   title: const Text('Sign Out'),
                   content: const Text('Sign out of Veterinarian Portal?'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancel'),
+                    ),
                     TextButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: Text('Sign Out', style: TextStyle(color: colorScheme.error)),
+                      child: Text(
+                        'Sign Out',
+                        style: TextStyle(color: colorScheme.error),
+                      ),
                     ),
                   ],
                 ),
@@ -130,7 +136,13 @@ class VetDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 20),
 
               // Upcoming Consultations
-              _buildUpcomingConsultations(context, theme, colorScheme, ref, clinicId),
+              _buildUpcomingConsultations(
+                context,
+                theme,
+                colorScheme,
+                ref,
+                clinicId,
+              ),
               const SizedBox(height: 20),
 
               // Recent Updates
@@ -153,8 +165,12 @@ class VetDashboardScreen extends ConsumerWidget {
   ) {
     final userProfile = ref.watch(currentUserProfileProvider).valueOrNull;
     final doctorName = (userProfile != null && userProfile.fullName.isNotEmpty)
-        ? (userProfile.fullName.startsWith('Dr.') ? userProfile.fullName : 'Dr. ${userProfile.fullName}')
-        : (userProfile != null && userProfile.email.isNotEmpty ? 'Dr. ${userProfile.email.split('@').first}' : 'Dr. Practitioner');
+        ? (userProfile.fullName.startsWith('Dr.')
+              ? userProfile.fullName
+              : 'Dr. ${userProfile.fullName}')
+        : (userProfile != null && userProfile.email.isNotEmpty
+              ? 'Dr. ${userProfile.email.split('@').first}'
+              : 'Dr. Practitioner');
 
     return AppCard(
       color: colorScheme.primaryContainer.withValues(alpha: 0.4),
@@ -209,9 +225,23 @@ class VetDashboardScreen extends ConsumerWidget {
     WidgetRef ref,
   ) {
     final queuePatients = ref.watch(patientQueueStateProvider);
-    final waitingCount = queuePatients.where((p) => p.status == TriageStatus.waiting || p.status == TriageStatus.inTriage).length;
-    final criticalCount = queuePatients.where((p) => p.priority == TriagePriority.critical || p.priority == TriagePriority.urgent).length;
-    final totalAlerts = queuePatients.where((p) => p.priority != TriagePriority.routine).length;
+    final waitingCount = queuePatients
+        .where(
+          (p) =>
+              p.status == TriageStatus.waiting ||
+              p.status == TriageStatus.inTriage,
+        )
+        .length;
+    final criticalCount = queuePatients
+        .where(
+          (p) =>
+              p.priority == TriagePriority.critical ||
+              p.priority == TriagePriority.urgent,
+        )
+        .length;
+    final totalAlerts = queuePatients
+        .where((p) => p.priority != TriagePriority.routine)
+        .length;
 
     return Row(
       children: [
@@ -277,13 +307,19 @@ class VetDashboardScreen extends ConsumerWidget {
                     children: [
                       Icon(
                         Icons.warning_amber_rounded,
-                        color: criticalCount > 0 ? colorScheme.error : AppColors.warning,
+                        color: criticalCount > 0
+                            ? colorScheme.error
+                            : colorScheme.tertiary,
                         size: 24,
                       ),
                       AppChip(
                         label: criticalCount > 0 ? 'Urgent' : 'Active',
-                        backgroundColor: criticalCount > 0 ? colorScheme.errorContainer : colorScheme.surfaceContainerHighest,
-                        textColor: criticalCount > 0 ? colorScheme.onErrorContainer : colorScheme.onSurfaceVariant,
+                        backgroundColor: criticalCount > 0
+                            ? colorScheme.errorContainer
+                            : colorScheme.surfaceContainerHighest,
+                        textColor: criticalCount > 0
+                            ? colorScheme.onErrorContainer
+                            : colorScheme.onSurfaceVariant,
                       ),
                     ],
                   ),
@@ -292,7 +328,9 @@ class VetDashboardScreen extends ConsumerWidget {
                     '$totalAlerts / $criticalCount',
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: criticalCount > 0 ? colorScheme.error : colorScheme.onSurface,
+                      color: criticalCount > 0
+                          ? colorScheme.error
+                          : colorScheme.onSurface,
                     ),
                   ),
                   Text(
@@ -365,30 +403,14 @@ class VetDashboardScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth >= AppBreakpoints.tablet;
-            final crossAxisCount = isDesktop ? 6 : 3;
-
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: actions.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.25,
-              ),
-              itemBuilder: (context, index) {
-                return QuickActionButton.fromSpec(
-                  actions[index],
-                  containerSize: 38,
-                  iconSize: 20,
-                );
-              },
-            );
-          },
+        QuickActionsGridContainer(
+          items: actions,
+          crossAxisCount: 3,
+          tabletCrossAxisCount: 6,
+          containerSize: 48,
+          iconSize: 22,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
         ),
       ],
     );
@@ -401,9 +423,15 @@ class VetDashboardScreen extends ConsumerWidget {
     WidgetRef ref,
   ) {
     final queuePatients = ref.watch(patientQueueStateProvider);
-    final critical = queuePatients.where((p) => p.priority == TriagePriority.critical).toList();
-    final urgent = queuePatients.where((p) => p.priority == TriagePriority.urgent).toList();
-    final alertPatient = critical.isNotEmpty ? critical.first : (urgent.isNotEmpty ? urgent.first : null);
+    final critical = queuePatients
+        .where((p) => p.priority == TriagePriority.critical)
+        .toList();
+    final urgent = queuePatients
+        .where((p) => p.priority == TriagePriority.urgent)
+        .toList();
+    final alertPatient = critical.isNotEmpty
+        ? critical.first
+        : (urgent.isNotEmpty ? urgent.first : null);
 
     if (alertPatient == null) {
       return Container(
@@ -421,7 +449,11 @@ class VetDashboardScreen extends ConsumerWidget {
                 color: colorScheme.primary,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.check_circle_outline_rounded, color: colorScheme.onPrimary, size: 20),
+              child: Icon(
+                Icons.check_circle_outline_rounded,
+                color: colorScheme.onPrimary,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -430,11 +462,15 @@ class VetDashboardScreen extends ConsumerWidget {
                 children: [
                   Text(
                     'Clinical Triage Steady',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   Text(
                     'No critical physiological anomalies currently flagged by AI Telemetry.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -515,7 +551,8 @@ class VetDashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               OutlinedButton(
-                onPressed: () => context.push('/vet/patients/${alertPatient.id}'),
+                onPressed: () =>
+                    context.push('/vet/patients/${alertPatient.id}'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   side: BorderSide(color: colorScheme.error),
@@ -568,7 +605,11 @@ class VetDashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Icon(Icons.calendar_month_outlined, color: colorScheme.primary, size: 28),
+                Icon(
+                  Icons.calendar_month_outlined,
+                  color: colorScheme.primary,
+                  size: 28,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -576,96 +617,109 @@ class VetDashboardScreen extends ConsumerWidget {
                     children: [
                       Text(
                         'No Scheduled Consultations for Today',
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
                         'Tap "View All" or use Quick Actions to book appointments.',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 FilledButton.tonal(
-                  onPressed: () => context.push(RoutePaths.vetAppointmentSchedule),
+                  onPressed: () =>
+                      context.push(RoutePaths.vetAppointmentSchedule),
                   child: const Text('Book'),
                 ),
               ],
             ),
           )
         else
-          ...appointments.take(3).map(
-            (apt) => Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: InkWell(
-                onTap: () => context.push(RoutePaths.vetConsultationPath(apt.id)),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
+          ...appointments
+              .take(3)
+              .map(
+                (apt) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: InkWell(
+                    onTap: () =>
+                        context.push(RoutePaths.vetConsultationPath(apt.id)),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.pets_rounded, color: Colors.white, size: 20),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: theme.brightness == Brightness.dark
+                            ? colorScheme.surfaceContainerLow
+                            : colorScheme.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              apt.reason,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${apt.durationMinutes} min • Status: ${apt.status}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      child: Row(
                         children: [
-                          AppChip(
-                            label: '${apt.appointmentDate.hour}:${apt.appointmentDate.minute.toString().padLeft(2, '0')}',
-                            backgroundColor: colorScheme.primaryContainer,
-                            textColor: colorScheme.onPrimaryContainer,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            apt.priority.toUpperCase(),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            child: const Icon(
+                              Icons.pets_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  apt.reason,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${apt.durationMinutes} min • Status: ${apt.status}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              AppChip(
+                                label:
+                                    '${apt.appointmentDate.hour}:${apt.appointmentDate.minute.toString().padLeft(2, '0')}',
+                                backgroundColor: colorScheme.primaryContainer,
+                                textColor: colorScheme.onPrimaryContainer,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                apt.priority.toUpperCase(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
       ],
     );
   }
@@ -706,7 +760,7 @@ class VetDashboardScreen extends ConsumerWidget {
                   Text(
                     'Online',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.success,
+                      color: colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -715,9 +769,9 @@ class VetDashboardScreen extends ConsumerWidget {
               const Divider(height: 16),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.check_circle_outline,
-                    color: AppColors.success,
+                    color: colorScheme.primary,
                     size: 20,
                   ),
                   const SizedBox(width: 10),

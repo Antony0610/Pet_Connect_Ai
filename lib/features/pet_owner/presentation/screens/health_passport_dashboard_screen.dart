@@ -143,7 +143,7 @@ class _DashboardBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = PortalPalettes.of(AppPortal.petOwner);
     final brightness = context.theme.brightness;
-    final accent = palette.accent;
+    final accent = context.colorScheme.primary;
     final onAccent = context.colorScheme.onPrimary;
 
     return Column(
@@ -319,7 +319,7 @@ class _MedicationAdherenceCard extends ConsumerWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.green.shade100,
+                    color: scheme.primaryContainer,
                     borderRadius: AppRadius.brPill,
                   ),
                   child: Row(
@@ -328,7 +328,7 @@ class _MedicationAdherenceCard extends ConsumerWidget {
                       Icon(
                         Icons.check_circle,
                         size: 14,
-                        color: Colors.green.shade800,
+                        color: scheme.onPrimaryContainer,
                       ),
                       AppSpacing.hGapXs,
                       Text(
@@ -336,7 +336,7 @@ class _MedicationAdherenceCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: Colors.green.shade900,
+                          color: scheme.onPrimaryContainer,
                         ),
                       ),
                     ],
@@ -1063,7 +1063,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     leading: CircleAvatar(
                       backgroundColor: scheme.primary.withValues(alpha: 0.15),
                       backgroundImage: avatarUrl != null
-                          ? NetworkImage(avatarUrl)
+                          ? cachedNetworkImageProvider(
+                              avatarUrl,
+                              maxWidth: 120,
+                              maxHeight: 120,
+                            )
                           : null,
                       child: avatarUrl == null
                           ? Icon(
@@ -1619,7 +1623,11 @@ class _BookConsultationSheetState extends State<_BookConsultationSheet> {
                     radius: 20,
                     backgroundColor: scheme.primary.withValues(alpha: 0.15),
                     backgroundImage: avatarUrl != null
-                        ? NetworkImage(avatarUrl)
+                        ? cachedNetworkImageProvider(
+                            avatarUrl,
+                            maxWidth: 120,
+                            maxHeight: 120,
+                          )
                         : null,
                     child: avatarUrl == null
                         ? Icon(
@@ -2511,7 +2519,7 @@ class _RecentEventCard extends ConsumerWidget {
           ),
         ),
         AppCard(
-          onTap: () => context.goNamed(RouteNames.ownerHealthTimeline),
+          onTap: () => context.pushNamed(RouteNames.ownerHealthTimeline),
           child: title != null
               ? HealthRecordRow(
                   leading: HealthCircleIcon(

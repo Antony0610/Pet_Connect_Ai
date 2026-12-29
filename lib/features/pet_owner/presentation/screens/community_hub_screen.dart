@@ -27,6 +27,13 @@ import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_scaf
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
+String _portalMessagesRoute(BuildContext context) {
+  final path = GoRouterState.of(context).uri.path;
+  if (path.startsWith('/vet')) return RoutePaths.vetCommunityMessages;
+  if (path.startsWith('/rescue')) return RoutePaths.rescueCommunityMessages;
+  return RoutePaths.ownerCommunityMessages;
+}
+
 /// The **Community Hub** screen for all portals (Pet Owner, Vet, Volunteer/Rescue).
 ///
 /// Features full-screen interactive photo viewing with pinch-zoom,
@@ -137,9 +144,6 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
     final content = LayoutBuilder(
       builder: (context, constraints) {
         final margin = _horizontalMargin(constraints.maxWidth);
-        final topPad = widget.portalRole == AppPortal.petOwner
-            ? context.viewPadding.top + 64 + AppSpacing.md
-            : AppSpacing.md;
 
         return RefreshIndicator(
           onRefresh: () async {
@@ -150,7 +154,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: margin.copyWith(
-              top: topPad,
+              top: AppSpacing.md,
               bottom: AppSpacing.bottomNavScrollInset(context),
             ),
             child: Align(
@@ -200,6 +204,7 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
     if (widget.portalRole == AppPortal.petOwner) {
       return OwnerScaffold(
         currentTab: OwnerTab.community,
+        extendBodyBehindAppBar: false,
         appBar: OwnerGlassAppBar(
           brandIcon: Icons.groups_rounded,
           title: FittedBox(
@@ -871,7 +876,11 @@ class _CommunityHubScreenState extends ConsumerState<CommunityHubScreen> {
                         radius: 18,
                         backgroundColor: scheme.primaryContainer,
                         backgroundImage: avatar.isNotEmpty
-                            ? NetworkImage(avatar)
+                            ? cachedNetworkImageProvider(
+                                avatar,
+                                maxWidth: 108,
+                                maxHeight: 108,
+                              )
                             : null,
                         child: avatar.isEmpty
                             ? Text(
@@ -1033,7 +1042,9 @@ class _PostCardState extends ConsumerState<_PostCard>
         _post.userId == currentUser?.id || _post.id.startsWith('post-local-');
 
     return Card(
-      color: scheme.surfaceContainerLowest,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : scheme.surfaceContainerLowest,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.brSection,
@@ -1065,7 +1076,11 @@ class _PostCardState extends ConsumerState<_PostCard>
                       backgroundImage:
                           (_post.authorAvatarUrl != null &&
                               _post.authorAvatarUrl!.isNotEmpty)
-                          ? NetworkImage(_post.authorAvatarUrl!)
+                          ? cachedNetworkImageProvider(
+                              _post.authorAvatarUrl!,
+                              maxWidth: 120,
+                              maxHeight: 120,
+                            )
                           : null,
                       child:
                           (_post.authorAvatarUrl == null ||
@@ -1674,22 +1689,18 @@ class _PostMediaImage extends StatelessWidget {
         errorBuilder: (_, __, ___) => _errorPlaceholder(scheme),
       );
     } else {
-      return Image.network(
-        imageUrl,
+      return AppCachedImage(
+        imageUrl: imageUrl,
         height: height,
         width: double.infinity,
         fit: BoxFit.cover,
-        loadingBuilder: (ctx, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            height: height,
-            color: scheme.surfaceContainerLow,
-            child: const Center(
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          );
-        },
-        errorBuilder: (_, __, ___) => _errorPlaceholder(scheme),
+        memCacheWidth: 1080,
+        placeholder: (_) => Container(
+          height: height,
+          color: scheme.surfaceContainerLow,
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+        errorWidget: (_) => _errorPlaceholder(scheme),
       );
     }
   }
@@ -1965,7 +1976,11 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                     backgroundImage:
                         (_post.authorAvatarUrl != null &&
                             _post.authorAvatarUrl!.isNotEmpty)
-                        ? NetworkImage(_post.authorAvatarUrl!)
+                        ? cachedNetworkImageProvider(
+                            _post.authorAvatarUrl!,
+                            maxWidth: 120,
+                            maxHeight: 120,
+                          )
                         : null,
                     child:
                         (_post.authorAvatarUrl == null ||
@@ -2336,7 +2351,11 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                   backgroundImage:
                       (c.authorAvatarUrl != null &&
                           c.authorAvatarUrl!.isNotEmpty)
-                      ? NetworkImage(c.authorAvatarUrl!)
+                      ? cachedNetworkImageProvider(
+                          c.authorAvatarUrl!,
+                          maxWidth: 96,
+                          maxHeight: 96,
+                        )
                       : null,
                   child:
                       (c.authorAvatarUrl == null || c.authorAvatarUrl!.isEmpty)
@@ -2723,7 +2742,11 @@ class _PublicUserProfileSheetState
                         backgroundColor: scheme.primaryContainer,
                         backgroundImage:
                             (displayAvatar != null && displayAvatar.isNotEmpty)
-                            ? NetworkImage(displayAvatar)
+                            ? cachedNetworkImageProvider(
+                                displayAvatar,
+                                maxWidth: 204,
+                                maxHeight: 204,
+                              )
                             : null,
                         child: (displayAvatar == null || displayAvatar.isEmpty)
                             ? Text(
@@ -2886,14 +2909,15 @@ class _PublicUserProfileSheetState
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          final msgRoute = _portalMessagesRoute(context);
                           Navigator.pop(context);
                           if (widget.userId != null &&
                               widget.userId!.isNotEmpty) {
                             context.push(
-                              '${RoutePaths.ownerCommunityMessages}?otherUserId=${widget.userId}',
+                              '$msgRoute?otherUserId=${widget.userId}',
                             );
                           } else {
-                            context.push(RoutePaths.ownerCommunityMessages);
+                            context.push(msgRoute);
                           }
                         },
                         icon: const Icon(
@@ -3287,7 +3311,11 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
           leading: CircleAvatar(
             backgroundColor: scheme.primaryContainer,
             backgroundImage: (avatar != null && avatar.isNotEmpty)
-                ? NetworkImage(avatar)
+                ? cachedNetworkImageProvider(
+                    avatar,
+                    maxWidth: 120,
+                    maxHeight: 120,
+                  )
                 : null,
             child: (avatar == null || avatar.isEmpty)
                 ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'P')
@@ -3351,13 +3379,12 @@ class _FollowActivitySheetState extends ConsumerState<_FollowActivitySheet>
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                 tooltip: 'Direct Message',
                 onPressed: () {
+                  final msgRoute = _portalMessagesRoute(context);
                   Navigator.pop(context);
                   if (targetId != null && targetId.isNotEmpty) {
-                    context.push(
-                      '${RoutePaths.ownerCommunityMessages}?otherUserId=$targetId',
-                    );
+                    context.push('$msgRoute?otherUserId=$targetId');
                   } else {
-                    context.push(RoutePaths.ownerCommunityMessages);
+                    context.push(msgRoute);
                   }
                 },
               ),

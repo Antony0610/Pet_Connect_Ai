@@ -484,7 +484,9 @@ class _RecentActivity extends ConsumerWidget {
         ),
         AppSpacing.vGapSm,
         AppCard(
-          backgroundColor: scheme.surfaceContainerLowest,
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerLowest,
           child: Column(
             children: [
               for (var i = 0; i < activities.length; i++) ...[
@@ -513,18 +515,12 @@ class _ActivityRow extends StatelessWidget {
     final scheme = context.colorScheme;
 
     final (bg, fg) = switch (activity.tint) {
-      _Tint.primary => (
-        scheme.primaryContainer.withValues(alpha: 0.2),
-        scheme.primary,
-      ),
+      _Tint.primary => (scheme.primaryContainer, scheme.onPrimaryContainer),
       _Tint.secondary => (
-        scheme.secondaryContainer.withValues(alpha: 0.2),
-        scheme.secondary,
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
       ),
-      _Tint.tertiary => (
-        scheme.tertiaryContainer.withValues(alpha: 0.2),
-        scheme.tertiary,
-      ),
+      _Tint.tertiary => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
     };
 
     return AiListTile(

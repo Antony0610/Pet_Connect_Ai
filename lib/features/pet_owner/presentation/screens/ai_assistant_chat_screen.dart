@@ -32,6 +32,27 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 enum _Role { user, ai }
 
+/// Scoped context mode for AI Chat (decoupled from the global Home/Health pet).
+enum AiChatContextMode { general, allPets, singlePet }
+
+/// Computes exact character end offsets for newline-preserving word streaming
+/// so `\n`, headings, bullets, tables, and code fences are NEVER flattened.
+List<int> computeStreamEndOffsets(String text, {int wordsPerBatch = 4}) {
+  if (text.isEmpty) return const [];
+  final matches = RegExp(r'\S+').allMatches(text).toList();
+  if (matches.isEmpty) return [text.length];
+  final offsets = <int>[];
+  final step = math.max(1, wordsPerBatch);
+  for (var i = 0; i < matches.length; i += step) {
+    final last = math.min(i + step - 1, matches.length - 1);
+    offsets.add(matches[last].end);
+  }
+  if (offsets.last < text.length) {
+    offsets[offsets.length - 1] = text.length;
+  }
+  return offsets;
+}
+
 class _ChatMessage {
   _ChatMessage(
     this.role,
@@ -39,10 +60,11 @@ class _ChatMessage {
     this.images = const [],
     this.modelLabel,
     this.isStreaming = false,
-  });
+  }) : liveText = ValueNotifier<String>(text);
 
   final _Role role;
   String text;
+  final ValueNotifier<String> liveText;
   final List<Uint8List> images;
   String? modelLabel;
   String? urgencyLevel;
@@ -52,6 +74,13 @@ class _ChatMessage {
   String? retryPrompt;
   List<Uint8List> retryImages = const [];
   AppAction? action;
+
+  void setText(String next) {
+    text = next;
+    liveText.value = next;
+  }
+
+  void dispose() => liveText.dispose();
 }
 
 class _AiModelOption {
@@ -160,15 +189,21 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   bool _composerFocused = false;
   bool _hasText = false;
 
+  static const String _prefContextMode = 'app_ai_chat_context_mode';
+  static const String _prefContextPetId = 'app_ai_chat_context_pet_id';
+
   String? _activeConversationId;
   String _selectedModelKey = 'gemini-3.5-flash-lite';
   String _activeModelShort = 'Flash-Lite 3.5';
   String _dictationLocale = 'en_IN';
   String _dictationBaseText = '';
-  double _soundLevel = 0.0;
-  int _listenSeconds = 0;
+  AiChatContextMode _contextMode = AiChatContextMode.general;
+  String? _contextPetId;
+  final ValueNotifier<double> _soundLevelNotifier = ValueNotifier<double>(0.0);
+  final ValueNotifier<int> _listenSecondsNotifier = ValueNotifier<int>(0);
   Timer? _listenTimer;
   int _generationEpoch = 0;
+  int _composerCharCount = 0;
 
   static const List<_StarterCardSpec> _starterCards = [
     _StarterCardSpec(
@@ -193,7 +228,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       title: 'Daily calories',
       subtitle: 'Estimate RER & portion plan',
       prompt:
-          'Calculate the daily resting (RER) and maintenance (MER) calories for my pet based on their profile.',
+          'Show how to calculate daily resting (RER) and maintenance (MER) calories for dogs and cats, with an example.',
     ),
     _StarterCardSpec(
       icon: Icons.vaccines_rounded,
@@ -205,44 +240,54 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     ),
   ];
 
+  // Ordered fastest → deepest based on live AI Studio quotas & TTFT benchmarks.
   static const List<_AiModelOption> _topGeminiModels = [
     _AiModelOption(
       key: 'gemini-3.5-flash-lite',
       label: 'Gemini 3.5 Flash-Lite',
       shortLabel: 'Flash-Lite 3.5',
-      subtitle: 'Balanced multimodal speed and clinical clarity (Default)',
-      tag: 'Default',
+      subtitle: 'Lowest latency & 15 RPM quota — best for everyday chat',
+      tag: 'Fastest',
       color: Color(0xFF0F4C3A),
-      icon: Icons.auto_awesome_rounded,
+      icon: Icons.bolt_rounded,
     ),
     _AiModelOption(
       key: 'gemini-3.1-flash-lite',
       label: 'Gemini 3.1 Flash-Lite',
       shortLabel: 'Flash-Lite 3.1',
-      subtitle: 'Sub-second responses for rapid follow-ups',
-      tag: 'Fastest',
+      subtitle: 'High-speed backup tier (15 RPM quota)',
+      tag: 'Fast Backup',
       color: Color(0xFF165B6B),
-      icon: Icons.bolt_rounded,
+      icon: Icons.speed_rounded,
+    ),
+    _AiModelOption(
+      key: 'gemini-helium',
+      label: 'Gemini Helium',
+      shortLabel: 'Helium',
+      subtitle: 'Balanced fast reasoning with low thinking latency (5 RPM)',
+      tag: 'Balanced',
+      color: Color(0xFF1E4E79),
+      icon: Icons.auto_awesome_rounded,
     ),
     _AiModelOption(
       key: 'gemini-3.8-flash',
       label: 'Gemini 3.8 Flash',
       shortLabel: 'Flash 3.8',
-      subtitle: 'Deeper reasoning for complex care plans',
+      subtitle: 'Deepest reasoning for complex clinical triage (5 RPM)',
       tag: 'Deep',
       color: Color(0xFF3F4D7A),
       icon: Icons.psychology_rounded,
     ),
-    _AiModelOption(
-      key: 'gemini-3.7-flash',
-      label: 'Gemini 3.7 Flash',
-      shortLabel: 'Flash 3.7',
-      subtitle: 'High-accuracy multimodal assessment',
-      tag: 'Clinical',
-      color: Color(0xFF1E4E79),
-      icon: Icons.flare_rounded,
-    ),
   ];
+
+  static String _friendlyModelLabel(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    for (final m in _topGeminiModels) {
+      if (normalized == m.key) return m.shortLabel;
+    }
+    if (normalized.contains('helium')) return 'Helium';
+    return raw.replaceAll('gemini-', '');
+  }
 
   @override
   void initState() {
@@ -278,6 +323,11 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     _composer.dispose();
     _composerFocus.dispose();
     _scroll.dispose();
+    _soundLevelNotifier.dispose();
+    _listenSecondsNotifier.dispose();
+    for (final m in _messages) {
+      m.dispose();
+    }
     super.dispose();
   }
 
@@ -288,9 +338,16 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   }
 
   void _handleTextChange() {
+    final len = _composer.text.length;
     final has = _composer.text.trim().isNotEmpty;
-    if (mounted && _hasText != has) {
-      setState(() => _hasText = has);
+    final showCountChanged = (len >= 3000) != (_composerCharCount >= 3000);
+    if (mounted && (_hasText != has || showCountChanged || len >= 3000)) {
+      setState(() {
+        _hasText = has;
+        _composerCharCount = len;
+      });
+    } else {
+      _composerCharCount = len;
     }
   }
 
@@ -308,6 +365,40 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     final savedLocale = prefs.getString('app_voice_dictation_locale');
     if (savedLocale != null && savedLocale.isNotEmpty) {
       _dictationLocale = savedLocale;
+    }
+    final savedMode = prefs.getString(_prefContextMode);
+    if (savedMode != null) {
+      _contextMode = AiChatContextMode.values.firstWhere(
+        (m) => m.name == savedMode,
+        orElse: () => AiChatContextMode.general,
+      );
+    }
+    _contextPetId = prefs.getString(_prefContextPetId);
+  }
+
+  Pet? _resolveFocusPet(List<Pet> pets) {
+    if (_contextMode != AiChatContextMode.singlePet || pets.isEmpty) {
+      return null;
+    }
+    if (_contextPetId != null) {
+      for (final p in pets) {
+        if (p.id == _contextPetId) return p;
+      }
+    }
+    return pets.first;
+  }
+
+  Future<void> _setChatContext(AiChatContextMode mode, {String? petId}) async {
+    setState(() {
+      _contextMode = mode;
+      _contextPetId = mode == AiChatContextMode.singlePet ? petId : null;
+    });
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(_prefContextMode, mode.name);
+    if (_contextPetId != null) {
+      await prefs.setString(_prefContextPetId, _contextPetId!);
+    } else {
+      await prefs.remove(_prefContextPetId);
     }
   }
 
@@ -364,12 +455,10 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   void _stopListeningUi() {
     _listenTimer?.cancel();
     _listenTimer = null;
+    _soundLevelNotifier.value = 0.0;
+    _listenSecondsNotifier.value = 0;
     if (mounted) {
-      setState(() {
-        _isListening = false;
-        _soundLevel = 0.0;
-        _listenSeconds = 0;
-      });
+      setState(() => _isListening = false);
     }
   }
 
@@ -426,14 +515,12 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
     _dictationBaseText = _composer.text.trimRight();
     _listenTimer?.cancel();
-    setState(() {
-      _isListening = true;
-      _soundLevel = 0.15;
-      _listenSeconds = 0;
-    });
+    _soundLevelNotifier.value = 0.18;
+    _listenSecondsNotifier.value = 0;
+    setState(() => _isListening = true);
     _listenTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _isListening) {
-        setState(() => _listenSeconds++);
+        _listenSecondsNotifier.value++;
       }
     });
 
@@ -450,7 +537,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
         final normalized = level <= 0
             ? ((level + 50.0) / 50.0).clamp(0.0, 1.0)
             : ((level + 2.0) / 12.0).clamp(0.0, 1.0);
-        setState(() => _soundLevel = normalized);
+        _soundLevelNotifier.value = normalized;
       },
       onResult: (result) {
         if (!mounted) return;
@@ -522,6 +609,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
         (msgs) {
           if (!mounted) return;
           String? restoredModel;
+          for (final m in _messages) {
+            m.dispose();
+          }
           setState(() {
             _messages.clear();
             for (final m in msgs) {
@@ -529,7 +619,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               if (rawModel != null &&
                   rawModel.trim().isNotEmpty &&
                   rawModel != 'offline') {
-                restoredModel = rawModel.replaceAll('gemini-', '');
+                restoredModel = _friendlyModelLabel(rawModel);
               }
               _messages.add(
                 _ChatMessage(
@@ -555,6 +645,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     if (_isListening) {
       unawaited(_speechToText.cancel());
       _stopListeningUi();
+    }
+    for (final m in _messages) {
+      m.dispose();
     }
     setState(() {
       _messages.clear();
@@ -687,55 +780,66 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     }
   }
 
-  String _buildAppRagContext() {
+  String _buildAppRagContext(
+    AiChatContextMode mode,
+    Pet? focusPet,
+    List<Pet> allPets,
+  ) {
     final buffer = StringBuffer();
+    if (mode == AiChatContextMode.general) {
+      try {
+        final profile = ref.read(currentUserProfileProvider).valueOrNull;
+        final city = profile?.city;
+        if (city != null && city.trim().isNotEmpty) {
+          buffer.writeln('LOCATION: ${city.trim()}');
+        }
+        final now = DateTime.now().toLocal();
+        buffer.writeln(
+          'LOCAL TIME: ${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        );
+      } catch (_) {}
+      return buffer.toString();
+    }
+
     try {
       final profile = ref.read(currentUserProfileProvider).valueOrNull;
-      final userName = profile?.fullName ?? 'Pet Parent';
-      final userCity = profile?.city ?? 'Not specified';
-      final lat = profile?.latitude;
-      final lng = profile?.longitude;
+      final city = profile?.city ?? 'Not specified';
       final now = DateTime.now().toLocal();
-
-      buffer.writeln('PET OWNER CONTEXT:');
-      buffer.writeln('- Name: $userName');
-      buffer.writeln('- City / Region: $userCity');
-      if (lat != null && lng != null) {
-        buffer.writeln(
-          '- Approx Coordinates: ${lat.toStringAsFixed(2)}, ${lng.toStringAsFixed(2)}',
-        );
-      }
       buffer.writeln(
-        '- Local Time: ${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        'REGION: $city | TIME: ${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
       );
     } catch (_) {}
 
     try {
-      final allPets = ref.read(petsProvider).valueOrNull ?? [];
-      final selectedPet = ref.read(selectedPetProvider);
-      if (allPets.isNotEmpty) {
-        buffer.writeln('\nREGISTERED PETS (${allPets.length}):');
-        for (final p in allPets) {
-          final isSelected = selectedPet?.id == p.id;
+      final targetPets = mode == AiChatContextMode.singlePet && focusPet != null
+          ? <Pet>[focusPet]
+          : allPets;
+      if (targetPets.isNotEmpty) {
+        buffer.writeln(
+          mode == AiChatContextMode.singlePet
+              ? '\nFOCUSED PET:'
+              : '\nHOUSEHOLD PETS (${targetPets.length}):',
+        );
+        for (final p in targetPets) {
           final dobStr = p.dateOfBirth != null
               ? '${p.dateOfBirth!.year}-${p.dateOfBirth!.month.toString().padLeft(2, '0')}-${p.dateOfBirth!.day.toString().padLeft(2, '0')}'
               : 'Unknown';
           buffer.writeln(
-            '- ${isSelected ? '[ACTIVE] ' : ''}${p.name}: ${p.species}, ${p.breed ?? 'Unknown'}, ${p.gender}, DOB: $dobStr, Weight: ${p.weightKg ?? 'N/A'} kg, Health: ${p.healthStatus}',
+            '- ${p.name}: ${p.species}, ${p.breed ?? 'Unknown'}, ${p.gender}, DOB: $dobStr, Weight: ${p.weightKg ?? 'N/A'} kg, Health: ${p.healthStatus}',
           );
         }
-      } else if (selectedPet != null) {
-        buffer.writeln(
-          '\nACTIVE PET: ${selectedPet.name} (${selectedPet.species}, ${selectedPet.breed ?? 'Unknown'}, Weight: ${selectedPet.weightKg ?? 'N/A'} kg)',
-        );
       }
     } catch (_) {}
 
     try {
       final collars = ref.read(registeredCollarsProvider).valueOrNull ?? [];
-      if (collars.isNotEmpty) {
+      final scopedCollars =
+          mode == AiChatContextMode.singlePet && focusPet != null
+          ? collars.where((c) => c.petId == focusPet.id).toList()
+          : collars;
+      if (scopedCollars.isNotEmpty) {
         buffer.writeln('\nSMART COLLARS:');
-        for (final c in collars) {
+        for (final c in scopedCollars) {
           buffer.writeln(
             '- ${c.deviceId}: Battery ${c.batteryPercentage}%, Lost Mode ${c.isLostMode ? 'Active' : 'Normal'}',
           );
@@ -744,21 +848,30 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     } catch (_) {}
 
     try {
-      final healthScans = ref.read(aiHealthScansProvider).valueOrNull ?? [];
-      if (healthScans.isNotEmpty) {
-        buffer.writeln('\nRECENT AI HEALTH SCANS:');
-        for (final s in healthScans.take(3)) {
+      final scans = ref.read(aiHealthScansProvider).valueOrNull ?? [];
+      final scopedScans =
+          mode == AiChatContextMode.singlePet && focusPet != null
+          ? scans.where((s) => s.petId == focusPet.id).toList()
+          : scans;
+      if (scopedScans.isNotEmpty) {
+        buffer.writeln('\nRECENT AI SCANS:');
+        for (final s in scopedScans.take(
+          mode == AiChatContextMode.allPets ? 2 : 3,
+        )) {
           final dateStr = s.createdAt.toIso8601String().split('T').first;
-          final cleanSummary = s.analysisSummary.replaceAll('\n', ' ').trim();
-          final snippet = cleanSummary.length > 120
-              ? '${cleanSummary.substring(0, 120)}...'
-              : cleanSummary;
+          final clean = s.analysisSummary.replaceAll('\n', ' ').trim();
+          final snippet = clean.length > 100
+              ? '${clean.substring(0, 100)}...'
+              : clean;
           buffer.writeln('- $dateStr | ${s.urgencyLevel}: $snippet');
         }
       }
     } catch (_) {}
 
-    return buffer.toString();
+    final full = buffer.toString();
+    if (full.length <= 1400) return full;
+    final cut = full.lastIndexOf('\n', 1400);
+    return full.substring(0, cut > 0 ? cut : 1400);
   }
 
   void _stopGeneration() {
@@ -789,17 +902,16 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       ..urgencyLevel = urgencyLevel
       ..recommendations = recommendations
       ..action = extractedAction
-      ..text = ''
       ..isError = false
       ..isStreaming = true;
+    aiMsg.setText('');
 
     final reduced = AppDurations.prefersReducedMotion(context);
     if (reduced) {
       if (!mounted || epoch != _generationEpoch) return;
+      aiMsg.setText(cleanResponse);
       setState(() {
-        aiMsg
-          ..text = cleanResponse
-          ..isStreaming = false;
+        aiMsg.isStreaming = false;
         _isStreaming = false;
       });
       _scrollToBottom();
@@ -810,23 +922,17 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       setState(() => _isStreaming = true);
     }
 
-    final words = cleanResponse.split(RegExp(r'\s+'));
-    final buffer = StringBuffer();
-    const batchSize = 4;
-
-    for (var i = 0; i < words.length; i += batchSize) {
+    // Preserve EVERY newline, bullet, heading, table row, and code fence verbatim.
+    final offsets = computeStreamEndOffsets(cleanResponse, wordsPerBatch: 4);
+    for (final endOffset in offsets) {
       if (!mounted || epoch != _generationEpoch) return;
-      final end = math.min(i + batchSize, words.length);
-      for (var j = i; j < end; j++) {
-        if (buffer.isNotEmpty) buffer.write(' ');
-        buffer.write(words[j]);
-      }
-      setState(() => aiMsg.text = buffer.toString());
+      aiMsg.setText(cleanResponse.substring(0, endOffset));
       _scrollToBottom();
-      await Future<void>.delayed(const Duration(milliseconds: 32));
+      await Future<void>.delayed(const Duration(milliseconds: 28));
     }
 
     if (mounted && epoch == _generationEpoch) {
+      aiMsg.setText(cleanResponse);
       setState(() {
         aiMsg.isStreaming = false;
         _isStreaming = false;
@@ -892,13 +998,13 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       });
     } else {
       targetAiMsg = _messages[replaceAiIndex]
-        ..text = ''
         ..isError = false
         ..isStreaming = true
         ..urgencyLevel = null
         ..recommendations = const []
         ..action = null
         ..modelLabel = _activeModelShort;
+      targetAiMsg.setText('');
       setState(() => _isSending = true);
     }
 
@@ -906,7 +1012,11 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
     try {
       final repo = ref.read(aiRepositoryProvider);
-      final selectedPet = ref.read(selectedPetProvider);
+      final allPets = ref.read(petsProvider).valueOrNull ?? const <Pet>[];
+      final focusPet = _resolveFocusPet(allPets);
+      final scopedPetId = _contextMode == AiChatContextMode.singlePet
+          ? focusPet?.id
+          : null;
 
       if (hasImages) {
         final imageBase64 = base64Encode(attachedImages.first);
@@ -916,7 +1026,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
         final scanResult = await repo.analyzeSymptoms(
           symptomDescription: visualPrompt,
-          petId: selectedPet?.id,
+          petId: scopedPetId,
           imageBase64: imageBase64,
           preferredModel: _selectedModelKey,
         );
@@ -926,18 +1036,21 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
         await scanResult.fold(
           (failure) async {
+            targetAiMsg.setText(
+              failure.message.isNotEmpty
+                  ? failure.message
+                  : 'Unable to analyze this photo right now. Please check your connection and retry.',
+            );
             setState(() {
               targetAiMsg
                 ..isStreaming = false
                 ..isError = true
                 ..retryPrompt = userText
-                ..retryImages = attachedImages
-                ..text = failure.message.isNotEmpty
-                    ? failure.message
-                    : 'Unable to analyze this photo right now. Please check your connection and retry.';
+                ..retryImages = attachedImages;
             });
           },
           (scan) async {
+            ref.invalidate(aiHealthScansProvider);
             await _streamIntoMessage(
               targetAiMsg,
               scan.analysisSummary,
@@ -955,7 +1068,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
         var convId = _activeConversationId;
         if (convId == null || convId.isEmpty) {
           final convResult = await repo.createConversation(
-            petId: selectedPet?.id,
+            petId: scopedPetId,
             title: userText.length > 36
                 ? '${userText.substring(0, 36)}...'
                 : userText,
@@ -963,15 +1076,16 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           if (!mounted || epoch != _generationEpoch) return;
           final created = convResult.fold((_) => null, (conv) => conv);
           if (created == null) {
+            targetAiMsg.setText(
+              'Could not start a new session. Check your internet connection and tap Retry.',
+            );
             setState(() {
               _isSending = false;
               targetAiMsg
                 ..isStreaming = false
                 ..isError = true
                 ..retryPrompt = userText
-                ..retryImages = const []
-                ..text =
-                    'Could not start a new session. Check your internet connection and tap Retry.';
+                ..retryImages = const [];
             });
             return;
           }
@@ -980,12 +1094,12 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           ref.invalidate(aiConversationsProvider);
         }
 
-        final ragContext = _buildAppRagContext();
+        final ragContext = _buildAppRagContext(_contextMode, focusPet, allPets);
         final result = await repo
             .sendChatMessage(
               conversationId: convId,
               prompt: userText,
-              petId: selectedPet?.id,
+              petId: scopedPetId,
               ragContext: ragContext,
               preferredModel: _selectedModelKey,
               history: historyPayload,
@@ -997,15 +1111,17 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
         await result.fold(
           (failure) async {
+            targetAiMsg.setText(
+              failure.message.isNotEmpty
+                  ? failure.message
+                  : 'Could not reach PetConnect AI. Check your connection and retry.',
+            );
             setState(() {
               targetAiMsg
                 ..isStreaming = false
                 ..isError = true
                 ..retryPrompt = userText
-                ..retryImages = const []
-                ..text = failure.message.isNotEmpty
-                    ? failure.message
-                    : 'Could not reach PetConnect AI. Check your connection and retry.';
+                ..retryImages = const [];
             });
           },
           (aiMsg) async {
@@ -1014,9 +1130,13 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
             if (rawModel != null &&
                 rawModel.trim().isNotEmpty &&
                 rawModel != 'offline') {
-              label = rawModel.replaceAll('gemini-', '');
+              label = _friendlyModelLabel(rawModel);
               setState(() => _activeModelShort = label);
             }
+            final latency = aiMsg.metadata['latency_ms'];
+            final displayLabel = latency is num
+                ? '$label • ${(latency / 1000).toStringAsFixed(1)}s'
+                : label;
             final reply = aiMsg.messageText.trim().isNotEmpty
                 ? aiMsg.messageText.trim()
                 : 'I am ready to help with your pet care questions.';
@@ -1024,13 +1144,16 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               targetAiMsg,
               reply,
               epoch: epoch,
-              modelLabel: label,
+              modelLabel: displayLabel,
             );
           },
         );
       }
     } catch (_) {
       if (!mounted || epoch != _generationEpoch) return;
+      targetAiMsg.setText(
+        'Request timed out or failed unexpectedly. Please check your connection and retry.',
+      );
       setState(() {
         _isSending = false;
         _isStreaming = false;
@@ -1038,9 +1161,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           ..isStreaming = false
           ..isError = true
           ..retryPrompt = userText
-          ..retryImages = attachedImages
-          ..text =
-              'Request timed out or failed unexpectedly. Please check your connection and retry.';
+          ..retryImages = attachedImages;
       });
     } finally {
       if (mounted && epoch == _generationEpoch) {
@@ -1238,8 +1359,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
     );
   }
 
-  void _showPetContextSheet(List<Pet> pets, Pet? selectedPet) {
-    if (pets.isEmpty) return;
+  void _showPetContextSheet(List<Pet> pets, Pet? focusPet) {
     HapticFeedback.selectionClick();
     final scheme = context.colorScheme;
     showModalBottomSheet<void>(
@@ -1247,8 +1367,13 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: scheme.surface,
+          color: scheme.surfaceContainer,
           borderRadius: AppRadius.brBottomSheet,
+          border: Border(
+            top: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+          ),
         ),
         padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
@@ -1256,64 +1381,155 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
           AppSpacing.md,
           ctx.viewPadding.bottom + AppSpacing.md,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant.withValues(alpha: 0.7),
-                  borderRadius: AppRadius.brPill,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    borderRadius: AppRadius.brPill,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Active Pet Context',
-              style: ctx.textTheme.titleMedium?.copyWith(
-                fontWeight: AppTypography.semiBold,
+              const SizedBox(height: 12),
+              Text(
+                'Chat Context',
+                style: ctx.textTheme.titleMedium?.copyWith(
+                  fontWeight: AppTypography.semiBold,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            ...pets.map((p) {
-              final active = p.id == selectedPet?.id;
-              return ListTile(
+              const SizedBox(height: 2),
+              Text(
+                'Only affects this chat — never changes your active dashboard pet.',
+                style: ctx.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
                 shape: const RoundedRectangleBorder(
                   borderRadius: AppRadius.brCard,
                 ),
-                selected: active,
+                selected: _contextMode == AiChatContextMode.general,
                 leading: CircleAvatar(
-                  backgroundColor: active
+                  backgroundColor: _contextMode == AiChatContextMode.general
                       ? scheme.primary
                       : scheme.primaryContainer,
                   child: Icon(
-                    Icons.pets_rounded,
+                    Icons.public_rounded,
                     size: 18,
-                    color: active
+                    color: _contextMode == AiChatContextMode.general
                         ? scheme.onPrimary
                         : scheme.onPrimaryContainer,
                   ),
                 ),
-                title: Text(
-                  p.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                title: const Text(
+                  'General (Common)',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: Text(
-                  '${p.species}${p.breed != null ? ' • ${p.breed}' : ''}${p.weightKg != null ? ' • ${p.weightKg} kg' : ''}',
+                subtitle: const Text(
+                  'Open pet-care & general Q&A without locking one pet',
                 ),
-                trailing: active
+                trailing: _contextMode == AiChatContextMode.general
                     ? Icon(Icons.check_rounded, color: scheme.primary)
                     : null,
                 onTap: () {
-                  ref.read(selectedPetIdProvider.notifier).state = p.id;
+                  unawaited(_setChatContext(AiChatContextMode.general));
                   Navigator.pop(ctx);
                 },
-              );
-            }),
-          ],
+              ),
+              if (pets.isNotEmpty) ...[
+                ListTile(
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.brCard,
+                  ),
+                  selected: _contextMode == AiChatContextMode.allPets,
+                  leading: CircleAvatar(
+                    backgroundColor: _contextMode == AiChatContextMode.allPets
+                        ? scheme.primary
+                        : scheme.secondaryContainer,
+                    child: Icon(
+                      Icons.diversity_2_rounded,
+                      size: 18,
+                      color: _contextMode == AiChatContextMode.allPets
+                          ? scheme.onPrimary
+                          : scheme.onSecondaryContainer,
+                    ),
+                  ),
+                  title: Text(
+                    'All Pets (${pets.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(pets.map((p) => p.name).join(', ')),
+                  trailing: _contextMode == AiChatContextMode.allPets
+                      ? Icon(Icons.check_rounded, color: scheme.primary)
+                      : null,
+                  onTap: () {
+                    unawaited(_setChatContext(AiChatContextMode.allPets));
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
+                  child: Text(
+                    'SPECIFIC PET',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                ...pets.map((p) {
+                  final active =
+                      _contextMode == AiChatContextMode.singlePet &&
+                      p.id == focusPet?.id;
+                  return ListTile(
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.brCard,
+                    ),
+                    selected: active,
+                    leading: CircleAvatar(
+                      backgroundColor: active
+                          ? scheme.primary
+                          : scheme.primaryContainer,
+                      child: Icon(
+                        Icons.pets_rounded,
+                        size: 18,
+                        color: active
+                            ? scheme.onPrimary
+                            : scheme.onPrimaryContainer,
+                      ),
+                    ),
+                    title: Text(
+                      p.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${p.species}${p.breed != null ? ' • ${p.breed}' : ''}${p.weightKg != null ? ' • ${p.weightKg} kg' : ''}',
+                    ),
+                    trailing: active
+                        ? Icon(Icons.check_rounded, color: scheme.primary)
+                        : null,
+                    onTap: () {
+                      unawaited(
+                        _setChatContext(
+                          AiChatContextMode.singlePet,
+                          petId: p.id,
+                        ),
+                      );
+                      Navigator.pop(ctx);
+                    },
+                  );
+                }),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -1352,9 +1568,10 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final selectedPet = ref.watch(selectedPetProvider);
     final pets = ref.watch(petsProvider).valueOrNull ?? const <Pet>[];
+    final focusPet = _resolveFocusPet(pets);
     final conversationsAsync = ref.watch(aiConversationsProvider);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       drawer: _ConversationHistoryDrawer(
@@ -1508,7 +1725,9 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               children: [
                 _messages.isEmpty
                     ? _EmptyChatCanvas(
-                        petName: selectedPet?.name,
+                        contextMode: _contextMode,
+                        petCount: pets.length,
+                        petName: focusPet?.name,
                         cards: _starterCards,
                         onPickPrompt: (p) => unawaited(_sendPrompt(p)),
                       )
@@ -1532,6 +1751,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                                         onTapImage: _openPhotoLightbox,
                                       )
                                     : _AiEditorialTurn(
+                                        textListenable: m.liveText,
                                         text: m.text,
                                         modelLabel: m.modelLabel,
                                         urgencyLevel: m.urgencyLevel,
@@ -1625,7 +1845,12 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 740),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    4,
+                    12,
+                    keyboardOpen ? 6 : 10,
+                  ),
                   child: _FloatingComposerDock(
                     controller: _composer,
                     focusNode: _composerFocus,
@@ -1633,13 +1858,16 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                     isListening: _isListening,
                     isBusy: _isSending || _isStreaming,
                     hasText: _hasText,
+                    charCount: _composerCharCount,
                     pendingImages: _pendingImages,
                     localeLabel: _localeShortLabel,
-                    soundLevel: _soundLevel,
-                    listenSeconds: _listenSeconds,
-                    activePet: selectedPet,
-                    hasMultiplePets: pets.length > 1,
-                    onTapPetChip: () => _showPetContextSheet(pets, selectedPet),
+                    soundLevelListenable: _soundLevelNotifier,
+                    listenSecondsListenable: _listenSecondsNotifier,
+                    contextMode: _contextMode,
+                    petCount: pets.length,
+                    activePet: focusPet,
+                    onTapPetChip: () => _showPetContextSheet(pets, focusPet),
+                    onClearText: () => _composer.clear(),
                     onAttach: _pickImage,
                     onRemoveImage: (i) =>
                         setState(() => _pendingImages.removeAt(i)),
@@ -1665,11 +1893,15 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
 
 class _EmptyChatCanvas extends StatelessWidget {
   const _EmptyChatCanvas({
+    required this.contextMode,
+    required this.petCount,
     required this.petName,
     required this.cards,
     required this.onPickPrompt,
   });
 
+  final AiChatContextMode contextMode;
+  final int petCount;
   final String? petName;
   final List<_StarterCardSpec> cards;
   final ValueChanged<String> onPickPrompt;
@@ -1678,9 +1910,17 @@ class _EmptyChatCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final heading = (petName != null && petName!.trim().isNotEmpty)
-        ? 'How can I care for ${petName!.trim()}?'
-        : 'How can I help your pet today?';
+    final heading = switch (contextMode) {
+      AiChatContextMode.general => 'How can I help today?',
+      AiChatContextMode.allPets =>
+        petCount > 0
+            ? 'How can I help your $petCount pets?'
+            : 'How can I help your pets today?',
+      AiChatContextMode.singlePet =>
+        (petName != null && petName!.trim().isNotEmpty)
+            ? 'How can I care for ${petName!.trim()}?'
+            : 'How can I help your pet today?',
+    };
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1830,13 +2070,16 @@ class _FloatingComposerDock extends StatelessWidget {
     required this.isListening,
     required this.isBusy,
     required this.hasText,
+    required this.charCount,
     required this.pendingImages,
     required this.localeLabel,
-    required this.soundLevel,
-    required this.listenSeconds,
+    required this.soundLevelListenable,
+    required this.listenSecondsListenable,
+    required this.contextMode,
+    required this.petCount,
     required this.activePet,
-    required this.hasMultiplePets,
     required this.onTapPetChip,
+    required this.onClearText,
     required this.onAttach,
     required this.onRemoveImage,
     required this.onTapImage,
@@ -1855,13 +2098,16 @@ class _FloatingComposerDock extends StatelessWidget {
   final bool isListening;
   final bool isBusy;
   final bool hasText;
+  final int charCount;
   final List<Uint8List> pendingImages;
   final String localeLabel;
-  final double soundLevel;
-  final int listenSeconds;
+  final ValueNotifier<double> soundLevelListenable;
+  final ValueNotifier<int> listenSecondsListenable;
+  final AiChatContextMode contextMode;
+  final int petCount;
   final Pet? activePet;
-  final bool hasMultiplePets;
   final VoidCallback onTapPetChip;
+  final VoidCallback onClearText;
   final VoidCallback onAttach;
   final ValueChanged<int> onRemoveImage;
   final ValueChanged<Uint8List> onTapImage;
@@ -1881,46 +2127,73 @@ class _FloatingComposerDock extends StatelessWidget {
     final borderColor = isListening
         ? scheme.primary.withValues(alpha: 0.72)
         : (isFocused
-              ? scheme.primary.withValues(alpha: 0.48)
-              : scheme.outlineVariant.withValues(alpha: isDark ? 0.52 : 0.65));
+              ? scheme.primary.withValues(alpha: 0.55)
+              : scheme.outlineVariant.withValues(alpha: isDark ? 0.60 : 0.72));
+    final (IconData chipIcon, String chipLabel) = switch (contextMode) {
+      AiChatContextMode.general => (Icons.public_rounded, 'General'),
+      AiChatContextMode.allPets => (
+        Icons.diversity_2_rounded,
+        petCount > 0 ? 'All Pets ($petCount)' : 'All Pets',
+      ),
+      AiChatContextMode.singlePet => (
+        Icons.pets_rounded,
+        activePet != null ? activePet!.name : 'General',
+      ),
+    };
+    final hintText = pendingImages.isNotEmpty
+        ? 'Describe symptoms or duration...'
+        : switch (contextMode) {
+            AiChatContextMode.general =>
+              'Ask anything about pet care, diet, or health...',
+            AiChatContextMode.allPets =>
+              petCount > 0
+                  ? 'Ask across all $petCount pets...'
+                  : 'Ask about your pets...',
+            AiChatContextMode.singlePet =>
+              activePet != null
+                  ? 'Ask about ${activePet!.name}...'
+                  : 'Ask about symptoms, diet, care...',
+          };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Subtle Active Pet Context Pill tucked above composer
-        if (activePet != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 6, bottom: 6),
-            child: Material(
-              color: scheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadius.brPill,
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.48),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: hasMultiplePets ? onTapPetChip : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+        // Always-tappable Chat Context Chip tucked above composer
+        Padding(
+          padding: const EdgeInsets.only(left: 6, bottom: 7),
+          child: Row(
+            children: [
+              Material(
+                color: isDark
+                    ? scheme.surfaceContainer
+                    : scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.brPill,
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.pets_rounded, size: 13, color: scheme.primary),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Context: ${activePet!.name}',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          fontWeight: AppTypography.semiBold,
-                          color: scheme.onSurfaceVariant,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTapPetChip,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(chipIcon, size: 13.5, color: scheme.primary),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Context: $chipLabel',
+                          style: context.textTheme.labelSmall?.copyWith(
+                            fontWeight: AppTypography.semiBold,
+                            color: scheme.onSurface,
+                          ),
                         ),
-                      ),
-                      if (hasMultiplePets) ...[
                         const SizedBox(width: 2),
                         Icon(
                           Icons.unfold_more_rounded,
@@ -1928,33 +2201,50 @@ class _FloatingComposerDock extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              const Spacer(),
+              if (charCount >= 3000)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    '$charCount / 4000',
+                    style: AppTypography.mono(
+                      fontSize: 10,
+                      color: charCount > 4000
+                          ? scheme.error
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
           ),
+        ),
 
         // Main Two-Tier Floating Pill Surface
         AnimatedContainer(
           duration: AppDurations.short4,
           curve: AppDurations.standard,
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
+            color: isDark
+                ? scheme.surfaceContainer
+                : scheme.surfaceContainerLowest,
             borderRadius: AppRadius.brSection,
             border: Border.all(
               color: borderColor,
-              width: isListening ? 1.4 : 1.0,
+              width: isListening ? 1.5 : 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.065),
+                color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.065),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
           child: AnimatedSize(
             duration: AppDurations.short4,
             curve: AppDurations.standard,
@@ -2044,8 +2334,8 @@ class _FloatingComposerDock extends StatelessWidget {
                       ? _VoiceRecordingDock(
                           key: const ValueKey('voice_dock'),
                           controller: controller,
-                          soundLevel: soundLevel,
-                          listenSeconds: listenSeconds,
+                          soundLevelListenable: soundLevelListenable,
+                          listenSecondsListenable: listenSecondsListenable,
                           localeLabel: localeLabel,
                           onCancel: onCancelVoice,
                           onConfirm: onConfirmVoice,
@@ -2056,41 +2346,87 @@ class _FloatingComposerDock extends StatelessWidget {
                           key: const ValueKey('text_composer'),
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Tier 1: Multiline Editorial Text Field
-                            TextField(
-                              controller: controller,
-                              focusNode: focusNode,
-                              minLines: 1,
-                              maxLines: 5,
-                              keyboardType: TextInputType.multiline,
-                              textCapitalization: TextCapitalization.sentences,
-                              textInputAction: TextInputAction.newline,
-                              style: context.textTheme.bodyMedium?.copyWith(
-                                fontSize: 15,
-                                height: 1.4,
-                                color: scheme.onSurface,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: pendingImages.isNotEmpty
-                                    ? 'Describe symptoms or duration...'
-                                    : (activePet != null
-                                          ? 'Ask about ${activePet!.name}...'
-                                          : 'Ask about symptoms, diet, care...'),
-                                hintStyle: TextStyle(
-                                  color: scheme.onSurfaceVariant.withValues(
-                                    alpha: 0.78,
+                            // Tier 1: Spacious borderless multiline field (Enter sends on desktop)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Focus(
+                                    onKeyEvent: (_, event) {
+                                      if (event is KeyDownEvent &&
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.enter &&
+                                          !HardwareKeyboard
+                                              .instance
+                                              .isShiftPressed &&
+                                          MediaQuery.sizeOf(context).width >=
+                                              900 &&
+                                          canSend &&
+                                          !isBusy) {
+                                        onSend();
+                                        return KeyEventResult.handled;
+                                      }
+                                      return KeyEventResult.ignored;
+                                    },
+                                    child: TextField(
+                                      controller: controller,
+                                      focusNode: focusNode,
+                                      minLines: 2,
+                                      maxLines: 6,
+                                      keyboardType: TextInputType.multiline,
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      textInputAction: TextInputAction.newline,
+                                      style: context.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontSize: 15,
+                                            height: 1.45,
+                                            color: scheme.onSurface,
+                                          ),
+                                      decoration: InputDecoration(
+                                        hintText: hintText,
+                                        hintStyle: TextStyle(
+                                          color: scheme.onSurfaceVariant
+                                              .withValues(alpha: 0.78),
+                                          fontSize: 15,
+                                        ),
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        focusedErrorBorder: InputBorder.none,
+                                        isCollapsed: true,
+                                        contentPadding:
+                                            const EdgeInsets.fromLTRB(
+                                              4,
+                                              6,
+                                              4,
+                                              12,
+                                            ),
+                                      ),
+                                    ),
                                   ),
-                                  fontSize: 15,
                                 ),
-                                border: InputBorder.none,
-                                isCollapsed: true,
-                                contentPadding: const EdgeInsets.fromLTRB(
-                                  6,
-                                  6,
-                                  6,
-                                  10,
-                                ),
-                              ),
+                                if (hasText)
+                                  Tooltip(
+                                    message: 'Clear text',
+                                    child: InkWell(
+                                      onTap: onClearText,
+                                      borderRadius: AppRadius.brPill,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
 
                             // Tier 2: Calm Utility + Voice + Send/Stop Bar
@@ -2244,14 +2580,15 @@ class _DockIconButton extends StatelessWidget {
 }
 
 /// Elevated live voice recording surface inside the floating composer pill:
-/// live transcript preview, 7-bar harmonic waveform equalizer, elapsed mono
-/// timer, Cancel (restores prior text), Done (keeps transcript), and Send.
-class _VoiceRecordingDock extends StatelessWidget {
+/// live transcript preview, smooth 60fps 7-bar waveform driven by
+/// `ValueListenable` (zero parent rebuilds), elapsed mono timer, Cancel, Done,
+/// and Send.
+class _VoiceRecordingDock extends StatefulWidget {
   const _VoiceRecordingDock({
     super.key,
     required this.controller,
-    required this.soundLevel,
-    required this.listenSeconds,
+    required this.soundLevelListenable,
+    required this.listenSecondsListenable,
     required this.localeLabel,
     required this.onCancel,
     required this.onConfirm,
@@ -2260,13 +2597,46 @@ class _VoiceRecordingDock extends StatelessWidget {
   });
 
   final TextEditingController controller;
-  final double soundLevel;
-  final int listenSeconds;
+  final ValueNotifier<double> soundLevelListenable;
+  final ValueNotifier<int> listenSecondsListenable;
   final String localeLabel;
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
   final VoidCallback onSend;
   final VoidCallback onCycleLocale;
+
+  @override
+  State<_VoiceRecordingDock> createState() => _VoiceRecordingDockState();
+}
+
+class _VoiceRecordingDockState extends State<_VoiceRecordingDock>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _waveCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _waveCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppDurations.prefersReducedMotion(context)) {
+      _waveCtrl.stop();
+    } else if (!_waveCtrl.isAnimating) {
+      _waveCtrl.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _waveCtrl.dispose();
+    super.dispose();
+  }
 
   String _formatDuration(int totalSeconds) {
     final mins = totalSeconds ~/ 60;
@@ -2285,17 +2655,17 @@ class _VoiceRecordingDock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
+          valueListenable: widget.controller,
           builder: (context, value, _) {
             final text = value.text.trim();
             return Container(
-              constraints: const BoxConstraints(minHeight: 36, maxHeight: 84),
+              constraints: const BoxConstraints(minHeight: 46, maxHeight: 96),
               padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
               child: SingleChildScrollView(
                 reverse: true,
                 child: Text(
                   text.isEmpty
-                      ? (localeLabel == 'മലയാളം'
+                      ? (widget.localeLabel == 'മലയാളം'
                             ? 'കേൾക്കുന്നു… മലയാളത്തിൽ സംസാരിക്കുക'
                             : 'Listening… speak naturally')
                       : text,
@@ -2316,7 +2686,6 @@ class _VoiceRecordingDock extends StatelessWidget {
         ),
         Row(
           children: [
-            // Cancel (discards live capture and restores previous draft)
             Tooltip(
               message: 'Cancel recording',
               child: Material(
@@ -2324,7 +2693,7 @@ class _VoiceRecordingDock extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: onCancel,
+                  onTap: widget.onCancel,
                   child: SizedBox(
                     width: 36,
                     height: 36,
@@ -2338,8 +2707,6 @@ class _VoiceRecordingDock extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-
-            // Live Equalizer + Timer Pill
             Expanded(
               child: Container(
                 height: 36,
@@ -2351,48 +2718,56 @@ class _VoiceRecordingDock extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Harmonic waveform bars
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: List.generate(weights.length, (i) {
+                    AnimatedBuilder(
+                      animation: Listenable.merge([
+                        _waveCtrl,
+                        widget.soundLevelListenable,
+                      ]),
+                      builder: (context, _) {
                         final level = reduced
                             ? 0.55
-                            : soundLevel.clamp(0.15, 1.0);
-                        final wave = reduced
-                            ? 1.0
-                            : (0.75 +
-                                  0.25 *
-                                      math.sin(
-                                        (listenSeconds * 3.1) + (i * 1.1),
-                                      ));
-                        final h = (6.0 + 18.0 * level * weights[i] * wave)
-                            .clamp(5.0, 22.0);
-                        return AnimatedContainer(
-                          duration: reduced
-                              ? Duration.zero
-                              : const Duration(milliseconds: 110),
-                          width: 3,
-                          height: h,
-                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: AppRadius.brPill,
-                          ),
+                            : widget.soundLevelListenable.value.clamp(
+                                0.18,
+                                1.0,
+                              );
+                        final phase = _waveCtrl.value * math.pi * 2;
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.generate(weights.length, (i) {
+                            final wave = reduced
+                                ? 1.0
+                                : (0.62 + 0.38 * math.sin(phase + (i * 0.95)));
+                            final h = (5.0 + 18.0 * level * weights[i] * wave)
+                                .clamp(5.0, 22.0);
+                            return Container(
+                              width: 3,
+                              height: h,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                borderRadius: AppRadius.brPill,
+                              ),
+                            );
+                          }),
                         );
-                      }),
+                      },
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      _formatDuration(listenSeconds),
-                      style: AppTypography.mono(
-                        fontSize: 11.5,
-                        color: scheme.onPrimaryContainer,
+                    ValueListenableBuilder<int>(
+                      valueListenable: widget.listenSecondsListenable,
+                      builder: (_, secs, __) => Text(
+                        _formatDuration(secs),
+                        style: AppTypography.mono(
+                          fontSize: 11.5,
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     InkWell(
-                      onTap: onCycleLocale,
+                      onTap: widget.onCycleLocale,
                       borderRadius: AppRadius.brSm,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -2400,7 +2775,9 @@ class _VoiceRecordingDock extends StatelessWidget {
                           vertical: 2,
                         ),
                         child: Text(
-                          localeLabel == 'മലയാളം' ? 'ML' : localeLabel,
+                          widget.localeLabel == 'മലയാളം'
+                              ? 'ML'
+                              : widget.localeLabel,
                           style: AppTypography.mono(
                             fontSize: 9.5,
                             color: scheme.primary,
@@ -2413,8 +2790,6 @@ class _VoiceRecordingDock extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-
-            // Keep transcript without sending
             Tooltip(
               message: 'Done speaking',
               child: Material(
@@ -2422,7 +2797,7 @@ class _VoiceRecordingDock extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: onConfirm,
+                  onTap: widget.onConfirm,
                   child: SizedBox(
                     width: 36,
                     height: 36,
@@ -2436,8 +2811,6 @@ class _VoiceRecordingDock extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-
-            // Stop & Send right away
             Tooltip(
               message: 'Send voice message',
               child: Material(
@@ -2445,7 +2818,7 @@ class _VoiceRecordingDock extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: onSend,
+                  onTap: widget.onSend,
                   child: SizedBox(
                     width: 38,
                     height: 38,
@@ -2540,6 +2913,7 @@ class _UserPill extends StatelessWidget {
 
 class _AiEditorialTurn extends StatefulWidget {
   const _AiEditorialTurn({
+    required this.textListenable,
     required this.text,
     this.modelLabel,
     this.urgencyLevel,
@@ -2553,6 +2927,7 @@ class _AiEditorialTurn extends StatefulWidget {
     this.onExecuteAction,
   });
 
+  final ValueNotifier<String> textListenable;
   final String text;
   final String? modelLabel;
   final String? urgencyLevel;
@@ -2689,13 +3064,33 @@ class _AiEditorialTurnState extends State<_AiEditorialTurn> {
           const SizedBox(height: 10),
         ],
 
-        // Waiting Skeleton Shimmer OR Editorial Prose
-        if (widget.isWaiting)
-          const _ThinkingSkeleton()
-        else
-          _RichMarkdownView(
-            text: widget.isStreaming ? '${widget.text} ▍' : widget.text,
-          ),
+        // Waiting Skeleton Shimmer OR Live Newline-Preserving Editorial Prose
+        ValueListenableBuilder<String>(
+          valueListenable: widget.textListenable,
+          builder: (context, liveText, _) {
+            if (widget.isWaiting && liveText.isEmpty) {
+              return const _ThinkingSkeleton();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _RichMarkdownView(text: liveText),
+                if (widget.isStreaming)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
 
         // Clinical Recommendations inside AiGradientBorderCard
         if (!widget.isStreaming && widget.recommendations.isNotEmpty) ...[
@@ -3319,16 +3714,35 @@ class _RichMarkdownView extends StatelessWidget {
         continue;
       }
 
+      // Horizontal rule (`---`, `***`, `___`)
+      if (RegExp(r'^(\-{3,}|\*{3,}|_{3,})$').hasMatch(trimmed)) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
       // Markdown table detection (`| a | b |` followed by `| --- | --- |`)
-      if (trimmed.startsWith('|') &&
+      if (trimmed.contains('|') &&
           i + 1 < lines.length &&
           RegExp(r'^\|?[\s:\-\|]+\|?$').hasMatch(lines[i + 1].trim()) &&
-          lines[i + 1].contains('-')) {
+          lines[i + 1].contains('-') &&
+          lines[i + 1].contains('|')) {
         final tableRows = <List<String>>[];
         tableRows.add(_parseTableRow(trimmed));
         i += 2; // Skip separator row
-        while (i < lines.length && lines[i].trim().startsWith('|')) {
-          tableRows.add(_parseTableRow(lines[i].trim()));
+        while (i < lines.length && lines[i].trim().contains('|')) {
+          final rowLine = lines[i].trim();
+          if (rowLine.isEmpty) break;
+          tableRows.add(_parseTableRow(rowLine));
           i++;
         }
         widgets.add(_buildMarkdownTable(context, tableRows));
@@ -3345,42 +3759,44 @@ class _RichMarkdownView extends StatelessWidget {
         continue;
       }
 
-      // Blockquote (> ...)
-      if (trimmed.startsWith('> ')) {
-        final quoteText = trimmed.substring(2).trim();
-        widgets.add(
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-            decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: scheme.primary, width: 3)),
-              color: scheme.primaryContainer.withValues(alpha: 0.22),
-              borderRadius: const BorderRadius.horizontal(
-                right: Radius.circular(8),
+      // Multi-line grouped blockquote (`> ...` or `>...`)
+      if (trimmed.startsWith('>')) {
+        final quoteLines = <String>[];
+        while (i < lines.length && lines[i].trim().startsWith('>')) {
+          final q = lines[i].trim().substring(1).trim();
+          if (q.isNotEmpty) quoteLines.add(q);
+          i++;
+        }
+        if (quoteLines.isNotEmpty) {
+          widgets.add(
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 9),
+              padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: scheme.primary, width: 3),
+                ),
+                color: scheme.primaryContainer.withValues(alpha: 0.22),
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(8),
+                ),
+              ),
+              child: _FormattedInlineText(
+                rawText: quoteLines.join('\n'),
+                italicDefault: true,
               ),
             ),
-            child: _FormattedInlineText(
-              rawText: quoteText,
-              italicDefault: true,
-            ),
-          ),
-        );
-        i++;
+          );
+        }
         continue;
       }
 
-      // Standalone bold line (`**Key Takeaway**` or `**Next Steps:**`)
-      if (trimmed.startsWith('**') &&
-          trimmed.endsWith('**') &&
-          trimmed.length >= 4 &&
-          trimmed.length < 88 &&
-          !trimmed.substring(2, trimmed.length - 2).contains('**')) {
+      // Standalone bold line (`**Key Takeaway**` or `**Next Steps:**` or `**Heading**:`)
+      final boldHeading = RegExp(r'^\*\*([^*]+)\*\*:?\s*$').firstMatch(trimmed);
+      if (boldHeading != null && trimmed.length < 90) {
         widgets.add(
-          _buildHeader(
-            context,
-            trimmed.substring(2, trimmed.length - 2),
-            isMajor: true,
-          ),
+          _buildHeader(context, boldHeading.group(1)!, isMajor: true),
         );
         i++;
         continue;
@@ -3389,11 +3805,15 @@ class _RichMarkdownView extends StatelessWidget {
       // Numbered list item (`1. **Dose:** give twice daily` stays a list!)
       final numMatch = RegExp(r'^(\d+)[\.\)]\s+(.*)$').firstMatch(trimmed);
       if (numMatch != null) {
+        final indent = line.length - line.trimLeft().length;
         final numPrefix = '${numMatch.group(1)}.';
         final itemText = numMatch.group(2) ?? '';
         widgets.add(
           Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 7),
+            padding: EdgeInsets.only(
+              left: 2.0 + (indent >= 2 ? 16.0 : 0.0),
+              bottom: 7,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -3418,23 +3838,28 @@ class _RichMarkdownView extends StatelessWidget {
         continue;
       }
 
-      // Bullet list item (`- `, `* `, `• `)
+      // Bullet list item (`- `, `* `, `• `) with nested indentation support
       if (trimmed.startsWith('• ') ||
           trimmed.startsWith('* ') ||
           trimmed.startsWith('- ')) {
+        final indent = line.length - line.trimLeft().length;
+        final isNested = indent >= 2;
         final itemText = trimmed.substring(2);
         widgets.add(
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 7),
+            padding: EdgeInsets.only(left: isNested ? 22 : 4, bottom: 7),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   margin: const EdgeInsets.only(top: 9, right: 10),
-                  width: 5,
-                  height: 5,
+                  width: isNested ? 4.5 : 5,
+                  height: isNested ? 4.5 : 5,
                   decoration: BoxDecoration(
-                    color: scheme.primary,
+                    color: isNested ? Colors.transparent : scheme.primary,
+                    border: isNested
+                        ? Border.all(color: scheme.primary, width: 1.2)
+                        : null,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -3518,15 +3943,10 @@ class _RichMarkdownView extends StatelessWidget {
                     horizontal: 12,
                     vertical: 8,
                   ),
-                  child: Text(
-                    cell.replaceAll('**', ''),
-                    style: context.textTheme.bodySmall?.copyWith(
-                      fontWeight: isHeader
-                          ? AppTypography.bold
-                          : AppTypography.regular,
-                      color: scheme.onSurface,
-                      fontSize: 13,
-                    ),
+                  child: _FormattedInlineText(
+                    rawText: cell,
+                    fontSize: 13,
+                    boldDefault: isHeader,
                   ),
                 );
               }),
@@ -3671,44 +4091,69 @@ class _FormattedInlineText extends StatefulWidget {
   const _FormattedInlineText({
     required this.rawText,
     this.italicDefault = false,
+    this.boldDefault = false,
+    this.fontSize = 15,
   });
 
   final String rawText;
   final bool italicDefault;
+  final bool boldDefault;
+  final double fontSize;
 
   @override
   State<_FormattedInlineText> createState() => _FormattedInlineTextState();
 }
 
 class _FormattedInlineTextState extends State<_FormattedInlineText> {
-  final List<TapGestureRecognizer> _recognizers = [];
+  final Map<String, TapGestureRecognizer> _recognizers = {};
+
+  TapGestureRecognizer _recognizerFor(String url) {
+    return _recognizers.putIfAbsent(
+      url,
+      () => TapGestureRecognizer()
+        ..onTap = () {
+          ExternalActions.openUrl(url);
+        },
+    );
+  }
+
+  void _disposeRecognizers() {
+    for (final r in _recognizers.values) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FormattedInlineText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rawText != widget.rawText) {
+      _disposeRecognizers();
+    }
+  }
 
   @override
   void dispose() {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
+    _disposeRecognizers();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
-    _recognizers.clear();
-
     final scheme = context.colorScheme;
     final baseStyle = TextStyle(
       color: scheme.onSurface,
-      fontSize: 15,
-      height: 1.58,
+      fontSize: widget.fontSize,
+      height: 1.56,
+      fontWeight: widget.boldDefault ? FontWeight.w700 : FontWeight.w400,
       fontStyle: widget.italicDefault ? FontStyle.italic : FontStyle.normal,
     );
 
     final spans = <InlineSpan>[];
+    // Supports markdown links, bare URLs, inline code, ***bold-italic***,
+    // **bold**, __bold__, ~~strike~~, and word-bounded *italic* (math safe!).
     final pattern = RegExp(
-      r'(\[[^\]]+\]\(https?://[^\s\)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)',
+      r'(\\.)|(\[[^\]]+\]\(https?://[^\s\)]+\))|(https?://[^\s\)\],]+)|(`[^`]+`)|(\*\*\*[^*\n]+\*\*\*)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(~~[^~\n]+~~)|((?<!\w|\*)\*(?!\s)[^*\n]+?(?<!\s)\*(?!\w|\*))',
     );
     var lastIndex = 0;
 
@@ -3716,31 +4161,26 @@ class _FormattedInlineTextState extends State<_FormattedInlineText> {
       if (match.start > lastIndex) {
         spans.add(
           TextSpan(
-            text: widget.rawText
-                .substring(lastIndex, match.start)
-                .replaceAll('**', ''),
+            text: widget.rawText.substring(lastIndex, match.start),
             style: baseStyle,
           ),
         );
       }
 
       final token = match.group(0)!;
-      if (token.startsWith('[')) {
+      if (match.group(1) != null) {
+        spans.add(TextSpan(text: token.substring(1), style: baseStyle));
+      } else if (match.group(2) != null) {
         final linkMatch = RegExp(
           r'^\[([^\]]+)\]\((https?://[^\s\)]+)\)$',
         ).firstMatch(token);
         if (linkMatch != null) {
           final label = linkMatch.group(1)!;
           final url = linkMatch.group(2)!;
-          final recognizer = TapGestureRecognizer()
-            ..onTap = () {
-              ExternalActions.openUrl(url);
-            };
-          _recognizers.add(recognizer);
           spans.add(
             TextSpan(
               text: label,
-              recognizer: recognizer,
+              recognizer: _recognizerFor(url),
               style: baseStyle.copyWith(
                 color: scheme.primary,
                 decoration: TextDecoration.underline,
@@ -3751,18 +4191,18 @@ class _FormattedInlineTextState extends State<_FormattedInlineText> {
         } else {
           spans.add(TextSpan(text: token, style: baseStyle));
         }
-      } else if (token.startsWith('**') &&
-          token.endsWith('**') &&
-          token.length >= 4) {
+      } else if (match.group(3) != null) {
         spans.add(
           TextSpan(
-            text: token.substring(2, token.length - 2).replaceAll('**', ''),
-            style: baseStyle.copyWith(fontWeight: FontWeight.w700),
+            text: token,
+            recognizer: _recognizerFor(token),
+            style: baseStyle.copyWith(
+              color: scheme.primary,
+              decoration: TextDecoration.underline,
+            ),
           ),
         );
-      } else if (token.startsWith('`') &&
-          token.endsWith('`') &&
-          token.length >= 2) {
+      } else if (match.group(4) != null) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
@@ -3776,16 +4216,41 @@ class _FormattedInlineTextState extends State<_FormattedInlineText> {
               child: Text(
                 token.substring(1, token.length - 1),
                 style: AppTypography.mono(
-                  fontSize: 12.5,
+                  fontSize: math.max(11, widget.fontSize - 2.5),
                   color: scheme.primary,
                 ),
               ),
             ),
           ),
         );
-      } else if (token.startsWith('*') &&
-          token.endsWith('*') &&
-          token.length >= 2) {
+      } else if (match.group(5) != null) {
+        spans.add(
+          TextSpan(
+            text: token.substring(3, token.length - 3),
+            style: baseStyle.copyWith(
+              fontWeight: FontWeight.w700,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        );
+      } else if (match.group(6) != null || match.group(7) != null) {
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: baseStyle.copyWith(fontWeight: FontWeight.w700),
+          ),
+        );
+      } else if (match.group(8) != null) {
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: baseStyle.copyWith(
+              decoration: TextDecoration.lineThrough,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        );
+      } else if (match.group(9) != null) {
         spans.add(
           TextSpan(
             text: token.substring(1, token.length - 1),
@@ -3798,10 +4263,7 @@ class _FormattedInlineTextState extends State<_FormattedInlineText> {
 
     if (lastIndex < widget.rawText.length) {
       spans.add(
-        TextSpan(
-          text: widget.rawText.substring(lastIndex).replaceAll('**', ''),
-          style: baseStyle,
-        ),
+        TextSpan(text: widget.rawText.substring(lastIndex), style: baseStyle),
       );
     }
 

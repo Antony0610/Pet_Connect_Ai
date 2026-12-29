@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:petconnect_ai/core/theme/portal_theme.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_breakpoints.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
@@ -12,6 +11,7 @@ import 'package:petconnect_ai/features/auth/presentation/providers/auth_provider
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/collar_widgets.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_bottom_nav_bar.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_portal_shell.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_scaffold.dart';
 import 'package:petconnect_ai/features/smart_collar/domain/entities/collar_device.dart';
 import 'package:petconnect_ai/features/smart_collar/presentation/providers/smart_collar_providers.dart';
@@ -36,6 +36,7 @@ class SmartCollarDashboardScreen extends StatelessWidget {
 
     return OwnerScaffold(
       currentTab: OwnerTab.collar,
+      extendBodyBehindAppBar: false,
       appBar: collarAppBar(
         context,
         title: 'Smart Collar',
@@ -43,7 +44,7 @@ class SmartCollarDashboardScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.settings_rounded),
             tooltip: 'Collar settings',
-            onPressed: () => context.goNamed(RouteNames.ownerCollarSettings),
+            onPressed: () => context.pushNamed(RouteNames.ownerCollarSettings),
           ),
         ],
       ),
@@ -56,7 +57,7 @@ class SmartCollarDashboardScreen extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 margin,
-                context.viewPadding.top + 64 + AppSpacing.md,
+                AppSpacing.md,
                 margin,
                 AppSpacing.bottomNavScrollInset(context),
               ),
@@ -123,8 +124,13 @@ class _CollarPetSwitcher extends ConsumerWidget {
                   padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: FilterChip(
                     avatar: CircleAvatar(
-                      backgroundImage: (pet.imageUrl != null && pet.imageUrl!.isNotEmpty)
-                          ? NetworkImage(pet.imageUrl!)
+                      backgroundImage:
+                          (pet.imageUrl != null && pet.imageUrl!.isNotEmpty)
+                          ? cachedNetworkImageProvider(
+                              pet.imageUrl!,
+                              maxWidth: 96,
+                              maxHeight: 96,
+                            )
                           : null,
                       child: (pet.imageUrl == null || pet.imageUrl!.isEmpty)
                           ? const Icon(Icons.pets, size: 14)
@@ -159,26 +165,32 @@ class _DeviceStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = context.colorScheme;
-    final online = PortalPalettes.of(AppPortal.petOwner).accent;
+    final online = scheme.primary;
     final isWide = context.screenWidth >= AppBreakpoints.tablet;
     final collarsAsync = ref.watch(registeredCollarsProvider);
     final selectedPet = ref.watch(selectedPetProvider);
 
     return collarsAsync.when(
       data: (collars) {
-        final matchingCollars = collars.where((c) => c.petId == selectedPet?.id);
+        final matchingCollars = collars.where(
+          (c) => c.petId == selectedPet?.id,
+        );
         final CollarDevice? collar = matchingCollars.isNotEmpty
             ? matchingCollars.first
             : null;
-        final petName = selectedPet?.name ??
+        final petName =
+            selectedPet?.name ??
             (collar != null ? 'Collar ${collar.deviceId}' : 'No Collar Paired');
         final isConnected = collar != null && collar.isActive;
-        final batteryVal = collar != null ? '${collar.batteryPercentage}%' : '—';
+        final batteryVal = collar != null
+            ? '${collar.batteryPercentage}%'
+            : '—';
         final connVal = collar != null ? collar.connectivityType : '—';
 
         final header = Column(
-          crossAxisAlignment:
-              isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          crossAxisAlignment: isWide
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               petName,
@@ -201,8 +213,8 @@ class _DeviceStatusCard extends ConsumerWidget {
                   isConnected
                       ? 'Connected & Active'
                       : (collar != null
-                          ? 'Device Offline'
-                          : 'Hardware Required — No Device'),
+                            ? 'Device Offline'
+                            : 'Hardware Required — No Device'),
                   style: context.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -307,7 +319,11 @@ class _PetAvatar extends StatelessWidget {
           radius: AppSpacing.xxl,
           backgroundColor: scheme.primaryContainer.withValues(alpha: 0.4),
           backgroundImage: imageUrl != null && imageUrl!.isNotEmpty
-              ? NetworkImage(imageUrl!)
+              ? cachedNetworkImageProvider(
+                  imageUrl!,
+                  maxWidth: 192,
+                  maxHeight: 192,
+                )
               : null,
           child: imageUrl == null || imageUrl!.isEmpty
               ? Icon(
@@ -343,8 +359,8 @@ class _TodaysActivity extends ConsumerWidget {
     final selectedPet = ref.watch(selectedPetProvider);
     final collar = selectedPet != null
         ? collarsAsync.valueOrNull
-            ?.where((c) => c.petId == selectedPet.id)
-            .firstOrNull
+              ?.where((c) => c.petId == selectedPet.id)
+              .firstOrNull
         : null;
 
     int steps = 0;
@@ -353,8 +369,9 @@ class _TodaysActivity extends ConsumerWidget {
     double distanceKm = 0.0;
 
     if (collar != null) {
-      final activitiesAsync =
-          ref.watch(collarActivitySummariesProvider(collar.id));
+      final activitiesAsync = ref.watch(
+        collarActivitySummariesProvider(collar.id),
+      );
       final today = DateTime.now();
       final activities = activitiesAsync.valueOrNull ?? [];
       final matches = activities.where(
@@ -583,8 +600,8 @@ class _MiniMap extends ConsumerWidget {
     final selectedPet = ref.watch(selectedPetProvider);
     final collar = selectedPet != null
         ? collarsAsync.valueOrNull
-            ?.where((c) => c.petId == selectedPet.id)
-            .firstOrNull
+              ?.where((c) => c.petId == selectedPet.id)
+              .firstOrNull
         : null;
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
 
@@ -599,15 +616,24 @@ class _MiniMap extends ConsumerWidget {
     double lng = defaultLng;
 
     if (collar != null) {
-      final locationAsync = ref.watch(liveGpsLocationStreamProvider(collar.id));
-      lat = locationAsync.valueOrNull?.latitude ?? defaultLat;
-      lng = locationAsync.valueOrNull?.longitude ?? defaultLng;
-      locationLabel = locationAsync.when(
-        data: (loc) =>
-            '${loc.latitude.toStringAsFixed(4)}, ${loc.longitude.toStringAsFixed(4)} • Live',
-        loading: () => 'Awaiting GPS telemetry…',
-        error: (_, __) => 'GPS signal standby',
-      );
+      final shellScope = OwnerPortalShellScope.maybeOf(context);
+      final isCollarTabActive =
+          shellScope == null || shellScope.activeTab == OwnerTab.collar;
+      if (isCollarTabActive) {
+        final locationAsync = ref.watch(
+          liveGpsLocationStreamProvider(collar.id),
+        );
+        lat = locationAsync.valueOrNull?.latitude ?? defaultLat;
+        lng = locationAsync.valueOrNull?.longitude ?? defaultLng;
+        locationLabel = locationAsync.when(
+          data: (loc) =>
+              '${loc.latitude.toStringAsFixed(4)}, ${loc.longitude.toStringAsFixed(4)} • Live',
+          loading: () => 'Awaiting GPS telemetry…',
+          error: (_, __) => 'GPS signal standby',
+        );
+      } else {
+        locationLabel = 'Live GPS paused off-tab';
+      }
     }
 
     final petName = selectedPet?.name ?? 'Companion';
@@ -627,7 +653,7 @@ class _MiniMap extends ConsumerWidget {
           latitude: lat,
           longitude: lng,
           petName: petName,
-          onTap: () => context.goNamed(RouteNames.ownerCollarTracking),
+          onTap: () => context.pushNamed(RouteNames.ownerCollarTracking),
         ),
       ],
     );

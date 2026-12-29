@@ -8,6 +8,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
 import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// Data model for an Instagram-style companion Paw Story.
 class PawStory {
@@ -120,7 +121,11 @@ class _PawStoriesBarState extends ConsumerState<PawStoriesBar> {
                             backgroundColor: scheme.primaryContainer,
                             backgroundImage: (userProfile?.avatarUrl != null &&
                                     userProfile!.avatarUrl!.isNotEmpty)
-                                ? NetworkImage(userProfile.avatarUrl!)
+                                ? cachedNetworkImageProvider(
+                                    userProfile.avatarUrl!,
+                                    maxWidth: 168,
+                                    maxHeight: 168,
+                                  )
                                 : null,
                             child: (userProfile?.avatarUrl == null ||
                                     userProfile!.avatarUrl!.isEmpty)
@@ -206,7 +211,11 @@ class _PawStoriesBarState extends ConsumerState<PawStoriesBar> {
                       child: CircleAvatar(
                         radius: 26,
                         backgroundColor: scheme.surfaceContainerHigh,
-                        backgroundImage: NetworkImage(story.avatarUrl),
+                        backgroundImage: cachedNetworkImageProvider(
+                          story.avatarUrl,
+                          maxWidth: 156,
+                          maxHeight: 156,
+                        ),
                       ),
                     ),
                   ),
@@ -342,21 +351,18 @@ class _PawStoryViewerScreenState extends State<_PawStoryViewerScreen>
           fit: StackFit.expand,
           children: [
             // ── Story Image ──────────────────────────────────────────────
-            Image.network(
-              story.imageUrl,
+            AppCachedImage(
+              imageUrl: story.imageUrl,
               fit: BoxFit.cover,
               width: size.width,
               height: size.height,
-              loadingBuilder: (ctx, child, progress) {
-                if (progress == null) return child;
-                return const Center(
-                  child: CircularProgressIndicator(
-                    color: Colors.white70,
-                    strokeWidth: 2,
-                  ),
-                );
-              },
-              errorBuilder: (_, __, ___) => const Center(
+              placeholder: (_) => const Center(
+                child: CircularProgressIndicator(
+                  color: Colors.white70,
+                  strokeWidth: 2,
+                ),
+              ),
+              errorWidget: (_) => const Center(
                 child: Icon(Icons.broken_image_rounded,
                     color: Colors.white38, size: 64),
               ),
@@ -441,7 +447,11 @@ class _PawStoryViewerScreenState extends State<_PawStoryViewerScreen>
                 children: [
                   CircleAvatar(
                     radius: 18,
-                    backgroundImage: NetworkImage(story.avatarUrl),
+                    backgroundImage: cachedNetworkImageProvider(
+                      story.avatarUrl,
+                      maxWidth: 108,
+                      maxHeight: 108,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -529,9 +539,16 @@ class _PawStoryViewerScreenState extends State<_PawStoryViewerScreen>
                                 color: Colors.white70,
                                 fontSize: 13,
                               ),
+                              filled: false,
+                              fillColor: Colors.transparent,
                               contentPadding: EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 10),
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
                             ),
                             onTap: _pauseStory,
                             onSubmitted: (val) {

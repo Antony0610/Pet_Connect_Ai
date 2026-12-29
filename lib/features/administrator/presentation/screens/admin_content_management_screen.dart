@@ -258,17 +258,17 @@ class _AdminContentManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Header Overview Card ────────────────────────────
+                // â”€â”€ Header Overview Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildCmsHeaderCard(theme, colorScheme),
 
                 AppSpacing.vGapLg,
 
-                // ── Status Filter Tabs ──────────────────────────────
+                // â”€â”€ Status Filter Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildStatusFilterChips(theme, colorScheme),
 
                 AppSpacing.vGapMd,
 
-                // ── Content Article List ────────────────────────────
+                // â”€â”€ Content Article List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (filtered.isEmpty && articlesAsync.isLoading)
                   const Center(
                     child: Padding(
@@ -329,7 +329,7 @@ class _AdminContentManagementScreenState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -458,7 +458,7 @@ class _AdminContentManagementScreenState
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(

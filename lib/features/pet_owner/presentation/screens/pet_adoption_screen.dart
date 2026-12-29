@@ -181,7 +181,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    '🐾 New adoption application received from $applicantName!',
+                    'ðŸ¾ New adoption application received from $applicantName!',
                   ),
                   backgroundColor: const Color(0xFF10B981),
                   behavior: SnackBarBehavior.floating,
@@ -600,7 +600,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '🎉 $petName marked as Adopted! Removed from public listings.',
+                  'ðŸŽ‰ $petName marked as Adopted! Removed from public listings.',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -998,7 +998,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── REAL IMAGE PICKER / PREVIEW ─────────────────────
+                // â”€â”€ REAL IMAGE PICKER / PREVIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Center(
                   child: InkWell(
                     onTap: () async {
@@ -1246,7 +1246,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 _addCustomCandidate(newPet);
                 Navigator.pop(ctx);
                 context.showSnackbar(
-                  '🎉 Listed ${newPet.name} for adoption successfully!',
+                  'ðŸŽ‰ Listed ${newPet.name} for adoption successfully!',
                 );
               },
               child: const Text('Publish Listing'),
@@ -1531,7 +1531,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Applicant: $applicantName • Home: $housing',
+                'Applicant: $applicantName â€¢ Home: $housing',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1984,7 +1984,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 species: 'Dog',
                 matchPercent: 99,
                 traits:
-                    'Zero hereditary issues • Climate resilient • Extremely loyal',
+                    'Zero hereditary issues â€¢ Climate resilient â€¢ Extremely loyal',
                 careNote:
                     'Top pick for South India/Kerala. Highly intelligent, minimal shedding, naturally hygienic.',
               ),
@@ -1993,7 +1993,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'Indian Domestic Shorthair (Indie Cat)',
                 species: 'Cat',
                 matchPercent: 97,
-                traits: 'Affectionate • Self-grooming • High immunity',
+                traits: 'Affectionate â€¢ Self-grooming â€¢ High immunity',
                 careNote:
                     'Perfect for apartment and villa living. Excellent hunter and companion with zero fungal coat risks.',
               ),
@@ -2002,7 +2002,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'Golden Retriever / Labrador',
                 species: 'Dog',
                 matchPercent: 93,
-                traits: 'Gentle with kids • Highly trainable • Sociable',
+                traits: 'Gentle with kids â€¢ Highly trainable â€¢ Sociable',
                 careNote:
                     'Outstanding family pet. Requires 45 mins daily exercise and brushing.',
               ),
@@ -2011,7 +2011,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'British Shorthair / Bombay Cat',
                 species: 'Cat',
                 matchPercent: 91,
-                traits: 'Calm • Low vocalization • Independent',
+                traits: 'Calm â€¢ Low vocalization â€¢ Independent',
                 careNote:
                     'Ideal for busy professionals in flats who desire calm indoor companions.',
               ),
@@ -2189,7 +2189,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── LIVE INCOMING ADOPTION APPLICATIONS ALERT ─────────
+                // â”€â”€ LIVE INCOMING ADOPTION APPLICATIONS ALERT â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (_receivedInquiries.isNotEmpty) ...[
                   InkWell(
                     onTap: _openMyInquiriesModal,
@@ -2322,7 +2322,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   ),
                 ],
 
-                // ── AI COMPANION MATCHER HERO CARD ────────────────
+                // â”€â”€ AI COMPANION MATCHER HERO CARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 AiGradientBorderCard(
                   child: Column(
                     children: [
@@ -2394,7 +2394,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Category Filters ──────────────────────────────
+                // â”€â”€ Category Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Row(
                   children: _categories.map((cat) {
                     final isSelected = _selectedCategory == cat;
@@ -2423,7 +2423,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 ),
                 AppSpacing.vGapLg,
 
-                // ── AI Recommended Matches ────────────────────────
+                // â”€â”€ AI Recommended Matches â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -2597,7 +2597,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: const Color(0xFF1C2420),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: Colors.white24),
               ),
@@ -2616,7 +2616,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                           ),
                         ),
                         Text(
-                          '${pet.breed} • ${pet.shelter}',
+                          '${pet.breed} â€¢ ${pet.shelter}',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,
@@ -2795,7 +2795,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${pet.breed} • ${pet.shelter}',
+                                      '${pet.breed} â€¢ ${pet.shelter}',
                                       style: TextStyle(
                                         color: scheme.onSurfaceVariant,
                                         fontSize: 12,
@@ -2888,15 +2888,15 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
       // 0: Nordic Slate
       {
         'name': 'Nordic Slate',
-        'bg': const Color(0xFF1E293B),
+        'bg': const Color(0xFF1C2420),
         'accent': const Color(0xFF38BDF8),
-        'badgeBg': const Color(0xFF0F172A),
+        'badgeBg': const Color(0xFF0E1210),
         'textColor': Colors.white,
         'subtextColor': const Color(0xFF94A3B8),
-        'chipBg': const Color(0xFF334155),
+        'chipBg': const Color(0xFF2E3A34),
         'chipText': Colors.white,
         'border': const Color(0xFF475569),
-        'qrFg': const Color(0xFF0F172A),
+        'qrFg': const Color(0xFF0E1210),
       },
       // 1: Warm Studio Cream
       {
@@ -2964,7 +2964,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // ── Palette Switcher ────────────────────────────────
+                  // â”€â”€ Palette Switcher â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -3015,7 +3015,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     ),
                   ),
 
-                  // ── Poster Canvas ───────────────────────────────────
+                  // â”€â”€ Poster Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   RepaintBoundary(
                     key: posterKey,
                     child: Container(
@@ -3073,7 +3073,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             ),
                           ),
                           Text(
-                            '${pet.breed} • ${pet.age}',
+                            '${pet.breed} â€¢ ${pet.age}',
                             style: TextStyle(
                               color: pSubtextColor,
                               fontSize: 14,
@@ -3276,7 +3276,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'PETCONNECT AI • ADOPTION INITIATIVE',
+                            'PETCONNECT AI â€¢ ADOPTION INITIATIVE',
                             style: TextStyle(
                               color: pSubtextColor.withValues(alpha: 0.7),
                               fontSize: 9,
@@ -3348,7 +3348,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                                       await ExternalActions.shareFiles(
                                         [file.path],
                                         text:
-                                            '🐾 Adopt ${pet.name}! Scan QR code or contact ${pet.shelter}.',
+                                            'ðŸ¾ Adopt ${pet.name}! Scan QR code or contact ${pet.shelter}.',
                                       );
                                     }
                                   }
@@ -3691,7 +3691,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(
-                          '✓ Successfully updated ${updated.name}\'s listing!',
+                          'âœ“ Successfully updated ${updated.name}\'s listing!',
                         ),
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -3819,7 +3819,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        '${pet.shelter} • ${pet.distance}',
+                        '${pet.shelter} â€¢ ${pet.distance}',
                         style: context.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -4078,7 +4078,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               Navigator.pop(ctx);
               _deleteCustomCandidate(pet.id, petName: pet.name);
               context.showSnackbar(
-                '✓ Removed ${pet.name}\'s listing from app and website.',
+                'âœ“ Removed ${pet.name}\'s listing from app and website.',
               );
             },
             child: const Text('Delete'),
@@ -4237,7 +4237,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                       }
 
                       context.showSnackbar(
-                        '🎉 Application sent to ${pet.shelter}! Track it in "Adoption Inquiries".',
+                        'ðŸŽ‰ Application sent to ${pet.shelter}! Track it in "Adoption Inquiries".',
                       );
                     },
                   ),

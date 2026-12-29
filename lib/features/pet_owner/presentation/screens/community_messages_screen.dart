@@ -10,6 +10,7 @@ import 'package:petconnect_ai/features/auth/presentation/providers/auth_provider
 import 'package:petconnect_ai/features/pet_owner/presentation/screens/community_hub_screen.dart';
 import 'package:petconnect_ai/features/realtime/domain/entities/direct_message.dart';
 import 'package:petconnect_ai/features/realtime/presentation/providers/realtime_providers.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Active conversation summary thread for the inbox view
@@ -924,7 +925,11 @@ class _CommunityMessagesScreenState
                                 backgroundColor: scheme.primaryContainer,
                                 backgroundImage:
                                     (avatar != null && avatar.isNotEmpty)
-                                    ? NetworkImage(avatar)
+                                    ? cachedNetworkImageProvider(
+                                        avatar,
+                                        maxWidth: 132,
+                                        maxHeight: 132,
+                                      )
                                     : null,
                                 child: (avatar == null || avatar.isEmpty)
                                     ? Text(
@@ -1408,7 +1413,11 @@ class _CommunityMessagesScreenState
             radius: 26,
             backgroundColor: scheme.primaryContainer,
             backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                ? NetworkImage(avatarUrl)
+                ? cachedNetworkImageProvider(
+                    avatarUrl,
+                    maxWidth: 156,
+                    maxHeight: 156,
+                  )
                 : null,
             child: avatarUrl == null || avatarUrl.isEmpty
                 ? Text(
@@ -1690,7 +1699,11 @@ class _CommunityMessagesScreenState
                 radius: 18,
                 backgroundColor: scheme.primaryContainer,
                 backgroundImage: otherAvatar != null && otherAvatar.isNotEmpty
-                    ? NetworkImage(otherAvatar)
+                    ? cachedNetworkImageProvider(
+                        otherAvatar,
+                        maxWidth: 108,
+                        maxHeight: 108,
+                      )
                     : null,
                 child: otherAvatar == null || otherAvatar.isEmpty
                     ? Text(
@@ -2148,8 +2161,10 @@ class _CommunityMessagesScreenState
                                           (senderProfile!['avatar_url']
                                                   as String)
                                               .isNotEmpty)
-                                      ? NetworkImage(
+                                      ? cachedNetworkImageProvider(
                                           senderProfile['avatar_url'] as String,
+                                          maxWidth: 96,
+                                          maxHeight: 96,
                                         )
                                       : null,
                                   child:

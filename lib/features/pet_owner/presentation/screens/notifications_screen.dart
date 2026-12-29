@@ -308,19 +308,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       );
     }
 
-    final topPad = context.viewPadding.top + appBar.preferredSize.height;
-    final bottomPad =
-        context.viewPadding.bottom + AppSpacing.xxl * 2 + AppSpacing.md;
-
-    return OwnerScaffold(
-      currentTab: OwnerTab.home,
+    return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: appBar,
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.marginMobile,
-          topPad + AppSpacing.md,
+          AppSpacing.md,
           AppSpacing.marginMobile,
-          bottomPad,
+          context.viewPadding.bottom + AppSpacing.xxl,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -625,9 +621,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                       queryParams['commentId'] = commentId;
                                     }
                                     final uri = Uri(path: RoutePaths.ownerCommunity, queryParameters: queryParams);
-                                    await context.push(uri.toString());
+                                    context.go(uri.toString());
                                   } else {
-                                    await context.push(RoutePaths.ownerCommunity);
+                                    context.go(RoutePaths.ownerCommunity);
                                   }
                                 } else if (item.filter == _NotifFilter.collar ||
                                     t.contains('collar') ||

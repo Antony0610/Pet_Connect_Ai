@@ -169,6 +169,9 @@ SECURITY & SAFETY DIRECTIVES:
       {
         reply: result.text,
         model: result.model,
+        ...(typeof result.latencyMs === "number"
+          ? { latency_ms: result.latencyMs }
+          : {}),
         source: "supabase-edge-ai-assistant",
         conversation_id:
           typeof conversation_id === "string" ? conversation_id.slice(0, 100) : undefined,

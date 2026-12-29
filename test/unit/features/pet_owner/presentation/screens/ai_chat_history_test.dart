@@ -97,4 +97,54 @@ void main() {
       ).called(1);
     });
   });
+
+  group('computeStreamEndOffsets newline preservation', () {
+    test('preserves every newline, heading, bullet, table, and code fence', () {
+      const markdown = '### Toxic Foods\n\n'
+          '* **Grapes:** kidney failure\n'
+          '* **Onions:** anemia\n\n'
+          '| Food | Safe? |\n'
+          '| --- | --- |\n'
+          '| Carrots | Yes |\n\n'
+          '```dart\nfinal x = 2 * 3 * 4;\n```';
+
+      final offsets = computeStreamEndOffsets(markdown, wordsPerBatch: 3);
+      expect(offsets, isNotEmpty);
+      expect(offsets.last, markdown.length);
+      expect(markdown.substring(0, offsets.last), markdown);
+
+      // Every intermediate slice stays a strict verbatim prefix of markdown.
+      for (var i = 0; i < offsets.length; i++) {
+        if (i > 0) {
+          expect(offsets[i], greaterThan(offsets[i - 1]));
+        }
+        final slice = markdown.substring(0, offsets[i]);
+        expect(markdown.startsWith(slice), isTrue);
+      }
+
+      // Line count after final slice matches original verbatim.
+      expect(
+        markdown.substring(0, offsets.last).split('\n').length,
+        markdown.split('\n').length,
+      );
+    });
+
+    test('handles empty text and single word safely', () {
+      expect(computeStreamEndOffsets(''), isEmpty);
+      expect(computeStreamEndOffsets('Hello'), [5]);
+    });
+  });
+
+  group('AiChatContextMode enum', () {
+    test('exposes general, allPets, and singlePet modes', () {
+      expect(
+        AiChatContextMode.values,
+        [
+          AiChatContextMode.general,
+          AiChatContextMode.allPets,
+          AiChatContextMode.singlePet,
+        ],
+      );
+    });
+  });
 }

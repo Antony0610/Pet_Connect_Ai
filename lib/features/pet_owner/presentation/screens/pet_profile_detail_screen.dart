@@ -70,14 +70,18 @@ class PetProfileDetailScreen extends ConsumerWidget {
                   icon: const Icon(Icons.picture_as_pdf_outlined),
                   tooltip: 'Export Health Passport',
                   onPressed: () async {
-                    final owner =
-                        ref.read(currentUserProfileProvider).valueOrNull;
+                    final owner = ref
+                        .read(currentUserProfileProvider)
+                        .valueOrNull;
                     final vaccinations =
-                        ref.read(vaccinationsProvider(pet.id)).valueOrNull ?? [];
+                        ref.read(vaccinationsProvider(pet.id)).valueOrNull ??
+                        [];
                     final healthRecords =
-                        ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
+                        ref.read(healthRecordsProvider(pet.id)).valueOrNull ??
+                        [];
                     final weightLogs =
-                        ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
+                        ref.read(petWeightLogsProvider(pet.id)).valueOrNull ??
+                        [];
 
                     await HealthPassportExporter.exportAndShare(
                       context: context,
@@ -153,14 +157,24 @@ class PetProfileDetailScreen extends ConsumerWidget {
                         );
                         break;
                       case 'export':
-                        final owner =
-                            ref.read(currentUserProfileProvider).valueOrNull;
+                        final owner = ref
+                            .read(currentUserProfileProvider)
+                            .valueOrNull;
                         final vaccinations =
-                            ref.read(vaccinationsProvider(pet.id)).valueOrNull ?? [];
+                            ref
+                                .read(vaccinationsProvider(pet.id))
+                                .valueOrNull ??
+                            [];
                         final healthRecords =
-                            ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
+                            ref
+                                .read(healthRecordsProvider(pet.id))
+                                .valueOrNull ??
+                            [];
                         final weightLogs =
-                            ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
+                            ref
+                                .read(petWeightLogsProvider(pet.id))
+                                .valueOrNull ??
+                            [];
 
                         await HealthPassportExporter.exportAndShare(
                           context: context,
@@ -263,7 +277,8 @@ class PetProfileDetailScreen extends ConsumerWidget {
                         children: [
                           AspectRatio(
                             aspectRatio: isWide ? 21 / 9 : 16 / 10,
-                            child: pet?.imageUrl != null &&
+                            child:
+                                pet?.imageUrl != null &&
                                     pet!.imageUrl!.isNotEmpty
                                 ? Image.network(
                                     pet.imageUrl!,
@@ -337,9 +352,14 @@ class PetProfileDetailScreen extends ConsumerWidget {
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: _PersonalityActivityColumn(pet: pet)),
+                            Expanded(
+                              child: _PersonalityActivityColumn(pet: pet),
+                            ),
                             AppSpacing.hGapMd,
-                            Expanded(flex: 2, child: _TimelinePreviewCard(petId: pet?.id)),
+                            Expanded(
+                              flex: 2,
+                              child: _TimelinePreviewCard(petId: pet?.id),
+                            ),
                           ],
                         )
                       : _PersonalityActivityColumn(pet: pet),
@@ -505,9 +525,12 @@ class _QuickActionsGrid extends ConsumerWidget {
         onTap: () async {
           if (pet != null) {
             final owner = ref.read(currentUserProfileProvider).valueOrNull;
-            final vaccinations = ref.read(vaccinationsProvider(pet!.id)).valueOrNull ?? [];
-            final healthRecords = ref.read(healthRecordsProvider(pet!.id)).valueOrNull ?? [];
-            final weightLogs = ref.read(petWeightLogsProvider(pet!.id)).valueOrNull ?? [];
+            final vaccinations =
+                ref.read(vaccinationsProvider(pet!.id)).valueOrNull ?? [];
+            final healthRecords =
+                ref.read(healthRecordsProvider(pet!.id)).valueOrNull ?? [];
+            final weightLogs =
+                ref.read(petWeightLogsProvider(pet!.id)).valueOrNull ?? [];
 
             await HealthPassportExporter.exportAndShare(
               context: context,
@@ -524,7 +547,7 @@ class _QuickActionsGrid extends ConsumerWidget {
         title: 'Smart\nCollar',
         icon: Icons.podcasts_rounded,
         gradientColors: const [Color(0xFF165B6B), Color(0xFF0F434F)],
-        onTap: () => context.push(RoutePaths.ownerCollar),
+        onTap: () => context.go(RoutePaths.ownerCollar),
       ),
       QuickActionItemSpec(
         title: 'Lost Mode\nSOS',
@@ -660,7 +683,7 @@ class _PersonalityCardState extends ConsumerState<_PersonalityCard> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colorScheme.surface,
+      backgroundColor: context.colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -818,7 +841,11 @@ class _PersonalityCardState extends ConsumerState<_PersonalityCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 14, color: context.colorScheme.primary),
+                      Icon(
+                        Icons.add,
+                        size: 14,
+                        color: context.colorScheme.primary,
+                      ),
                       const SizedBox(width: 2),
                       Text(
                         'Add Trait',
@@ -853,7 +880,9 @@ class _ActivityLevelCard extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text('Log Activity for ${pet?.name ?? "Pet"}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -867,17 +896,23 @@ class _ActivityLevelCard extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton.filledTonal(
-                    onPressed: () => setDlgState(() => loggedMinutes = (loggedMinutes - 10).clamp(10, 180)),
+                    onPressed: () => setDlgState(
+                      () => loggedMinutes = (loggedMinutes - 10).clamp(10, 180),
+                    ),
                     icon: const Icon(Icons.remove),
                   ),
                   const SizedBox(width: 16),
                   Text(
                     '$loggedMinutes mins',
-                    style: ctx.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    style: ctx.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   IconButton.filledTonal(
-                    onPressed: () => setDlgState(() => loggedMinutes = (loggedMinutes + 10).clamp(10, 180)),
+                    onPressed: () => setDlgState(
+                      () => loggedMinutes = (loggedMinutes + 10).clamp(10, 180),
+                    ),
                     icon: const Icon(Icons.add),
                   ),
                 ],
@@ -895,13 +930,18 @@ class _ActivityLevelCard extends ConsumerWidget {
                 if (petId != null) {
                   final prefs = ref.read(sharedPreferencesProvider);
                   final current = prefs.getInt('pet_activity_mins_$petId') ?? 0;
-                  await prefs.setInt('pet_activity_mins_$petId', current + loggedMinutes);
+                  await prefs.setInt(
+                    'pet_activity_mins_$petId',
+                    current + loggedMinutes,
+                  );
                 }
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
                 }
                 if (context.mounted) {
-                  context.showSnackbar('Logged $loggedMinutes mins of exercise!');
+                  context.showSnackbar(
+                    'Logged $loggedMinutes mins of exercise!',
+                  );
                 }
               },
               child: const Text('Save Log'),
@@ -920,17 +960,24 @@ class _ActivityLevelCard extends ConsumerWidget {
     final collarsAsync = ref.watch(registeredCollarsProvider);
     final collars = collarsAsync.valueOrNull ?? [];
     final matchingCollars = collars.where((c) => c.petId == petId);
-    final CollarDevice? collar = matchingCollars.isNotEmpty ? matchingCollars.first : null;
+    final CollarDevice? collar = matchingCollars.isNotEmpty
+        ? matchingCollars.first
+        : null;
 
     int steps = 0;
     int activeMinutes = 0;
 
     if (collar != null) {
-      final activitiesAsync = ref.watch(collarActivitySummariesProvider(collar.id));
+      final activitiesAsync = ref.watch(
+        collarActivitySummariesProvider(collar.id),
+      );
       final today = DateTime.now();
       final activities = activitiesAsync.valueOrNull ?? [];
       final matches = activities.where(
-        (s) => s.activityDate.year == today.year && s.activityDate.month == today.month && s.activityDate.day == today.day,
+        (s) =>
+            s.activityDate.year == today.year &&
+            s.activityDate.month == today.month &&
+            s.activityDate.day == today.day,
       );
       if (matches.isNotEmpty) {
         steps = matches.first.stepCount;
@@ -943,7 +990,9 @@ class _ActivityLevelCard extends ConsumerWidget {
     }
 
     const double targetSteps = 10000;
-    final double progress = steps > 0 ? (steps / targetSteps).clamp(0.0, 1.0) : 0.0;
+    final double progress = steps > 0
+        ? (steps / targetSteps).clamp(0.0, 1.0)
+        : 0.0;
     final String activityLevel = (collar == null && steps == 0)
         ? 'No Collar'
         : (progress >= 0.8 ? 'High' : (progress >= 0.4 ? 'Moderate' : 'Low'));
@@ -1128,7 +1177,9 @@ class _TimelinePreviewCard extends ConsumerWidget {
                 children: [
                   for (final event in previewEvents)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -1155,14 +1206,16 @@ class _TimelinePreviewCard extends ConsumerWidget {
                                     fontWeight: AppTypography.semiBold,
                                   ),
                                 ),
-                                if (event.description != null && event.description!.isNotEmpty)
+                                if (event.description != null &&
+                                    event.description!.isNotEmpty)
                                   Text(
                                     event.description!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: context.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                                    style: context.textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                   ),
                               ],
                             ),

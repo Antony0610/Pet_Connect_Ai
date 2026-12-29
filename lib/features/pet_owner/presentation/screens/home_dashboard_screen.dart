@@ -55,17 +55,6 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
     final isWide = AppBreakpoints.isDesktop(width);
     final margin = _horizontalMargin(width);
 
-    // Pre-warm health & appointment data for instant zero-lag screen transitions
-    ref.listen<Pet?>(selectedPetProvider, (_, pet) {
-      if (pet != null) {
-        ref.read(vaccinationsProvider(pet.id));
-        ref.read(healthRecordsProvider(pet.id));
-        ref.read(treatmentPlansProvider(pet.id));
-        ref.read(petWeightLogsProvider(pet.id));
-        ref.read(petAppointmentsProvider(pet.id));
-      }
-    });
-
     final avatarUrl = ref
         .watch(currentUserProfileProvider)
         .valueOrNull
@@ -150,11 +139,9 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                   constraints: const BoxConstraints(
                     maxWidth: AppBreakpoints.maxContentWidth,
                   ),
-                  child: MotionReveal(
-                    child: isWide
-                        ? _buildWide(pets, safeIndex)
-                        : _buildStacked(pets, safeIndex),
-                  ),
+                  child: isWide
+                      ? _buildWide(pets, safeIndex)
+                      : _buildStacked(pets, safeIndex),
                 ),
               ),
             ),
@@ -454,10 +441,13 @@ class _HeroPetImage extends StatelessWidget {
       ),
       child: ClipOval(
         child: imageUrl != null && imageUrl!.isNotEmpty
-            ? Image.network(
-                imageUrl!,
+            ? AppCachedImage(
+                imageUrl: imageUrl!,
+                width: size,
+                height: size,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(scheme, size),
+                placeholder: (_) => _placeholder(scheme, size),
+                errorWidget: (_) => _placeholder(scheme, size),
               )
             : _placeholder(scheme, size),
       ),
@@ -519,9 +509,8 @@ class _PetSwitcherChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final accent = PortalPalettes.of(AppPortal.petOwner).accent;
-    final bg = isActive ? accent : scheme.surface;
-    final fg = isActive ? Colors.white : scheme.onSurfaceVariant;
+    final bg = isActive ? scheme.primary : scheme.surface;
+    final fg = isActive ? scheme.onPrimary : scheme.onSurfaceVariant;
 
     return Material(
       color: bg,
@@ -614,12 +603,13 @@ class _ChipAvatar extends StatelessWidget {
       opacity: dimmed ? 0.6 : 1.0,
       child: ClipOval(
         child: imageUrl != null && imageUrl!.isNotEmpty
-            ? Image.network(
-                imageUrl!,
+            ? AppCachedImage(
+                imageUrl: imageUrl!,
                 width: _size,
                 height: _size,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(scheme),
+                placeholder: (_) => _placeholder(scheme),
+                errorWidget: (_) => _placeholder(scheme),
               )
             : _placeholder(scheme),
       ),
@@ -660,7 +650,7 @@ class _StatusPill extends StatelessWidget {
       _StatusTone.positive => (
         palette.accentContainer(brightness),
         palette.onAccentContainer(brightness),
-        palette.accent.withValues(alpha: 0.22),
+        scheme.primary.withValues(alpha: 0.30),
       ),
       _StatusTone.warning => (
         scheme.tertiaryContainer,
@@ -795,7 +785,7 @@ class _TodaySummary extends ConsumerWidget {
       label: 'Collar',
       value: batteryValue ?? '—',
       sub: batteryValue != null ? 'Battery level' : 'No collar connected',
-      onTap: () => context.push(RoutePaths.ownerCollar),
+      onTap: () => context.go(RoutePaths.ownerCollar),
     );
     final String apptLabel;
     final String apptValue;
@@ -832,32 +822,28 @@ class _TodaySummary extends ConsumerWidget {
     );
 
     if (isRow) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: activity),
-            gap,
-            Expanded(child: collarCard),
-            gap,
-            Expanded(child: apptCard),
-          ],
-        ),
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: activity),
+          gap,
+          Expanded(child: collarCard),
+          gap,
+          Expanded(child: apptCard),
+        ],
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: activity),
-              AppSpacing.hGapMd,
-              Expanded(child: collarCard),
-            ],
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: activity),
+            AppSpacing.hGapMd,
+            Expanded(child: collarCard),
+          ],
         ),
         AppSpacing.vGapMd,
         apptCard,
@@ -901,110 +887,101 @@ class _StatCard extends StatelessWidget {
     final hGap = isMobile ? AppSpacing.hGapXs : AppSpacing.hGapSm;
     final vGap = isMobile ? AppSpacing.vGapXs : AppSpacing.vGapSm;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (onTap != null) {
-          HapticFeedback.lightImpact();
-          onTap!();
-        }
-      },
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: isDark
-                ? scheme.surfaceContainer
-                : scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(
-                alpha: isDark ? 0.25 : 0.40,
-              ),
-              width: 1.0,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: isDark
+              ? scheme.surfaceContainer
+              : scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(
+              alpha: isDark ? 0.25 : 0.40,
             ),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+            width: 1.0,
           ),
-          child: InkWell(
-            onTap: onTap != null
-                ? () {
-                    HapticFeedback.lightImpact();
-                    onTap!();
-                  }
-                : null,
-            borderRadius: BorderRadius.circular(16),
-            splashColor: accent.withValues(alpha: 0.12),
-            highlightColor: accent.withValues(alpha: 0.06),
-            child: Padding(
-              padding: cardPadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(icon, color: accent, size: 15),
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: InkWell(
+          onTap: onTap != null
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onTap!();
+                }
+              : null,
+          borderRadius: BorderRadius.circular(16),
+          splashColor: accent.withValues(alpha: 0.12),
+          highlightColor: accent.withValues(alpha: 0.06),
+          child: Padding(
+            padding: cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      hGap,
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: context.textTheme.labelMedium?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w600,
-                            ),
+                      child: Icon(icon, color: accent, size: 15),
+                    ),
+                    hGap,
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: context.textTheme.labelMedium?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  vGap,
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      style:
-                          (isMobile
-                                  ? context.textTheme.titleLarge
-                                  : context.textTheme.headlineMedium)
-                              ?.copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w700,
-                              ),
                     ),
-                  ),
-                  AppSpacing.vGapXs,
-                  Text(
-                    sub,
+                  ],
+                ),
+                vGap,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style:
+                        (isMobile
+                                ? context.textTheme.titleLarge
+                                : context.textTheme.headlineMedium)
+                            ?.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
                   ),
-                ],
-              ),
+                ),
+                AppSpacing.vGapXs,
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1074,7 +1051,16 @@ class _QuickActionsGrid extends StatelessWidget {
   ];
 
   void _navigate(BuildContext context, String path) {
-    context.push(path);
+    // Shell branch roots must use go() so StatefulShellRoute stays in sync.
+    if (path == RoutePaths.ownerCollar ||
+        path == RoutePaths.ownerCommunity ||
+        path == RoutePaths.ownerPets ||
+        path == RoutePaths.ownerProfile ||
+        path == RoutePaths.ownerHome) {
+      context.go(path);
+    } else {
+      context.push(path);
+    }
   }
 
   @override

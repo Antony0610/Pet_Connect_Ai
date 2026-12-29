@@ -23,11 +23,125 @@ import 'package:petconnect_ai/shared/widgets/widgets.dart';
 /// A live map hero over the current-location detail grid, a safe-zone status
 /// banner and the primary "Get directions" action. Composes the frozen collar
 /// primitives; every value is token-driven so one tree serves both themes.
-class SmartCollarTrackingScreen extends ConsumerWidget {
+class SmartCollarTrackingScreen extends ConsumerStatefulWidget {
   const SmartCollarTrackingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SmartCollarTrackingScreen> createState() =>
+      _SmartCollarTrackingScreenState();
+}
+
+class _SmartCollarTrackingScreenState
+    extends ConsumerState<SmartCollarTrackingScreen> {
+  int _recenterTrigger = 0;
+
+  void _showLocationHistorySheet(
+    BuildContext context,
+    String collarId,
+    String petName,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.55,
+        minChildSize: 0.35,
+        maxChildSize: 0.85,
+        builder: (ctx, scrollCtrl) => Consumer(
+          builder: (ctx, sheetRef, _) {
+            final historyAsync = sheetRef.watch(
+              collarLocationHistoryProvider(collarId),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  child: Text(
+                    '$petName’s Location History',
+                    style: ctx.textTheme.titleMedium?.copyWith(
+                      fontWeight: AppTypography.semiBold,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: historyAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (err, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Could not load GPS history: $err',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    data: (items) {
+                      if (items.isEmpty) {
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'No GPS waypoints recorded for this collar yet.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (ctx, i) {
+                          final g = items[i];
+                          final t = g.gpsTimestamp.toLocal();
+                          final hh = t.hour.toString().padLeft(2, '0');
+                          final mm = t.minute.toString().padLeft(2, '0');
+                          return ListTile(
+                            leading: Icon(
+                              g.isOfflineTelemetry
+                                  ? Icons.cloud_off_rounded
+                                  : Icons.location_on_rounded,
+                              color: ctx.colorScheme.primary,
+                            ),
+                            title: Text(
+                              '${g.latitude.toStringAsFixed(5)}, ${g.longitude.toStringAsFixed(5)}',
+                            ),
+                            subtitle: Text(
+                              '$hh:$mm • ${g.isOfflineTelemetry ? 'Buffered' : 'Live GPS'}',
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Directions',
+                              icon: const Icon(Icons.directions_rounded),
+                              onPressed: () =>
+                                  ExternalActions.openMapDirections(
+                                    latitude: g.latitude,
+                                    longitude: g.longitude,
+                                    label: '$petName ($hh:$mm)',
+                                    context: ctx,
+                                  ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final width = context.screenWidth;
     final margin = _horizontalMargin(width);
@@ -59,11 +173,12 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
 
     final locationText = collar != null
         ? (gpsStreamAsync?.when(
-            data: (gps) =>
-                'Lat: ${gps.latitude.toStringAsFixed(4)}, Lng: ${gps.longitude.toStringAsFixed(4)} (${gps.isOfflineTelemetry ? "Buffered" : "Live"})',
-            loading: () => 'Receiving Realtime GPS Telemetry…',
-            error: (_, __) => 'Collar GPS Standby',
-          ) ?? 'Collar GPS Standby')
+                data: (gps) =>
+                    'Lat: ${gps.latitude.toStringAsFixed(4)}, Lng: ${gps.longitude.toStringAsFixed(4)} (${gps.isOfflineTelemetry ? "Buffered" : "Live"})',
+                loading: () => 'Receiving Realtime GPS Telemetry…',
+                error: (_, __) => 'Collar GPS Standby',
+              ) ??
+              'Collar GPS Standby')
         : 'No Collar Connected (Standby)';
 
     return Scaffold(
@@ -75,7 +190,7 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.my_location_rounded),
             tooltip: 'Center on $petName',
-            onPressed: () => context.showSnackbar('Centering on $petName…'),
+            onPressed: () => setState(() => _recenterTrigger++),
           ),
         ],
       ),
@@ -108,13 +223,19 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                             children: [
                               for (final p in pets) ...[
                                 Padding(
-                                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.sm,
+                                  ),
                                   child: FilterChip(
                                     avatar: CircleAvatar(
-                                      backgroundImage: (p.imageUrl != null && p.imageUrl!.isNotEmpty)
+                                      backgroundImage:
+                                          (p.imageUrl != null &&
+                                              p.imageUrl!.isNotEmpty)
                                           ? NetworkImage(p.imageUrl!)
                                           : null,
-                                      child: (p.imageUrl == null || p.imageUrl!.isEmpty)
+                                      child:
+                                          (p.imageUrl == null ||
+                                              p.imageUrl!.isEmpty)
                                           ? const Icon(Icons.pets, size: 14)
                                           : null,
                                     ),
@@ -122,7 +243,12 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                                     selected: p.id == selectedId,
                                     onSelected: (selected) {
                                       if (selected) {
-                                        ref.read(selectedPetIdProvider.notifier).state = p.id;
+                                        ref
+                                            .read(
+                                              selectedPetIdProvider.notifier,
+                                            )
+                                            .state = p
+                                            .id;
                                       }
                                     },
                                     selectedColor: scheme.primaryContainer,
@@ -142,8 +268,13 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                     latitude: lat,
                     longitude: lng,
                     petName: petName,
+                    recenterTrigger: _recenterTrigger,
                     height: isWide ? 380 : 300,
-                    onTap: () => context.showSnackbar(collar != null ? 'Interactive GPS Tracking Active' : 'Pair a Smart Collar to activate realtime GPS tracking'),
+                    onTap: () => context.showSnackbar(
+                      collar != null
+                          ? 'Interactive GPS Tracking Active'
+                          : 'Pair a Smart Collar to activate realtime GPS tracking',
+                    ),
                   ),
                   AppSpacing.vGapMd,
                   if (collar != null) ...[
@@ -167,7 +298,9 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                       battery: '${collar.batteryPercentage}%',
                       status: latestGps == null
                           ? 'Awaiting Fix'
-                          : (latestGps.isOfflineTelemetry ? 'Buffered' : 'Live GPS'),
+                          : (latestGps.isOfflineTelemetry
+                                ? 'Buffered'
+                                : 'Live GPS'),
                       lastSync: latestGps != null
                           ? '${latestGps.gpsTimestamp.hour.toString().padLeft(2, '0')}:${latestGps.gpsTimestamp.minute.toString().padLeft(2, '0')}'
                           : 'No fix yet',
@@ -190,8 +323,11 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                         ),
                         AppSpacing.hGapSm,
                         IconButton.outlined(
-                          onPressed: () =>
-                              context.showSnackbar('Location history…'),
+                          onPressed: () => _showLocationHistorySheet(
+                            context,
+                            collar.id,
+                            petName,
+                          ),
                           icon: const Icon(
                             Icons.history_rounded,
                             size: AppIconSizes.md,
@@ -205,7 +341,13 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         children: [
-                          Icon(Icons.wifi_off_rounded, size: 40, color: scheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                          Icon(
+                            Icons.wifi_off_rounded,
+                            size: 40,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
+                            ),
+                          ),
                           AppSpacing.vGapSm,
                           Text(
                             'No Smart Collar Connected',
@@ -223,7 +365,8 @@ class SmartCollarTrackingScreen extends ConsumerWidget {
                           ),
                           AppSpacing.vGapMd,
                           FilledButton.icon(
-                            onPressed: () => context.push(RoutePaths.ownerCollarSettings),
+                            onPressed: () =>
+                                context.push(RoutePaths.ownerCollarSettings),
                             icon: const Icon(Icons.add_link_rounded),
                             label: const Text('Pair Smart Collar'),
                           ),
@@ -277,8 +420,8 @@ class _TelemetryStatusBanner extends StatelessWidget {
 
     final title = hasLiveFix
         ? (isOffline
-            ? 'Showing buffered GPS location for $petName'
-            : 'Live GPS fix received for $petName')
+              ? 'Showing buffered GPS location for $petName'
+              : 'Live GPS fix received for $petName')
         : 'Waiting for first GPS fix from $petName\'s collar';
     final subtitle = recordedAt != null
         ? 'Recorded at ${recordedAt!.hour.toString().padLeft(2, '0')}:${recordedAt!.minute.toString().padLeft(2, '0')} · Move outdoors for best accuracy'
@@ -286,10 +429,7 @@ class _TelemetryStatusBanner extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: AppRadius.brCard,
-      ),
+      decoration: BoxDecoration(color: bgColor, borderRadius: AppRadius.brCard),
       child: Row(
         children: [
           Icon(

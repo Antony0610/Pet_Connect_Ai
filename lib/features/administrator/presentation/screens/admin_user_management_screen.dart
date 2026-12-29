@@ -11,6 +11,7 @@ import 'package:petconnect_ai/features/administrator/presentation/widgets/admin_
 import 'package:petconnect_ai/features/auth/presentation/providers/session_service.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/buttons/app_button.dart';
+import 'package:petconnect_ai/shared/widgets/buttons/quick_action_button.dart';
 import 'package:petconnect_ai/shared/widgets/chips/app_chip.dart';
 import 'package:petconnect_ai/shared/widgets/inputs/app_text_field.dart';
 import 'package:petconnect_ai/shared/widgets/states/error_view.dart';
@@ -221,7 +222,7 @@ class _AdminUserManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Global User Stats Header ────────────────────────
+                // â”€â”€ Global User Stats Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildUserStatsRow(
                   theme,
                   colorScheme,
@@ -233,12 +234,12 @@ class _AdminUserManagementScreenState
 
                 AppSpacing.vGapMd,
 
-                // ── Quick Module Jump Navigation ─────────────────────
+                // â”€â”€ Quick Module Jump Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildQuickModulesRow(theme, colorScheme),
 
                 AppSpacing.vGapLg,
 
-                // ── Search Bar & Role Filters ────────────────────────
+                // â”€â”€ Search Bar & Role Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 AppTextField(
                   controller: _searchController,
                   hintText: 'Search by user name, email, or ID...',
@@ -252,7 +253,7 @@ class _AdminUserManagementScreenState
 
                 AppSpacing.vGapLg,
 
-                // ── Directory Header & User Roster Cards ─────────────
+                // â”€â”€ Directory Header & User Roster Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -351,7 +352,7 @@ class _AdminUserManagementScreenState
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -460,19 +461,15 @@ class _AdminUserManagementScreenState
           final color = m['color'] as Color;
           final label = m['label'] as String;
           final path = m['path'] as String;
-          final iconColor = isDark
-              ? (Color.lerp(color, Colors.white, 0.36) ?? color)
-              : (Color.lerp(color, const Color(0xFF171916), 0.14) ?? color);
+          final tone = resolveQuickActionTone(color, isDark: isDark);
 
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: Material(
-              color: color.withValues(alpha: isDark ? 0.16 : 0.085),
+              color: tone.fill,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(
-                  color: color.withValues(alpha: isDark ? 0.34 : 0.20),
-                ),
+                side: BorderSide(color: tone.border),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -485,7 +482,7 @@ class _AdminUserManagementScreenState
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, color: iconColor, size: 18),
+                      Icon(icon, color: tone.icon, size: 18),
                       const SizedBox(width: 8),
                       Text(
                         label,
@@ -565,7 +562,7 @@ class _AdminUserManagementScreenState
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -655,7 +652,7 @@ class _AdminUserManagementScreenState
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${user.email ?? 'No email'} • Joined $joined',
+                          '${user.email ?? 'No email'} â€¢ Joined $joined',
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontSize: 12,

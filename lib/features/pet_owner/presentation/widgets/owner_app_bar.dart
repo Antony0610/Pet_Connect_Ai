@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import 'package:petconnect_ai/core/theme/tokens/app_durations.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
@@ -39,49 +40,54 @@ class OwnerGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final scheme = context.colorScheme;
     final isDark = context.theme.brightness == Brightness.dark;
     final topInset = context.viewPadding.top;
+    final reduced = AppDurations.prefersReducedMotion(context);
+
+    final bar = Container(
+      height: toolbarHeight + topInset,
+      padding: EdgeInsets.only(
+        top: topInset,
+        left: AppSpacing.marginMobile,
+        right: AppSpacing.marginMobile,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(
+          alpha: reduced ? 0.96 : (isDark ? 0.84 : 0.82),
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.28),
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (leading != null) ...[
+            leading!,
+            AppSpacing.hGapSm,
+          ] else if (brandIcon != null) ...[
+            Icon(brandIcon, color: scheme.primary, size: AppIconSizes.md),
+            AppSpacing.hGapSm,
+          ],
+          if (title != null)
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: title!,
+              ),
+            ),
+          if (title == null) const Spacer(),
+          ...actions,
+        ],
+      ),
+    );
+
+    if (reduced) return bar;
 
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          height: toolbarHeight + topInset,
-          padding: EdgeInsets.only(
-            top: topInset,
-            left: AppSpacing.marginMobile,
-            right: AppSpacing.marginMobile,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.surface.withValues(
-              alpha: isDark ? 0.72 : 0.68,
-            ),
-            border: Border(
-              bottom: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.20),
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              if (leading != null) ...[
-                leading!,
-                AppSpacing.hGapSm,
-              ] else if (brandIcon != null) ...[
-                Icon(brandIcon, color: scheme.primary, size: AppIconSizes.md),
-                AppSpacing.hGapSm,
-              ],
-              if (title != null)
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: title!,
-                  ),
-                ),
-              if (title == null) const Spacer(),
-              ...actions,
-            ],
-          ),
-        ),
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: bar,
       ),
     );
   }

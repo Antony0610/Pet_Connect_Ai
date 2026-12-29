@@ -6,7 +6,6 @@ import 'package:petconnect_ai/features/realtime/domain/entities/direct_message.d
 import 'package:petconnect_ai/features/realtime/domain/entities/user_notification.dart';
 import 'package:petconnect_ai/features/realtime/domain/repositories/realtime_repository.dart';
 import 'package:petconnect_ai/features/realtime/domain/usecases/realtime_usecases.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 final realtimeRemoteDataSourceProvider = Provider<RealtimeRemoteDataSource>((
   ref,
@@ -93,7 +92,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
       (notifications) async {
         if (_currentUserId.isEmpty) return notifications;
         try {
-          final prefs = await SharedPreferences.getInstance();
+          final prefs = ref.read(sharedPreferencesProvider);
           final cleared = prefs.getStringList(_clearedKey)?.toSet() ?? {};
           final readIds = prefs.getStringList(_readKey)?.toSet() ?? {};
 
@@ -129,7 +128,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
         (notifications) async {
           if (_currentUserId.isEmpty) return notifications;
           try {
-            final prefs = await SharedPreferences.getInstance();
+            final prefs = ref.read(sharedPreferencesProvider);
             final cleared = prefs.getStringList(_clearedKey)?.toSet() ?? {};
             final readIds = prefs.getStringList(_readKey)?.toSet() ?? {};
 
@@ -193,7 +192,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
     // 2. Persist read status locally scoped by userId
     if (_currentUserId.isNotEmpty) {
       try {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = ref.read(sharedPreferencesProvider);
         final readIds = prefs.getStringList(_readKey) ?? [];
         if (!readIds.contains(notificationId)) {
           readIds.add(notificationId);
@@ -235,7 +234,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
     // 2. Persist read status locally (properly awaited, user-scoped)
     if (_currentUserId.isNotEmpty && currentList.isNotEmpty) {
       try {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = ref.read(sharedPreferencesProvider);
         final readIds = prefs.getStringList(_readKey) ?? [];
         for (final n in currentList) {
           if (!readIds.contains(n.id)) {
@@ -262,7 +261,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
     final previous = state.valueOrNull;
     if (_currentUserId.isNotEmpty) {
       try {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = ref.read(sharedPreferencesProvider);
         final cleared = prefs.getStringList(_clearedKey) ?? [];
         if (!cleared.contains(notificationId)) {
           cleared.add(notificationId);
@@ -287,7 +286,7 @@ class UserNotificationsNotifier extends AsyncNotifier<List<UserNotification>> {
     final currentList = state.valueOrNull ?? const <UserNotification>[];
     if (_currentUserId.isNotEmpty && currentList.isNotEmpty) {
       try {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = ref.read(sharedPreferencesProvider);
         final cleared = prefs.getStringList(_clearedKey) ?? [];
         for (final n in currentList) {
           if (!cleared.contains(n.id)) {

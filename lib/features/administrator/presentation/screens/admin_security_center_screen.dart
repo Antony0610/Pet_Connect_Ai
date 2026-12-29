@@ -61,17 +61,17 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Security Posture Banner ──────────────────────────
+                  // â”€â”€ Security Posture Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   _buildSecurityPostureBanner(theme, colorScheme, posture),
 
                   AppSpacing.vGapLg,
 
-                  // ── Security Metrics Grid ───────────────────────────
+                  // â”€â”€ Security Metrics Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   _buildSecurityMetricsGrid(theme, colorScheme, posture),
 
                   AppSpacing.vGapLg,
 
-                  // ── System Hardening Controls ────────────────────────
+                  // â”€â”€ System Hardening Controls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   _buildHardeningControlsSection(
                     context,
                     theme,
@@ -81,7 +81,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
 
                   AppSpacing.vGapLg,
 
-                  // ── Recent Threat & Audit Ticker ─────────────────────
+                  // â”€â”€ Recent Threat & Audit Ticker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                   _buildThreatTickerSection(
                     context,
                     theme,
@@ -262,7 +262,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -341,7 +341,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            color: isDark ? const Color(0xFF1C2420) : Colors.white,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
@@ -560,7 +560,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${log.action} • ${log.resourceType}',
+                '${log.action} â€¢ ${log.resourceType}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

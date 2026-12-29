@@ -111,15 +111,16 @@ abstract final class AppColors {
   static const Color darkOnSurfaceVariant = Color(0xFF9BA398);
 
   static const Color darkSurfaceDim = Color(0xFF0A0D0B);
-  static const Color darkSurfaceBright = Color(0xFF2B342F);
+  static const Color darkSurfaceBright = Color(0xFF333F39);
   static const Color darkSurfaceContainerLowest = Color(0xFF0A0D0B);
-  static const Color darkSurfaceContainerLow = Color(0xFF151B18);
-  static const Color darkSurfaceContainer = Color(0xFF1B221E);
-  static const Color darkSurfaceContainerHigh = Color(0xFF222A25);
-  static const Color darkSurfaceContainerHighest = Color(0xFF2A342E);
+  static const Color darkSurfaceContainerLow = Color(0xFF161D19);
+  static const Color darkSurfaceContainer = Color(0xFF1C2420);
+  static const Color darkSurfaceContainerHigh = Color(0xFF242E29);
+  static const Color darkSurfaceContainerHighest = Color(0xFF2E3A34);
 
-  static const Color darkOutline = Color(0xFF6B756C);
-  static const Color darkOutlineVariant = Color(0xFF2A332E);
+  static const Color darkOutline = Color(0xFF748076);
+  // Warm translucent chalk hairline stays crisp over every elevated dark tier.
+  static const Color darkOutlineVariant = Color(0x26F2EFE8);
   static const Color darkSurfaceTint = Color(0xFF5CC4A0);
   static const Color darkInverseSurface = Color(0xFFF2EFE8);
   static const Color darkInverseOnSurface = Color(0xFF171916);

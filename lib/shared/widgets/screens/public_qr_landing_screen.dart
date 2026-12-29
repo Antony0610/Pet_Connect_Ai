@@ -84,13 +84,13 @@ class PublicQrLandingScreen extends StatelessWidget {
   String get _appBarTitle {
     switch (type) {
       case 'missing':
-        return '🚨 Missing Pet Alert';
+        return 'ðŸš¨ Missing Pet Alert';
       case 'emergency':
-        return '🛡️ Emergency Pass';
+        return 'ðŸ›¡ï¸ Emergency Pass';
       case 'adopt':
-        return '🐾 Adoption Profile';
+        return 'ðŸ¾ Adoption Profile';
       case 'verify':
-        return '💉 Immunization Verification';
+        return 'ðŸ’‰ Immunization Verification';
       default:
         return 'PetConnect QR Verification';
     }
@@ -211,7 +211,7 @@ class PublicQrLandingScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
         boxShadow: [
@@ -263,7 +263,7 @@ class PublicQrLandingScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$species • $breed',
+                      '$species â€¢ $breed',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -308,7 +308,7 @@ class PublicQrLandingScreen extends StatelessWidget {
                   AppSpacing.hGapSm,
                   Expanded(
                     child: Text(
-                      'GUARANTEED REWARD: ${reward.startsWith('₹') ? reward : '₹$reward'}',
+                      'GUARANTEED REWARD: ${reward.startsWith('â‚¹') ? reward : 'â‚¹$reward'}',
                       style: const TextStyle(
                         color: Color(0xFF78350F),
                         fontWeight: FontWeight.w900,
@@ -522,7 +522,7 @@ class PublicQrLandingScreen extends StatelessWidget {
     return Column(
       children: [
         Text(
-          'Protected by PetConnect AI • Cryptographic Animal Health Network',
+          'Protected by PetConnect AI â€¢ Cryptographic Animal Health Network',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
@@ -548,7 +548,7 @@ class PublicQrLandingScreen extends StatelessWidget {
     final url = _buildFullWebUrl();
     final petName = queryParams['name'] ?? queryParams['pet'] ?? 'Companion';
     ExternalActions.shareText(
-      '🚨 PetConnect AI $type notice for $petName:\n$url',
+      'ðŸš¨ PetConnect AI $type notice for $petName:\n$url',
       subject: 'PetConnect AI Notice: $petName',
     );
   }

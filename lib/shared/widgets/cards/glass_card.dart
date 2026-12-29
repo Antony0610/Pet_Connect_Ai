@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -47,17 +45,17 @@ class GlassCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Translucent surface: 70% in Light (per spec), a slightly more opaque
-    // tonal surface in Dark so content stays legible over dark backgrounds.
+    // Elevated translucent tonal surface without BackdropFilter so scrolling
+    // lists stay crisp and avoid expensive per-card GPU offscreen readbacks.
     final surface = isDark
-        ? colorScheme.surfaceContainer.withValues(alpha: 0.55)
-        : colorScheme.surfaceContainerLowest.withValues(alpha: 0.70);
+        ? colorScheme.surfaceContainerLow.withValues(alpha: 0.88)
+        : colorScheme.surfaceContainerLowest.withValues(alpha: 0.90);
 
     // Hairline "frosted" edge — a light border in Light, a faint light border
     // in Dark to catch the glass highlight.
     final borderColor = isDark
-        ? colorScheme.onSurface.withValues(alpha: 0.14)
-        : colorScheme.outlineVariant.withValues(alpha: 0.55);
+        ? colorScheme.outlineVariant.withValues(alpha: 0.85)
+        : colorScheme.outlineVariant.withValues(alpha: 0.65);
 
     Widget content = Padding(padding: padding, child: child);
 
@@ -84,14 +82,6 @@ class GlassCard extends StatelessWidget {
       child: content,
     );
 
-    final blurred = ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: surfaceLayer,
-      ),
-    );
-
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
@@ -99,7 +89,9 @@ class GlassCard extends StatelessWidget {
           isDark ? Brightness.dark : Brightness.light,
         ),
       ),
-      child: clipContent ? blurred : surfaceLayer,
+      child: clipContent
+          ? ClipRRect(borderRadius: borderRadius, child: surfaceLayer)
+          : surfaceLayer,
     );
   }
 }

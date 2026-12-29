@@ -100,7 +100,7 @@ class _AdminCommunityModerationScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Queue Header Banner ──────────────────────────────
+                // â”€â”€ Queue Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildModerationHeaderBanner(
                   theme,
                   colorScheme,
@@ -109,12 +109,12 @@ class _AdminCommunityModerationScreenState
 
                 AppSpacing.vGapLg,
 
-                // ── Category Filters ────────────────────────────────
+                // â”€â”€ Category Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildCategoryFilterChips(theme, colorScheme),
 
                 AppSpacing.vGapMd,
 
-                // ── Flagged Content Cards ────────────────────────────
+                // â”€â”€ Flagged Content Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (filtered.isEmpty)
                   _buildCleanEmptyState(theme, colorScheme)
                 else
@@ -142,7 +142,7 @@ class _AdminCommunityModerationScreenState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -183,7 +183,7 @@ class _AdminCommunityModerationScreenState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$pendingCount items pending review • AI Safety Filter Active',
+                  '$pendingCount items pending review â€¢ AI Safety Filter Active',
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 12,
@@ -313,7 +313,7 @@ class _AdminCommunityModerationScreenState
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -352,14 +352,14 @@ class _AdminCommunityModerationScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$authorName • $contentType',
+                          '$authorName â€¢ $contentType',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
                         ),
                         Text(
-                          'Reported ${item['time']} • Reason: ${item['reason']}',
+                          'Reported ${item['time']} â€¢ Reason: ${item['reason']}',
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontSize: 12,
@@ -395,7 +395,7 @@ class _AdminCommunityModerationScreenState
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF0F172A)
+                      ? const Color(0xFF0E1210)
                       : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
                 ),

@@ -54,7 +54,7 @@ class _AiDiagnosticCenterScreenState
     'Excessive Thirst / Urination',
   ];
 
-  final List<String> _durations = const ['< 24 Hours', '1–3 Days', '1+ Week'];
+  final List<String> _durations = const ['< 24 Hours', '1â€“3 Days', '1+ Week'];
 
   @override
   void dispose() {
@@ -139,7 +139,7 @@ class _AiDiagnosticCenterScreenState
         _liveResult = parsed;
       });
     } else {
-      // Honest degraded state — never fabricate diagnostic certainty when AI fails
+      // Honest degraded state â€” never fabricate diagnostic certainty when AI fails
       setState(() {
         _isAnalyzing = false;
         _liveResult = null;
@@ -228,8 +228,8 @@ class _AiDiagnosticCenterScreenState
           'DO NOT administer human pain medications (Paracetamol, Ibuprofen, Aspirin) as they cause fatal organ toxicity in pets.';
       final rawContra = map['contraindications'];
       if (rawContra is List && rawContra.isNotEmpty) {
-        contra = rawContra.map((e) => e.toString()).join('\n• ');
-        contra = '• $contra';
+        contra = rawContra.map((e) => e.toString()).join('\nâ€¢ ');
+        contra = 'â€¢ $contra';
       } else if (rawContra is String && rawContra.isNotEmpty) {
         contra = rawContra;
       }
@@ -332,12 +332,12 @@ class _AiDiagnosticCenterScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Patient Selector ──────────────────────────────────
+                // â”€â”€ Patient Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Text(
                   'Active Patient Profile',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? scheme.primary : const Color(0xFF0F172A),
+                    color: isDark ? scheme.primary : const Color(0xFF0E1210),
                     fontSize: 13,
                   ),
                 ),
@@ -355,7 +355,7 @@ class _AiDiagnosticCenterScreenState
                           selected: isSelected,
                           selectedColor: scheme.primaryContainer,
                           backgroundColor: isDark
-                              ? const Color(0xFF1E293B)
+                              ? const Color(0xFF1C2420)
                               : const Color(0xFFF1F5F9),
                           labelStyle: TextStyle(
                             fontSize: 12,
@@ -368,13 +368,13 @@ class _AiDiagnosticCenterScreenState
                                       : scheme.onPrimaryContainer)
                                 : (isDark
                                       ? const Color(0xFFCBD5E1)
-                                      : const Color(0xFF0F172A)),
+                                      : const Color(0xFF0E1210)),
                           ),
                           side: BorderSide(
                             color: isSelected
                                 ? scheme.primary
                                 : (isDark
-                                      ? const Color(0xFF334155)
+                                      ? const Color(0xFF2E3A34)
                                       : const Color(0xFFCBD5E1)),
                           ),
                           onSelected: (val) {
@@ -392,12 +392,12 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Multi-Symptom Selector ────────────────────────────
+                // â”€â”€ Multi-Symptom Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Text(
                   'Select Observed Symptoms (${_selectedSymptoms.length} selected)',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? scheme.primary : const Color(0xFF0F172A),
+                    color: isDark ? scheme.primary : const Color(0xFF0E1210),
                     fontSize: 13,
                   ),
                 ),
@@ -417,7 +417,7 @@ class _AiDiagnosticCenterScreenState
                           ? scheme.primary
                           : scheme.onPrimaryContainer,
                       backgroundColor: isDark
-                          ? const Color(0xFF1E293B)
+                          ? const Color(0xFF1C2420)
                           : const Color(0xFFF1F5F9),
                       labelStyle: TextStyle(
                         fontSize: 12,
@@ -430,13 +430,13 @@ class _AiDiagnosticCenterScreenState
                                   : scheme.onPrimaryContainer)
                             : (isDark
                                   ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF0F172A)),
+                                  : const Color(0xFF0E1210)),
                       ),
                       side: BorderSide(
                         color: isSelected
                             ? scheme.primary
                             : (isDark
-                                  ? const Color(0xFF334155)
+                                  ? const Color(0xFF2E3A34)
                                   : const Color(0xFFCBD5E1)),
                       ),
                       onSelected: (selected) {
@@ -455,12 +455,12 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Symptom Duration Selector ─────────────────────────
+                // â”€â”€ Symptom Duration Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 Text(
                   'Symptom Duration',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? scheme.primary : const Color(0xFF0F172A),
+                    color: isDark ? scheme.primary : const Color(0xFF0E1210),
                     fontSize: 13,
                   ),
                 ),
@@ -488,7 +488,7 @@ class _AiDiagnosticCenterScreenState
                           ? scheme.primary.withValues(alpha: 0.25)
                           : scheme.primaryContainer,
                       backgroundColor: isDark
-                          ? const Color(0xFF1E293B)
+                          ? const Color(0xFF1C2420)
                           : const Color(0xFFF1F5F9),
                       labelStyle: TextStyle(
                         fontSize: 12,
@@ -501,13 +501,13 @@ class _AiDiagnosticCenterScreenState
                                   : scheme.onPrimaryContainer)
                             : (isDark
                                   ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF0F172A)),
+                                  : const Color(0xFF0E1210)),
                       ),
                       side: BorderSide(
                         color: isSelected
                             ? scheme.primary
                             : (isDark
-                                  ? const Color(0xFF334155)
+                                  ? const Color(0xFF2E3A34)
                                   : const Color(0xFFCBD5E1)),
                       ),
                       onSelected: (selected) {
@@ -520,12 +520,12 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Owner Observations Text Field ─────────────────────
+                // â”€â”€ Owner Observations Text Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 TextField(
                   controller: _notesController,
                   maxLines: 2,
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: isDark ? Colors.white : const Color(0xFF0E1210),
                     fontSize: 13,
                   ),
                   decoration: InputDecoration(
@@ -549,7 +549,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Run AI Diagnostic Button ──────────────────────────
+                // â”€â”€ Run AI Diagnostic Button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -587,7 +587,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapXl,
 
-                // ── Live Assessment Result Dashboard ──────────────────
+                // â”€â”€ Live Assessment Result Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (_liveResult != null) ...[
                   _buildDiagnosticResultCard(
                     context,
@@ -597,7 +597,7 @@ class _AiDiagnosticCenterScreenState
                   AppSpacing.vGapXl,
                 ],
 
-                // ── Veterinary Escalation Banner ───────────────────────
+                // â”€â”€ Veterinary Escalation Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 AppCard(
                   backgroundColor: isDark
                       ? scheme.primaryContainer.withValues(alpha: 0.25)
@@ -620,7 +620,7 @@ class _AiDiagnosticCenterScreenState
                                 fontWeight: FontWeight.bold,
                                 color: isDark
                                     ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                    : const Color(0xFF0E1210),
                               ),
                             ),
                             Text(
@@ -643,7 +643,7 @@ class _AiDiagnosticCenterScreenState
                             : () {
                                 final shareText =
                                     '''
-🩺 PetConnect AI Clinical Assessment
+ðŸ©º PetConnect AI Clinical Assessment
 Patient: $petName
 Symptoms: ${_selectedSymptoms.join(", ")}
 Duration: $_selectedDuration
@@ -707,7 +707,7 @@ ${_liveResult!.summary}
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header Banner ──────────────────────────────────
+          // â”€â”€ Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Row(
             children: [
               Container(
@@ -736,7 +736,7 @@ ${_liveResult!.summary}
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: isDark ? Colors.white : const Color(0xFF0E1210),
                       ),
                     ),
                     Text(
@@ -746,7 +746,7 @@ ${_liveResult!.summary}
                         fontWeight: FontWeight.w600,
                         color: isDark
                             ? Colors.white70
-                            : const Color(0xFF334155),
+                            : const Color(0xFF2E3A34),
                       ),
                     ),
                   ],
@@ -775,7 +775,7 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapLg,
 
-          // ── Differential Breakdown Bars ─────────────────────
+          // â”€â”€ Differential Breakdown Bars â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Text(
             'DIFFERENTIAL PROBABILITY SPECTRUM',
             style: TextStyle(
@@ -798,7 +798,7 @@ ${_liveResult!.summary}
           ],
           AppSpacing.vGapLg,
 
-          // ── Clinical Synthesis ──────────────────────────────
+          // â”€â”€ Clinical Synthesis â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Text(
             'CLINICAL SYNTHESIS & FINDINGS',
             style: TextStyle(
@@ -828,13 +828,13 @@ ${_liveResult!.summary}
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                color: isDark ? Colors.white : const Color(0xFF1C2420),
               ),
             ),
           ),
           AppSpacing.vGapLg,
 
-          // ── Actionable Home Care ─────────────────────────────
+          // â”€â”€ Actionable Home Care â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Text(
             'RECOMMENDED HOME CARE & FIRST AID',
             style: TextStyle(
@@ -851,7 +851,7 @@ ${_liveResult!.summary}
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF1E293B)
+                    ? const Color(0xFF1C2420)
                     : const Color(0xFFF0FDF4),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
@@ -873,7 +873,7 @@ ${_liveResult!.summary}
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.35,
-                        color: isDark ? Colors.white : const Color(0xFF1E293B),
+                        color: isDark ? Colors.white : const Color(0xFF1C2420),
                       ),
                     ),
                   ),
@@ -883,7 +883,7 @@ ${_liveResult!.summary}
           ],
           AppSpacing.vGapLg,
 
-          // ── Contraindication Safety Warning ──────────────────
+          // â”€â”€ Contraindication Safety Warning â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -918,7 +918,7 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapLg,
 
-          // ── Action Buttons ──────────────────────────────────
+          // â”€â”€ Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Row(
             children: [
               Expanded(
@@ -980,7 +980,7 @@ ${_liveResult!.summary}
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                color: isDark ? Colors.white : const Color(0xFF1C2420),
               ),
             ),
             Text(

@@ -125,67 +125,98 @@ class _OwnerBottomNavBarState extends State<OwnerBottomNavBar> {
           ),
           child: ClipRRect(
             borderRadius: AppRadius.brPill,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                height: 64,
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLowest.withValues(alpha: 0.90),
-                  borderRadius: AppRadius.brPill,
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.8),
+            child: reduced
+                ? _buildBarBody(
+                    context,
+                    scheme,
+                    palette,
+                    brightness,
+                    reduced,
+                    tabCount,
+                  )
+                : BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                    child: _buildBarBody(
+                      context,
+                      scheme,
+                      palette,
+                      brightness,
+                      reduced,
+                      tabCount,
+                    ),
                   ),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final itemWidth = constraints.maxWidth / tabCount;
-                    return Stack(
-                      children: [
-                        // Sliding active pill indicator (glides from prior tab!)
-                        AnimatedPositioned(
-                          duration: reduced
-                              ? Duration.zero
-                              : AppDurations.medium2,
-                          curve: AppDurations.standard,
-                          left: itemWidth * _displayIndex,
-                          top: 0,
-                          bottom: 0,
-                          width: itemWidth,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: palette.accentContainer(brightness),
-                              borderRadius: AppRadius.brPill,
-                            ),
-                          ),
-                        ),
-                        // Interactive tab items
-                        Row(
-                          children: [
-                            for (final tab in OwnerTab.values)
-                              _OwnerNavItem(
-                                tab: tab,
-                                isActive: tab == widget.currentTab,
-                                activeColor: palette.onAccentContainer(
-                                  brightness,
-                                ),
-                                onTap: () {
-                                  if (tab != widget.currentTab) {
-                                    HapticFeedback.selectionClick();
-                                  }
-                                  widget.onTabSelected(tab);
-                                },
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBarBody(
+    BuildContext context,
+    ColorScheme scheme,
+    PortalPalette palette,
+    Brightness brightness,
+    bool reduced,
+    int tabCount,
+  ) {
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: brightness == Brightness.dark
+            ? scheme.surfaceContainer.withValues(alpha: reduced ? 0.98 : 0.92)
+            : scheme.surfaceContainerLowest.withValues(
+                alpha: reduced ? 0.98 : 0.92,
+              ),
+        borderRadius: AppRadius.brPill,
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(
+            alpha: brightness == Brightness.dark ? 0.95 : 0.85,
+          ),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = constraints.maxWidth / tabCount;
+          return Stack(
+            children: [
+              // Sliding active pill indicator (glides smoothly at 200ms).
+              AnimatedPositioned(
+                duration: reduced
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                curve: AppDurations.standard,
+                left: itemWidth * _displayIndex,
+                top: 0,
+                bottom: 0,
+                width: itemWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: palette.accentContainer(brightness),
+                    borderRadius: AppRadius.brPill,
+                  ),
+                ),
+              ),
+              // Interactive tab items
+              Row(
+                children: [
+                  for (final tab in OwnerTab.values)
+                    _OwnerNavItem(
+                      tab: tab,
+                      isActive: tab == widget.currentTab,
+                      activeColor: palette.onAccentContainer(brightness),
+                      onTap: () {
+                        if (tab != widget.currentTab) {
+                          HapticFeedback.selectionClick();
+                        }
+                        widget.onTabSelected(tab);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

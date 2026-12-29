@@ -145,7 +145,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         final petsRes = await supabase
             .from('pets')
             .select()
-            .or('name.ilike.%$safeQuery%,breed.ilike.%$safeQuery%,species.ilike.%$safeQuery%')
+            .or(
+              'name.ilike.%$safeQuery%,breed.ilike.%$safeQuery%,species.ilike.%$safeQuery%',
+            )
             .limit(5);
 
         for (final p in petsRes as List) {
@@ -156,7 +158,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               title: m['name']?.toString() ?? 'Companion',
               category: 'Companion',
               icon: Icons.pets_rounded,
-              snippet: '${m['breed'] ?? m['species'] ?? 'Pet'} • Status: ${m['health_status'] ?? 'Active'}',
+              snippet:
+                  '${m['breed'] ?? m['species'] ?? 'Pet'} • Status: ${m['health_status'] ?? 'Active'}',
               color: AppColors.lightPrimary,
               route: RouteNames.ownerPetDetail,
               routeParams: {'petId': m['id'].toString()},
@@ -198,7 +201,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         final recordsRes = await supabase
             .from('health_records')
             .select()
-            .or('title.ilike.%$safeQuery%,diagnosis.ilike.%$safeQuery%,veterinarian_name.ilike.%$safeQuery%')
+            .or(
+              'title.ilike.%$safeQuery%,diagnosis.ilike.%$safeQuery%,veterinarian_name.ilike.%$safeQuery%',
+            )
             .limit(5);
 
         for (final r in recordsRes as List) {
@@ -209,7 +214,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               title: m['title']?.toString() ?? 'Medical Record',
               category: 'Health Record',
               icon: Icons.monitor_heart_rounded,
-              snippet: 'Diagnosis: ${m['diagnosis'] ?? 'Routine Care'} • ${m['veterinarian_name'] ?? 'Veterinary Clinic'}',
+              snippet:
+                  'Diagnosis: ${m['diagnosis'] ?? 'Routine Care'} • ${m['veterinarian_name'] ?? 'Veterinary Clinic'}',
               color: AppColors.success,
               route: RoutePaths.ownerHealthMedical,
             ),
@@ -224,7 +230,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         final alertsRes = await supabase
             .from('lost_pet_alerts')
             .select()
-            .or('last_seen_location.ilike.%$safeQuery%,description.ilike.%$safeQuery%')
+            .or(
+              'last_seen_location.ilike.%$safeQuery%,description.ilike.%$safeQuery%',
+            )
             .limit(5);
 
         for (final a in alertsRes as List) {
@@ -232,10 +240,12 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
           results.add(
             SearchResultItem(
               id: m['id'].toString(),
-              title: 'Lost Alert: ${m['last_seen_location'] ?? 'Community Alert'}',
+              title:
+                  'Lost Alert: ${m['last_seen_location'] ?? 'Community Alert'}',
               category: 'Lost & Found',
               icon: Icons.warning_amber_rounded,
-              snippet: '${m['description'] ?? 'Active alert'} • Status: ${m['alert_status'] ?? 'ACTIVE'}',
+              snippet:
+                  '${m['description'] ?? 'Active alert'} • Status: ${m['alert_status'] ?? 'ACTIVE'}',
               color: AppColors.lightError,
               route: RoutePaths.ownerCommunitySightings,
             ),
@@ -264,7 +274,13 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
     final filteredResults = _selectedCategory == 'All'
         ? _searchResults
-        : _searchResults.where((r) => r.category.toLowerCase().contains(_selectedCategory.toLowerCase())).toList();
+        : _searchResults
+              .where(
+                (r) => r.category.toLowerCase().contains(
+                  _selectedCategory.toLowerCase(),
+                ),
+              )
+              .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -285,7 +301,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 // ── Search Input Bar ────────────────────────────────
                 AppTextField(
                   controller: _searchController,
-                  hintText: 'Search companions, posts, medical records, or alerts...',
+                  hintText:
+                      'Search companions, posts, medical records, or alerts...',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -307,7 +324,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 AppSpacing.vGapLg,
 
                 // ── Recent Searches Section ──────────────────────────
-                if (_searchController.text.isEmpty && _recentSearches.isNotEmpty) ...[
+                if (_searchController.text.isEmpty &&
+                    _recentSearches.isNotEmpty) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -382,7 +400,11 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                       ),
                       child: Column(
                         children: [
-                          Icon(Icons.search_off_rounded, size: 48, color: colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 48,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           AppSpacing.vGapSm,
                           Text(
                             'No matching results found for "${_searchController.text}"',
@@ -395,7 +417,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                     )
                   else
                     ...filteredResults.map(
-                      (res) => _buildResultCard(context, theme, colorScheme, res),
+                      (res) =>
+                          _buildResultCard(context, theme, colorScheme, res),
                     ),
                 ] else ...[
                   Text(
@@ -491,7 +514,13 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         onTap: () {
           _saveSearchTerm(_searchController.text);
           if (res.routeParams.isNotEmpty) {
-            context.goNamed(res.route, pathParameters: res.routeParams);
+            context.pushNamed(res.route, pathParameters: res.routeParams);
+          } else if (res.route == RoutePaths.ownerCommunity ||
+              res.route == RoutePaths.ownerCollar ||
+              res.route == RoutePaths.ownerPets ||
+              res.route == RoutePaths.ownerProfile ||
+              res.route == RoutePaths.ownerHome) {
+            context.go(res.route);
           } else {
             context.push(res.route);
           }

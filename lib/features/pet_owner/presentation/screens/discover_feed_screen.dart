@@ -17,6 +17,7 @@ import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_widgets
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/community_photo_viewer.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// The **Discover Feed** screen.
 ///
@@ -45,7 +46,9 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final categoryFilter = _selectedTopic == 'All Topics' ? null : _selectedTopic;
+    final categoryFilter = _selectedTopic == 'All Topics'
+        ? null
+        : _selectedTopic;
     final postsAsync = ref.watch(communityPostsProvider(categoryFilter));
 
     return Scaffold(
@@ -66,7 +69,9 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _isGridView ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
+              _isGridView
+                  ? Icons.view_agenda_outlined
+                  : Icons.grid_view_rounded,
               color: scheme.primary,
             ),
             tooltip: _isGridView ? 'Feed View' : 'Explore Grid',
@@ -80,7 +85,8 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.refresh(communityPostsProvider(categoryFilter).future),
+        onRefresh: () async =>
+            ref.refresh(communityPostsProvider(categoryFilter).future),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -113,7 +119,8 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
                             fontWeight: AppTypography.semiBold,
                           ),
                           onSelected: (selected) {
-                            if (selected) setState(() => _selectedTopic = topic);
+                            if (selected)
+                              setState(() => _selectedTopic = topic);
                           },
                         );
                       },
@@ -128,7 +135,11 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.verified, color: scheme.primary, size: 18),
+                            Icon(
+                              Icons.verified,
+                              color: scheme.primary,
+                              size: 18,
+                            ),
                             AppSpacing.hGapXs,
                             Text(
                               'AI Verified',
@@ -198,7 +209,10 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text('Unable to load feed: $e', style: TextStyle(color: scheme.error)),
+        child: Text(
+          'Unable to load feed: $e',
+          style: TextStyle(color: scheme.error),
+        ),
       ),
       data: (posts) {
         if (posts.isEmpty) {
@@ -231,10 +245,15 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
         ),
       ),
       error: (e, _) => Center(
-        child: Text('Unable to load explore grid: $e', style: TextStyle(color: scheme.error)),
+        child: Text(
+          'Unable to load explore grid: $e',
+          style: TextStyle(color: scheme.error),
+        ),
       ),
       data: (posts) {
-        final photoPosts = posts.where((p) => p.imageUrl != null && p.imageUrl!.isNotEmpty).toList();
+        final photoPosts = posts
+            .where((p) => p.imageUrl != null && p.imageUrl!.isNotEmpty)
+            .toList();
 
         if (photoPosts.isEmpty) {
           return _buildEmptyState(context);
@@ -257,12 +276,18 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _DiscoverMediaImage(imageUrl: post.imageUrl!, height: double.infinity),
+                  _DiscoverMediaImage(
+                    imageUrl: post.imageUrl!,
+                    height: double.infinity,
+                  ),
                   Positioned(
                     bottom: 4,
                     right: 4,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: AppRadius.brPill,
@@ -270,7 +295,11 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.favorite_rounded, size: 11, color: Colors.redAccent),
+                          const Icon(
+                            Icons.favorite_rounded,
+                            size: 11,
+                            color: Colors.redAccent,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             '${post.likesCount}',
@@ -306,12 +335,16 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
               AppSpacing.vGapMd,
               Text(
                 'No posts in this category yet',
-                style: context.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                style: context.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               AppSpacing.vGapSm,
               Text(
                 'Share your own stories or photos to start the conversation!',
-                style: context.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -350,11 +383,17 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
       duration: const Duration(milliseconds: 650),
     );
 
-    _heartScaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.35), weight: 40),
-      TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.15), weight: 30),
-    ]).animate(CurvedAnimation(parent: _heartAnimController, curve: Curves.easeOutBack));
+    _heartScaleAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.35), weight: 40),
+          TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 30),
+          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.15), weight: 30),
+        ]).animate(
+          CurvedAnimation(
+            parent: _heartAnimController,
+            curve: Curves.easeOutBack,
+          ),
+        );
 
     _heartOpacityAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
@@ -394,7 +433,9 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
     setState(() {
       _isLiked = !_isLiked;
       _post = _post.copyWith(
-        likesCount: _isLiked ? _post.likesCount + 1 : (_post.likesCount > 0 ? _post.likesCount - 1 : 0),
+        likesCount: _isLiked
+            ? _post.likesCount + 1
+            : (_post.likesCount > 0 ? _post.likesCount - 1 : 0),
       );
     });
     await ref.read(communityRepositoryProvider).likePost(_post.id);
@@ -422,12 +463,21 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                 CircleAvatar(
                   radius: 16,
                   backgroundColor: scheme.primaryContainer,
-                  backgroundImage: (_post.authorAvatarUrl != null && _post.authorAvatarUrl!.isNotEmpty)
-                      ? NetworkImage(_post.authorAvatarUrl!)
+                  backgroundImage:
+                      (_post.authorAvatarUrl != null &&
+                          _post.authorAvatarUrl!.isNotEmpty)
+                      ? cachedNetworkImageProvider(
+                          _post.authorAvatarUrl!,
+                          maxWidth: 96,
+                          maxHeight: 96,
+                        )
                       : null,
-                  child: (_post.authorAvatarUrl == null || _post.authorAvatarUrl!.isEmpty)
+                  child:
+                      (_post.authorAvatarUrl == null ||
+                          _post.authorAvatarUrl!.isEmpty)
                       ? Text(
-                          (_post.authorName != null && _post.authorName!.isNotEmpty)
+                          (_post.authorName != null &&
+                                  _post.authorName!.isNotEmpty)
                               ? _post.authorName![0].toUpperCase()
                               : 'P',
                           style: TextStyle(
@@ -447,11 +497,16 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                         _post.authorName ?? 'Pet Owner',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: context.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
                         '${_post.category} • ${_timeAgo(_post.createdAt)}',
-                        style: context.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, fontSize: 11),
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -459,7 +514,12 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                 if (_post.location != null && _post.location!.isNotEmpty) ...[
                   Icon(Icons.location_on, size: 14, color: scheme.primary),
                   const SizedBox(width: 2),
-                  Text(_post.location!, style: context.textTheme.bodySmall?.copyWith(color: scheme.primary)),
+                  Text(
+                    _post.location!,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -467,13 +527,17 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
             if (_post.title.isNotEmpty) ...[
               Text(
                 _post.title,
-                style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: context.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               AppSpacing.vGapXs,
             ],
             Text(
               _post.content,
-              style: context.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface,
+              ),
             ),
             if (_post.imageUrl != null && _post.imageUrl!.isNotEmpty) ...[
               AppSpacing.vGapMd,
@@ -485,7 +549,10 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                     GestureDetector(
                       onTap: () => showCommunityPhotoViewer(context, _post),
                       onDoubleTap: _handleDoubleTapLike,
-                      child: _DiscoverMediaImage(imageUrl: _post.imageUrl!, height: 210),
+                      child: _DiscoverMediaImage(
+                        imageUrl: _post.imageUrl!,
+                        height: 210,
+                      ),
                     ),
 
                     if (_showHeartAnimation)
@@ -517,7 +584,10 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                       bottom: 8,
                       right: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: AppRadius.brPill,
@@ -525,7 +595,11 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.fullscreen_rounded, color: Colors.white, size: 14),
+                            Icon(
+                              Icons.fullscreen_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
                             SizedBox(width: 3),
                             Text(
                               'View Photo',
@@ -552,7 +626,15 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                     child: Wrap(
                       spacing: 6,
                       children: _post.tags
-                          .map((t) => Text('#$t', style: TextStyle(color: scheme.primary, fontSize: 12)))
+                          .map(
+                            (t) => Text(
+                              '#$t',
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          )
                           .toList(),
                     ),
                   )
@@ -562,7 +644,10 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                   onTap: _handleToggleLike,
                   borderRadius: AppRadius.brPill,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: _isLiked || _post.likesCount > 0
                           ? scheme.errorContainer.withValues(alpha: 0.20)
@@ -577,14 +662,18 @@ class _DiscoverPostCardState extends ConsumerState<_DiscoverPostCard>
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
                           size: 15,
-                          color: _isLiked || _post.likesCount > 0 ? scheme.error : scheme.onSurfaceVariant,
+                          color: _isLiked || _post.likesCount > 0
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           '${_post.likesCount}',
                           style: context.textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: _isLiked || _post.likesCount > 0 ? scheme.error : scheme.onSurfaceVariant,
+                            color: _isLiked || _post.likesCount > 0
+                                ? scheme.error
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -620,7 +709,9 @@ class _DiscoverMediaImage extends StatelessWidget {
     if (imageUrl.startsWith('data:image')) {
       try {
         final commaIdx = imageUrl.indexOf(',');
-        final base64Str = commaIdx != -1 ? imageUrl.substring(commaIdx + 1) : imageUrl;
+        final base64Str = commaIdx != -1
+            ? imageUrl.substring(commaIdx + 1)
+            : imageUrl;
         final bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
@@ -641,20 +732,18 @@ class _DiscoverMediaImage extends StatelessWidget {
         errorBuilder: (_, __, ___) => _errorPlaceholder(scheme),
       );
     } else {
-      return Image.network(
-        imageUrl,
+      return AppCachedImage(
+        imageUrl: imageUrl,
         height: height,
         width: double.infinity,
         fit: BoxFit.cover,
-        loadingBuilder: (ctx, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            height: height,
-            color: scheme.surfaceContainerLow,
-            child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          );
-        },
-        errorBuilder: (_, __, ___) => _errorPlaceholder(scheme),
+        memCacheWidth: 1080,
+        placeholder: (_) => Container(
+          height: height,
+          color: scheme.surfaceContainerLow,
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+        errorWidget: (_) => _errorPlaceholder(scheme),
       );
     }
   }
@@ -664,7 +753,11 @@ class _DiscoverMediaImage extends StatelessWidget {
       height: height,
       color: scheme.surfaceContainerLow,
       child: Center(
-        child: Icon(Icons.broken_image_rounded, color: scheme.onSurfaceVariant, size: 32),
+        child: Icon(
+          Icons.broken_image_rounded,
+          color: scheme.onSurfaceVariant,
+          size: 32,
+        ),
       ),
     );
   }

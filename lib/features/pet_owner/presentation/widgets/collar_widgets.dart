@@ -280,6 +280,7 @@ class CollarMapPreview extends StatelessWidget {
     this.onMapTap,
     this.isEditMode = false,
     this.editModeMessage,
+    this.recenterTrigger = 0,
     super.key,
   });
 
@@ -294,6 +295,7 @@ class CollarMapPreview extends StatelessWidget {
   final ValueChanged<LatLng>? onMapTap;
   final bool isEditMode;
   final String? editModeMessage;
+  final int recenterTrigger;
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +311,7 @@ class CollarMapPreview extends StatelessWidget {
       onMapTap: onMapTap,
       isEditMode: isEditMode,
       editModeMessage: editModeMessage,
+      recenterTrigger: recenterTrigger,
     );
   }
 }

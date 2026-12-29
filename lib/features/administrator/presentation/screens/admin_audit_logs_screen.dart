@@ -107,7 +107,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Search & Filter Input ────────────────────────────
+              // â”€â”€ Search & Filter Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               AppTextField(
                 controller: _searchController,
                 hintText: 'Filter log by action type, resource, or severity...',
@@ -117,7 +117,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
 
               AppSpacing.vGapLg,
 
-              // ── Audit Log Roster List ────────────────────────────
+              // â”€â”€ Audit Log Roster List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
               Text(
                 'Event Timeline Logs (${filtered.length} entries)',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -182,7 +182,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF1C2420) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -256,7 +256,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
                       const SizedBox(height: 2),
                     ],
                     Text(
-                      '$dateStr • $timestamp',
+                      '$dateStr â€¢ $timestamp',
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant.withValues(
                           alpha: 0.7,

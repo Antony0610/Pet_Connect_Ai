@@ -11,6 +11,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/community_providers.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// Opens the interactive full-screen photo viewer for a [CommunityPost].
 void showCommunityPhotoViewer(BuildContext context, CommunityPost post) {
@@ -250,7 +251,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                     backgroundColor: scheme.primaryContainer,
                     backgroundImage: (_post.authorAvatarUrl != null &&
                             _post.authorAvatarUrl!.isNotEmpty)
-                        ? NetworkImage(_post.authorAvatarUrl!)
+                        ? cachedNetworkImageProvider(
+                            _post.authorAvatarUrl!,
+                            maxWidth: 120,
+                            maxHeight: 120,
+                          )
                         : null,
                     child: (_post.authorAvatarUrl == null ||
                             _post.authorAvatarUrl!.isEmpty)
@@ -552,21 +557,18 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
         ),
       );
     } else {
-      return Image.network(
-        imageUrl,
+      return AppCachedImage(
+        imageUrl: imageUrl,
         fit: BoxFit.contain,
         width: size.width,
         height: size.height,
-        loadingBuilder: (ctx, child, progress) {
-          if (progress == null) return child;
-          return const Center(
-            child: CircularProgressIndicator(
-              color: Colors.white70,
-              strokeWidth: 2,
-            ),
-          );
-        },
-        errorBuilder: (_, __, ___) => const Center(
+        placeholder: (_) => const Center(
+          child: CircularProgressIndicator(
+            color: Colors.white70,
+            strokeWidth: 2,
+          ),
+        ),
+        errorWidget: (_) => const Center(
           child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 64),
         ),
       );

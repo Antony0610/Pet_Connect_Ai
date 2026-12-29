@@ -9,14 +9,14 @@ CustomTransitionPage<T> editorialFadePage<T>({
   required LocalKey key,
   required Widget child,
   String? name,
-  Duration duration = AppDurations.medium2,
+  Duration duration = AppDurations.short4,
 }) {
   return CustomTransitionPage<T>(
     key: key,
     name: name,
     child: child,
     transitionDuration: duration,
-    reverseTransitionDuration: AppDurations.medium1,
+    reverseTransitionDuration: AppDurations.short3,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (AppDurations.prefersReducedMotion(context)) {
         return child;
@@ -40,14 +40,14 @@ CustomTransitionPage<T> editorialSlideFadePage<T>({
   required LocalKey key,
   required Widget child,
   String? name,
-  Duration duration = AppDurations.medium2,
+  Duration duration = const Duration(milliseconds: 200),
 }) {
   return CustomTransitionPage<T>(
     key: key,
     name: name,
     child: child,
     transitionDuration: duration,
-    reverseTransitionDuration: AppDurations.medium1,
+    reverseTransitionDuration: AppDurations.short3,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (AppDurations.prefersReducedMotion(context)) {
         return child;

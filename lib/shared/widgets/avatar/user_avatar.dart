@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// A circular avatar displaying a user image, initials, or a default icon.
 class UserAvatar extends StatelessWidget {
@@ -60,10 +61,12 @@ class UserAvatar extends StatelessWidget {
         child: ClipOval(
           child: SizedBox.square(
             dimension: effectiveSize,
-            child: Image.network(
-              imageUrl!,
+            child: AppCachedImage(
+              imageUrl: imageUrl!,
+              width: effectiveSize,
+              height: effectiveSize,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Center(child: fallback()),
+              errorWidget: (_) => Center(child: fallback()),
             ),
           ),
         ),

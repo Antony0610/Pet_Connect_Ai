@@ -7,9 +7,10 @@
  * - Enforces a strict allowlist on remote image fetches to prevent SSRF.
  */
 const DEFAULT_MODEL_CASCADE = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-helium",
+  "gemini-3.8-flash",
 ];
 
 export function getGeminiApiKey(): string {
@@ -48,7 +49,18 @@ export interface GeminiCallOptions {
 export interface GeminiCallResult {
   text: string | null;
   model: string | null;
+  latencyMs?: number;
   error?: string;
+}
+
+function fastThinkingConfigFor(model: string): Record<string, unknown> | null {
+  if (model === "gemini-helium") {
+    return { thinkingLevel: "low" };
+  }
+  if (model === "gemini-3.8-flash") {
+    return { thinkingBudget: 0 };
+  }
+  return null;
 }
 
 export async function callGeminiCascade(
@@ -67,55 +79,75 @@ export async function callGeminiCascade(
   let lastError = "All configured AI models failed.";
 
   for (const model of models) {
-    try {
-      const payload: Record<string, unknown> = {
-        contents: opts.contents,
-        generationConfig: opts.generationConfig ?? { temperature: 0.4 },
-      };
-      if (opts.systemPrompt) {
-        payload.system_instruction = {
-          parts: [{ text: opts.systemPrompt }],
+    const startedAt = Date.now();
+    const thinkingConfig = fastThinkingConfigFor(model);
+    const attempts: Array<Record<string, unknown> | null> = thinkingConfig
+      ? [thinkingConfig, null]
+      : [null];
+
+    for (const tc of attempts) {
+      try {
+        const genConfig: Record<string, unknown> = {
+          ...(opts.generationConfig ?? { temperature: 0.4 }),
+          ...(tc ? { thinkingConfig: tc } : {}),
         };
-      }
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": opts.apiKey,
-          },
-          signal: AbortSignal.timeout(timeoutMs),
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (!response.ok) {
-        lastError = `Model ${model} returned HTTP ${response.status}.`;
-        continue;
-      }
-
-      const data = await response.json();
-      const parts = data?.candidates?.[0]?.content?.parts;
-      if (Array.isArray(parts)) {
-        const text = parts
-          .filter(
-            (p: Record<string, unknown>) =>
-              typeof p?.text === "string" && p?.thought !== true,
-          )
-          .map((p: Record<string, unknown>) => p.text as string)
-          .join("")
-          .trim();
-
-        if (text.length > 0) {
-          return { text, model };
+        const payload: Record<string, unknown> = {
+          contents: opts.contents,
+          generationConfig: genConfig,
+        };
+        if (opts.systemPrompt) {
+          payload.system_instruction = {
+            parts: [{ text: opts.systemPrompt }],
+          };
         }
+
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": opts.apiKey,
+            },
+            signal: AbortSignal.timeout(timeoutMs),
+            body: JSON.stringify(payload),
+          },
+        );
+
+        if (!response.ok) {
+          // If optional thinkingConfig was rejected (HTTP 400), retry cleanly without it.
+          if (response.status === 400 && tc !== null) {
+            continue;
+          }
+          lastError = `Model ${model} returned HTTP ${response.status}.`;
+          break;
+        }
+
+        const data = await response.json();
+        const parts = data?.candidates?.[0]?.content?.parts;
+        if (Array.isArray(parts)) {
+          const text = parts
+            .filter(
+              (p: Record<string, unknown>) =>
+                typeof p?.text === "string" && p?.thought !== true,
+            )
+            .map((p: Record<string, unknown>) => p.text as string)
+            .join("")
+            .trim();
+
+          if (text.length > 0) {
+            return { text, model, latencyMs: Date.now() - startedAt };
+          }
+        }
+        lastError = `Model ${model} returned an empty response.`;
+        break;
+      } catch (err) {
+        lastError =
+          err instanceof Error
+            ? `${model}: ${err.message}`
+            : `${model} failed.`;
+        break;
       }
-      lastError = `Model ${model} returned an empty response.`;
-    } catch (err) {
-      lastError =
-        err instanceof Error ? `${model}: ${err.message}` : `${model} failed.`;
     }
   }
 

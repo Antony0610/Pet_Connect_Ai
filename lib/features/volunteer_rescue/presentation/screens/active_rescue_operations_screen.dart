@@ -144,7 +144,7 @@ class ActiveRescueOperationsScreen extends ConsumerWidget {
                           icon: const Icon(Icons.report_problem_outlined),
                           label: const Text('Community Reports'),
                           onPressed: () =>
-                              context.push('/rescue/community-reports'),
+                              context.push(RoutePaths.rescueReports),
                         ),
                       ),
                     ],

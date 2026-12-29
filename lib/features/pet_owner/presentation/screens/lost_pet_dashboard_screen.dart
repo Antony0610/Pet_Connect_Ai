@@ -103,7 +103,7 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
       }
       ref.invalidate(activeLostAlertProvider(pet.id));
       context.showSnackbar(
-        '🎉 Fantastic news! ${pet.name} marked as safe and Lost Mode deactivated.',
+        'ðŸŽ‰ Fantastic news! ${pet.name} marked as safe and Lost Mode deactivated.',
       );
     } catch (e) {
       if (mounted) context.showSnackbar('Resolution error: $e');
@@ -183,7 +183,7 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Hero Radar Sonar Banner ───────────────────────
+                // â”€â”€ Hero Radar Sonar Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildRadarCard(
                   theme,
                   scheme,
@@ -194,21 +194,21 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                 ),
                 AppSpacing.vGapLg,
 
-                // ── Emergency Action Toolkit (Poster & QR) ────────
+                // â”€â”€ Emergency Action Toolkit (Poster & QR) â”€â”€â”€â”€â”€â”€â”€â”€
                 if (pet != null) ...[
                   _buildEmergencyToolkit(theme, scheme, pet),
                   AppSpacing.vGapLg,
                 ],
 
-                // ── Live Volunteer Response Status ─────────────────
+                // â”€â”€ Live Volunteer Response Status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildVolunteerResponseBanner(theme, scheme, radiusKm),
                 AppSpacing.vGapLg,
 
-                // ── Recent Community Sightings ─────────────────────
+                // â”€â”€ Recent Community Sightings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 _buildSightingsSection(theme, scheme, sightingsAsync),
                 AppSpacing.vGapLg,
 
-                // ── Resolution Bar (Found Pet) ─────────────────────
+                // â”€â”€ Resolution Bar (Found Pet) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 if (pet != null) _buildResolutionBar(theme, scheme, pet),
 
                 AppSpacing.vGapXl,
@@ -306,7 +306,7 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF0E1210),
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
           color: isLostActive
@@ -411,7 +411,7 @@ class _LostPetDashboardScreenState extends ConsumerState<LostPetDashboardScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$petBreed • Collar Beacon Transmitting at 30s intervals',
+                      '$petBreed â€¢ Collar Beacon Transmitting at 30s intervals',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white70,
                       ),
