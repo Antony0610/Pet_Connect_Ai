@@ -44,6 +44,15 @@ abstract interface class AuthRemoteDataSource implements RemoteDataSource {
   /// Dispatches password reset email.
   Future<void> resetPasswordForEmail({required String email});
 
+  /// Verifies a 6-digit password recovery OTP and returns a recovery session.
+  Future<AuthSessionModel> verifyRecoveryOtp({
+    required String email,
+    required String token,
+  });
+
+  /// Updates the password for the currently signed-in (or recovery) user.
+  Future<void> updatePassword({required String newPassword});
+
   /// Reads user profile from `profiles` table.
   Future<UserProfileModel?> getUserProfile({required String userId});
 
@@ -217,6 +226,50 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } catch (e) {
       throw core_exceptions.AuthException(
         'Failed to send password reset request',
+        cause: e,
+      );
+    }
+  }
+
+  @override
+  Future<AuthSessionModel> verifyRecoveryOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final response = await _client.auth.verifyOTP(
+        email: email,
+        token: token,
+        type: OtpType.recovery,
+      );
+      final session = response.session;
+      if (session == null) {
+        throw const core_exceptions.AuthException(
+          'Recovery verification did not return a session',
+        );
+      }
+      return AuthSessionModel.fromSupabase(session);
+    } on AuthException catch (e) {
+      throw core_exceptions.AuthException(e.message, cause: e);
+    } on core_exceptions.AuthException {
+      rethrow;
+    } catch (e) {
+      throw core_exceptions.AuthException(
+        'Failed to verify recovery code',
+        cause: e,
+      );
+    }
+  }
+
+  @override
+  Future<void> updatePassword({required String newPassword}) async {
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (e) {
+      throw core_exceptions.AuthException(e.message, cause: e);
+    } catch (e) {
+      throw core_exceptions.AuthException(
+        'Failed to update password',
         cause: e,
       );
     }

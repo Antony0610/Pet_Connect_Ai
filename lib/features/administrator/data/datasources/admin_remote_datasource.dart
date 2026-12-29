@@ -1,3 +1,4 @@
+import 'package:petconnect_ai/core/config/env.dart';
 import 'package:petconnect_ai/core/error/exceptions.dart' hide AuthException;
 import 'package:petconnect_ai/features/administrator/data/models/admin_article_model.dart';
 import 'package:petconnect_ai/features/administrator/data/models/admin_user_entry_model.dart';
@@ -296,7 +297,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   Future<void> resetUserPassword(String email) async {
     try {
-      await _client.auth.resetPasswordForEmail(email);
+      const redirectUrl = '${Env.webBaseUrl}/reset-password';
+      await _client.auth.resetPasswordForEmail(email, redirectTo: redirectUrl);
     } on AuthException catch (e) {
       throw ServerException(e.message);
     } catch (e) {

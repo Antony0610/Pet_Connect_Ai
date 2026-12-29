@@ -18,6 +18,7 @@ abstract final class RoutePaths {
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
+  static const String resetPassword = '/reset-password';
   static const String roleSelection = '/role-selection';
   static const String otpVerification = '/verify-otp';
   static const String welcomeSuccess = '/welcome';
@@ -155,6 +156,7 @@ abstract final class RouteNames {
   static const String login = 'login';
   static const String register = 'register';
   static const String forgotPassword = 'forgotPassword';
+  static const String resetPassword = 'resetPassword';
   static const String roleSelection = 'roleSelection';
   static const String otpVerification = 'otpVerification';
   static const String welcomeSuccess = 'welcomeSuccess';

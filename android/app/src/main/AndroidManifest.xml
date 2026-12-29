@@ -65,6 +65,10 @@
                     android:scheme="https"
                     android:host="petconnectai.vercel.app"
                     android:pathPrefix="/verify" />
+                <data
+                    android:scheme="https"
+                    android:host="petconnectai.vercel.app"
+                    android:pathPrefix="/reset-password" />
             </intent-filter>
         </activity>
         <meta-data

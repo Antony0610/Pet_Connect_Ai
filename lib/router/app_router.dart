@@ -262,6 +262,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: RoutePaths.resetPassword,
+        name: RouteNames.resetPassword,
+        pageBuilder: (context, state) => editorialSlideFadePage(
+          key: state.pageKey,
+          name: state.name,
+          child: const ForgotPasswordScreen(startAtNewPassword: true),
+        ),
+      ),
+      GoRoute(
         path: RoutePaths.roleSelection,
         name: RouteNames.roleSelection,
         pageBuilder: (context, state) => editorialFadePage(

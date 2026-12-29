@@ -1,197 +1,166 @@
-# 🐾 PetConnect AI — Next-Gen Intelligent Pet Care Ecosystem
+# 🐾 PetConnect AI — Clinical Health & Companion Care Ecosystem
 
-[![Release](https://img.shields.io/badge/Release-v1.0.3-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Antony0610/Pet_Connect_Ai/releases)
+[![Release](https://img.shields.io/badge/Release-v1.0.4-0F4C3A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Antony0610/Pet_Connect_Ai/releases/tag/v1.0.4)
+[![Web Portal](https://img.shields.io/badge/Web%20Portal-petconnectai.vercel.app-9A6F22?style=for-the-badge&logo=vercel&logoColor=white)](https://petconnectai.vercel.app)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.9-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.12.2-0175C2?logo=dart)](https://dart.dev)
 [![React](https://img.shields.io/badge/Web%20Portal-React%2019%20%2B%20Vite-61DAFB?logo=react)](web_portal)
-[![Supabase](https://img.shields.io/badge/Supabase-Backend%20%2B%20Auth%20%2B%20Realtime-3ECF8E?logo=supabase)](https://supabase.com)
-[![Gemini](https://img.shields.io/badge/Google%20Gemini-3.7%20Flash%20%26%203.8%20Flash-8E75B2?logo=google)](https://deepmind.google/technologies/gemini/)
-[![Architecture](https://img.shields.io/badge/Architecture-Clean%20Architecture%20%2B%20Riverpod-orange)](https://riverpod.dev)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth%20%2B%20Edge%20Functions-3ECF8E?logo=supabase)](https://supabase.com)
+[![Gemini](https://img.shields.io/badge/Google%20Gemini-Flash--Lite%20%7C%20Helium%20%7C%203.8%20Flash-8E75B2?logo=google)](https://deepmind.google/technologies/gemini/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**PetConnect AI** is a production-grade, AI-driven pet care, health management, and emergency safety ecosystem. It unites companion digital health passports, IoT smart collar telemetry and prototype simulation, multimodal veterinary AI triage, clinical EMR workflows, volunteer rescue operations, and a public emergency web portal across 4 dedicated mobile portals and a modern web suite.
+**PetConnect AI** is a multi-portal companion health, safety, and veterinary care ecosystem built with **Flutter**, **React 19 + Vite**, and **Supabase**. It pairs a **Clinical Herbarium** design system (**Warm Bone** light + **Obsidian Pine** dark) across 4 role-scoped Android portals and a zero-install public web portal for emergency QR passes, vaccine verification, lost-pet recovery, adoptions, and cross-device password resets.
 
 ---
 
-## 📱 Android Mobile Application & Distribution
+## 📱 Android App & Web Portal
 
-PetConnect AI provides a native, production-grade Android application built with Flutter:
-
-| Component | Specification / Link | Notes |
+| Surface | Link / Identifier | Notes |
 | :--- | :--- | :--- |
-| 🏷️ **Current Release Version** | [**Release v1.0.3**](https://github.com/Antony0610/Pet_Connect_Ai/releases) | Official Production Release Tag |
-| 📦 **Android App Package** | `com.petconnect.ai.petconnect_ai` | Target SDK 34 (Android 14), Min SDK 21 |
-| 🛠️ **Build Artifacts** | `flutter build apk --release` | Compiled locally or attached to GitHub Releases |
+| **Latest Release** | [**GitHub Release v1.0.4**](https://github.com/Antony0610/Pet_Connect_Ai/releases/tag/v1.0.4) | `PetConnectAI-v1.0.4.apk` (Android 5.0+) |
+| **Public Web Portal** | [**petconnectai.vercel.app**](https://petconnectai.vercel.app) | QR passes, registry checks, adoptions, password reset |
+| **Android Package** | `com.petconnect.ai.petconnect_ai` | HTTPS App Links for `/emergency`, `/missing`, `/adopt`, `/verify`, `/reset-password` |
 
 > [!NOTE]
-> In accordance with security best practices, raw compiled binary packages (`.apk`, `.aab`) are excluded from Git repository tracking to prevent key leaks and repository bloat. Users and testers can download official compiled releases directly from the [**GitHub Releases**](https://github.com/Antony0610/Pet_Connect_Ai/releases) tab or compile the APK locally in one command.
-
-### Building the Release APK Locally:
-```bash
-cd petconnect_ai
-flutter pub get
-flutter build apk --release
-```
-The compiled APK will be generated at `build/app/outputs/flutter-apk/app-release.apk`.
+> Compiled `.apk` / `.aab` binaries and `config.prod.json` are excluded from Git tracking. Download releases from [**GitHub Releases**](https://github.com/Antony0610/Pet_Connect_Ai/releases) or compile locally using `--dart-define-from-file`.
 
 ---
 
-## 🚀 Key Platform Features
+## ✨ Key Platform Features
 
-### 1. 🤖 Multimodal AI Health Assistant & Visual Scribe
-- **Advanced Gemini 3.x Cascade**: Low-latency veterinary intelligence backed by Google Gemini:
-  - ⚡ `gemini-3.7-flash` (Flagship multimodal engine with deep clinical reasoning)
-  - 🚀 `gemini-3.8-flash` (Next-gen ultra-high throughput reasoning model)
-  - ⚡ `gemini-3.1-flash-lite` (Sub-second instant response fallback)
-  - ✨ `gemini-3.6-flash` (Rapid triage conversational engine)
-- **Computer Vision Symptom Inspection**: Real-time camera or gallery uploads evaluating dermatological symptoms, facial fold hygiene, coat condition, and nutrition labels.
-- **Bilingual Voice Scribe `[EN | ML]`**: Interactive voice input supporting speech recognition in both **Malayalam (`ml_IN`)** and **Indian English (`en_IN`)**.
-- **Executable In-App Action Protocol**: AI generates actionable UI buttons to book vet appointments, activate collar lost mode, calculate toxicity dosage, ring collar buzzers, and set medication reminders.
+### 1. 🤖 AI Care Assistant & Hardened Gemini Cascade
+- **Speed-Ordered Edge Function Cascade** (JWT-verified, server-side `GEMINI_API_KEY`, rate-limited, returns active `model` + `latency_ms`):
+  1. `gemini-3.5-flash-lite` *(Primary default — fastest TTFT, highest free-tier RPM)*
+  2. `gemini-3.1-flash-lite` *(Fast backup)*
+  3. `gemini-helium` *(Balanced everyday reasoning)*
+  4. `gemini-3.8-flash` *(Deep complex veterinary triage)*
+- **Chat-Scoped Context Switcher:** Choose **General / Common**, **All Pets**, or a **Specific Pet** independently of the global selected pet.
+- **Modern Streaming UI & Composer:** Newline-preserving Markdown rendering (headings, nested lists, tables, blockquotes, horizontal rules, inline code, links), taller multi-line composer with `Enter`-to-send on desktop, clear button, character counter, and smooth 60fps `ValueNotifier`-driven voice waveform.
+- **Visual Symptom Scanner & Bilingual Voice Input:** Camera/gallery symptom checks saved to health scans, plus speech recognition (`en_IN` & `ml_IN`).
 
-### 2. 🦾 Animated 3D Mascot Companions & Emotional Visors
-- **4 Selectable Character Avatars**:
-  - 🤖 **Classic Aero Bot** — Aerodynamic companion with glowing neon accents
-  - 🐱 **Cyber Neko** — Playful robotic feline with reactive ear motions
-  - 🐶 **Cyber Pup** — Loyal canine companion with alert poses
-  - 🌌 **Astral Bot** — Holographic cosmic guardian
-- **Dynamic Emote Visor**: Real-time expressions (`^ ‿ ^`, `★ ‿ ★`, `♥ ‿ ♥`, `• ‿ •`, `o ‿ o`) responding dynamically to diagnostic urgency and conversation sentiment.
+### 2. 🧸 Sculpted 3D Mascot Companions & 360° Studio
+- **4 Procedural Ceramic-3D Guides:** **Aero Bot**, **Neko Companion**, **Pup Companion**, and **Astral Explorer**.
+- **Single-Page 360° Studio:** Drag freely to rotate 360° with velocity inertia and preview **Wave**, **360°**, **Celebrate**, and **Peek** emotes on a single screen.
+- **Autonomous Dashboard Reactions:** Tab-weighted ambient reactions (`Home`, `Community`, `Collar`, `Profile`) on jittered 10–18s timers with zero `setState` spam and 6 battery/UX pause gates (`TickerMode`, Studio open, reduced motion, app lifecycle, active route, active drag/emote).
 
-### 3. 🛰️ IoT Smart Collar Telemetry & Prototype Simulator
-- **Live OpenStreetMap Tracking**: Real-time GPS location tracking with automatic geocoding to the user's city via OpenStreetMap's Nominatim service.
-- **Safe Zone Geofencing**: Configurable safe zone perimeter (50m to 1,000m) with tap-to-relocate map controls and instant exit alerts.
-- **Active Telemetry HUD**: Monitors battery level, BLE 5.3 signal strength, LTE-M connectivity, and normothermic body temperature (38.6°C).
-- **R&D Prototype Tag Simulator (`TAG-PROTOTYPE-001`)**: Authoritative prototype tag simulation across both mobile and web surfaces with instant QR code scanning and verification.
-- **Emergency Lost Pet Radar**: One-tap trigger broadcast that pings nearby community members, volunteers, and rescue shelters with last-known GPS coordinates.
+### 3. 🎨 Clinical Herbarium Light & Dark Parity + Smooth Performance
+- **Warm Bone** light (`#F6F3EC`) and lifted **Obsidian Pine** dark (`#0E1210` / `#161D19` / `#1C2420`) themes with warm translucent chalk hairlines.
+- **WCAG-Verified Quick Action Tiles:** 8 mineral-pigment token pairs (`Pine`, `Slate`, `Teal`, `Plum`, `Indigo`, `Brass`, `Terracotta`, `Sage Iron`) with `constraints.maxWidth`-driven responsive grids (2×2 on compact phones, 4-col on tablets).
+- **Performance Optimizations:** `cached_network_image` disk + memory caching with DPR decode bounds across feeds, stories, messages, and avatars; off-tab `TickerMode` & GPS stream pausing; zero `BackdropFilter` inside scrolling cards; crisp `180–200ms` transitions; and one-shot community pull-to-refresh cache invalidation.
 
-### 4. 🏥 Clinical EMR Workspace & Digital Prescriptions
-- **Complete Medical History**: Chronic conditions, allergy registers, surgeries, and vaccination histories synced live with Supabase PostgreSQL.
-- **SOAP Clinical Notes**: Attending veterinarians record Subjective, Objective, Assessment, and Plan notes with AI assistance.
-- **Automated Digital Prescription PDFs**:
-  - Itemized pharmacy lines and dosage instructions.
-  - Official clinic certification with veterinary council registration numbers.
-  - Generates verifiable PDF documents archived directly into the pet's **Document Vault**.
-- **Document Vault**: Preview, print, export, share, or delete veterinary certificates, lab reports, and invoices.
+### 4. 🛰️ Smart Collar Tracking & Honest Empty States
+- **OpenStreetMap Live Map:** Real GPS waypoints, configurable geofence rings, recenter control, and location history sheet powered by live Supabase records.
+- **Zero Fake Telemetry:** When no collar hardware is paired or no activity is logged, dashboards display honest empty states instead of hardcoded vitals.
 
-### 5. 📅 Direct Appointment Booking & Practitioner Queue
-- **Owner-to-Clinic Booking Sheet**: Browse verified clinics and veterinarians, select preferred time slots, specify triage urgency, and book consultations in one tap.
-- **Real-Time Practitioner Triage Queue**: Live clinic queue synced via Supabase Realtime for instant patient admission and status updates.
+### 5. 🏥 Health Passport, Document Vault & Veterinary EMR
+- **Real Computed Health Summary:** Shared `petHealthSummaryProvider` across Home, My Pets, and Health Passport driven by vaccinations, treatments, and upcoming appointments.
+- **Document Vault:** In-app preview, download, share, and delete for prescriptions, bills, and clinical PDFs.
+- **Veterinarian Portal (`/vet`):** Triage queue, appointment scheduling, SOAP clinical notes, pharmacy inventory, and verifiable PDF prescription generation.
 
-### 6. 🌐 Zero-App Emergency Web Portal (React 19 + Vite)
-Located in `web_portal/`, the web suite enables Good Samaritans to inspect pet credentials and report sightings without installing the mobile app:
-- `/emergency/:id` — First Responder emergency dossier with critical medical alerts and one-tap owner calling.
-- `/missing/:id` — Live lost pet radar with instant sighting submission and WhatsApp dispatch.
-- `/adopt/:id` — Community adoption showcase with verified behavioral indicators.
-- `/verify/:id` — Digital vaccination and rabies certificate verification.
-- `TAG-PROTOTYPE-001` Simulator — Embedded modal demonstrating instant emergency resolution.
+### 6. 💬 Community Hub, Nearby Companions & Realtime Messaging
+- **Real Location-Aware Nearby Pets:** Distance-based companion matching excluding the signed-in owner's own pets.
+- **Portal-Aware Messaging & Feeds:** Direct messages, comments, likes, bookmarks, and adoption listings routed cleanly across Owner, Vet, and Rescue portals.
 
-### 7. 💬 Community Hub & Realtime Messaging
-- **1-on-1 & Group Chats**: Real-time communication channels (`Adoption`, `Rescue`, `Breed Club`, `General Care`).
-- **Profile Preview Modals**: Tap any community member's avatar to inspect verified badges, bio, and contact information.
+### 7. 🔐 Auth, Cross-Device Password Reset & Email Templates
+- **3-Step In-App Password Recovery:** `Email → 6-Digit OTP → New Password` inside Flutter (eliminates cross-device PKCE verifier mismatches) with live password strength meter and safe `canPop()` navigation.
+- **Prefetch-Safe Web Reset (`/reset-password`):** Supports `?token_hash=...&type=recovery` with an explicit confirmation button (prevents corporate mail scanners from burning single-use tokens), manual 6-digit OTP entry, explicit expired-link error banners, and local session cleanup after update.
+- **Version-Controlled Email Templates (`supabase/templates/`):** Clinical Herbarium HTML templates for **Confirm signup**, **Reset password**, **Magic link / OTP**, and **Password changed** security notifications.
+
+### 8. 🌐 Public Emergency Web Portal (React 19 + Vite)
+- `/` — Overview, live showcase & APK download card synced with GitHub Releases
+- `/emergency` — First responder emergency health dossier
+- `/missing` — Lost pet radar & sighting submission
+- `/adopt` — Community adoption directory
+- `/verify` — Immunization & rabies certificate verification (SHA-256 registry digest)
+- `/reset-password` — Cross-device password recovery
 
 ---
 
 ## 🏛️ Multi-Portal Architecture
 
-PetConnect AI is organized into 4 purpose-built mobile portals and 1 public web portal:
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                       PetConnect AI                         │
-├──────────────┬──────────────┬───────────────┬───────────────┤
-│  Pet Owner   │ Veterinarian │ Volunteer &   │ Administrator │
-│    Portal    │    Portal    │ Rescue Portal │    Portal     │
-│   (/owner)   │    (/vet)    │  (/volunteer) │   (/admin)    │
-├──────────────┴──────────────┴───────────────┴───────────────┤
-│                   Public Web Portal (SPA)                   │
-│         /emergency  ·  /verify  ·  /adopt  ·  /missing      │
-└─────────────────────────────────────────────────────────────┘
+```text
+┌───────────────────────────────────────────────────────────────┐
+│                         PetConnect AI                         │
+├───────────────┬───────────────┬───────────────┬───────────────┤
+│   Pet Owner   │ Veterinarian  │   Volunteer   │ Administrator │
+│    (/owner)   │    (/vet)     │   (/rescue)   │   (/admin)    │
+├───────────────┴───────────────┴───────────────┴───────────────┤
+│                 Public Web Portal (React SPA)                 │
+│  /emergency · /missing · /adopt · /verify · /reset-password   │
+└───────────────────────────────────────────────────────────────┘
 ```
 
-1. **Pet Owner Portal (`/owner`)**: Digital Health Passport, vaccination schedule, consultation booking, AI symptom scanner, Document Vault, community feeds, and smart collar GPS tracker.
-2. **Veterinarian Portal (`/vet`)**: Patient triage queue, live telemetry vitals HUD, SOAP consultation notes, digital prescription generator, and pharmacy inventory.
-3. **Volunteer & Rescue Portal (`/volunteer`)**: Emergency dispatch operations, live stray animal reports, lost pet sighting verification, and rescue achievement milestones.
-4. **Administrator Portal (`/admin`)**: Staff credentials roster, security event center, user moderation, system health audits, and Indian Standard Time (`hh:mm:ss a IST`) activity logs.
+### Project Layout
 
----
-
-## 🏗️ Technical Architecture & Project Structure
-
-```
+```text
 Pet_Connect_Ai/
-├── petconnect_ai/
-│   ├── android/              # Native Android runner (AGP 8.9.1, Kotlin 2.2.20)
-│   ├── assets/               # Canonical branding, icons, and illustrations
-│   ├── docs/                 # Authoritative architecture and operations specs
-│   ├── lib/
-│   │   ├── core/             # Design tokens, theme system, network clients, external actions
-│   │   ├── features/         # Feature-first Clean Architecture (4 portals, AI, IoT)
-│   │   ├── router/           # GoRouter routing & role-based authentication guards
-│   │   └── shared/           # Reusable UI components, cards, buttons, loaders
-│   ├── release/              # Release configuration notes and package ignores
-│   ├── supabase/
-│   │   ├── functions/        # Deno Edge Functions (ai-assistant, ai-symptom-scan, ai-report-generator)
-│   │   └── migrations/       # PostgreSQL migrations and RLS policies
-│   ├── web_portal/           # React 19 + TypeScript + Vite Single Page Application
-│   └── pubspec.yaml          # Flutter dependencies
+└── petconnect_ai/
+    ├── android/               # Native Android runner + verified HTTPS App Links
+    ├── assets/                # Brand icons, illustrations, and mascot assets
+    ├── lib/
+    │   ├── core/              # Env config, design tokens, theme, secure storage
+    │   ├── features/          # Clean Architecture feature modules (4 portals, AI, Collar, Storage, Realtime)
+    │   ├── router/            # GoRouter shell branches, transitions & fail-closed RouteGuard
+    │   └── shared/            # Reusable tiles, cards, avatars, cached images, motion primitives
+    ├── supabase/
+    │   ├── functions/         # Hardened Deno Edge Functions (ai-assistant, ai-symptom-scan, ai-report-generator)
+    │   ├── migrations/        # PostgreSQL schema, RPCs & RLS policies
+    │   └── templates/         # Brand-matched Auth email HTML templates
+    ├── test/                  # Unit & widget tests (auth, router, AI chat, mascot, contrast, perf)
+    ├── web_portal/            # React 19 + TypeScript + Vite SPA (deployed on Vercel)
+    └── config.example.json    # Compile-time configuration template
 ```
 
-- **Mobile Framework**: [Flutter 3.44.9](https://flutter.dev) (Dart 3.12.2)
-- **Web Framework**: [React 19](https://react.dev) with [Vite](https://vite.dev) and TypeScript
-- **State Management**: [Riverpod 2.x](https://riverpod.dev)
-- **Backend & Database**: [Supabase](https://supabase.com) (PostgreSQL, Row-Level Security, Realtime, Storage)
-- **AI Engine**: Google Gemini 3.7 Flash & 3.8 Flash via secure Supabase Edge Functions
-- **Mapping**: OpenStreetMap & Flutter Map with Nominatim Reverse Geocoding
+---
+
+## 🔒 Security & Configuration
+
+- **Zero Secrets in Git:** Keep `config.prod.json`, `android/key.properties`, `.env`, and compiled APKs out of version control.
+- **Hardware-Backed Session Storage:** Persists Supabase sessions using `FlutterSecureStorage` (`encryptedSharedPreferences`).
+- **Fail-Closed Route Guards & RLS:** Privileged routes (`/admin`, `/vet`, `/rescue`) fail closed until server profile verification finishes; PostgreSQL RLS enforces row ownership and privileged column protection.
+- **Server-Side AI Secrets:** Configure `GEMINI_API_KEY` in **Supabase → Edge Functions → Secrets** (never shipped in client bundles). All AI Edge Functions enforce `verify_jwt: true`, `x-goog-api-key` headers, strict CORS origins, SSRF host checks, and rate limiting.
 
 ---
 
-## 🔒 Security & Environment Architecture
+## 🛠️ Local Development & Release Build
 
-PetConnect AI enforces strict credential isolation:
-- **Zero Secrets in Git**: Private API keys and server tokens are kept out of source code.
-- **Client Access**: The Flutter app reads configurations at runtime from `.env` (strictly git-ignored).
-- **Server-Side AI**: Gemini API keys for backend routines live in **Supabase Edge Function secrets** (`supabase secrets set GEMINI_API_KEY=...`).
-- **Defensive Edge Hardening**: Server-side SSRF validation on remote URLs, origin CORS whitelisting, and prompt injection defense.
-- **Row-Level Security (RLS)**: Enforced across all Supabase PostgreSQL tables to guarantee pet records, medical data, and user messages are private to authorized accounts.
-
----
-
-## 🛠️ Getting Started & Local Development
-
-### 1. Mobile Application (Flutter)
+### 1. Flutter Mobile App
 
 ```bash
-# Clone the repository
-git clone https://github.com/Antony0610/Pet_Connect_Ai.git
-cd Pet_Connect_Ai/petconnect_ai
-
-# Install dependencies
+cd petconnect_ai
 flutter pub get
 
-# Configure environment variables (.env)
-cp .env.example .env
-# Edit .env with your Supabase URL and Anon Key
+# Copy and fill compile-time public config (never commit config.prod.json)
+cp config.example.json config.prod.json
 
-# Run static analysis
-flutter analyze
+# Run tests & static analysis
+flutter test --no-pub
+dart analyze lib test
 
-# Launch on connected Android device or emulator
-flutter run
+# Run locally
+flutter run --dart-define-from-file=config.prod.json
+
+# Build release APK (configure android/key.properties for production signing)
+flutter build apk --release --dart-define-from-file=config.prod.json
 ```
 
-### 2. Web Portal (React 19 + Vite)
+### 2. Web Portal
 
 ```bash
 cd petconnect_ai/web_portal
-
-# Install dependencies
 npm install
-
-# Start local development server
-npm run dev
+npm run dev      # Local dev server
+npm run build    # Type-check (tsc) + production build (dist/)
 ```
+
+### 3. Supabase Auth Email Templates
+
+1. In **Supabase Dashboard → Authentication → URL Configuration**, set **Site URL** to `https://petconnectai.vercel.app` and add `https://petconnectai.vercel.app/reset-password` + `https://petconnectai.vercel.app/**` to Redirect URLs.
+2. In **Authentication → Emails**, paste the 4 HTML files from `supabase/templates/` (`confirm_signup.html`, `reset_password.html`, `magic_link.html`, `password_changed.html`).
+3. Confirm **Email OTP Length** is set to **`6`** under **Authentication → Sign In / Providers → Email**.
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.

@@ -12,6 +12,8 @@ import 'package:petconnect_ai/features/realtime/domain/entities/user_notificatio
 import 'package:petconnect_ai/features/realtime/presentation/providers/realtime_providers.dart';
 import 'package:petconnect_ai/l10n/app_localizations.dart';
 import 'package:petconnect_ai/router/app_router.dart';
+import 'package:petconnect_ai/router/route_paths.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Root widget.
 ///
@@ -59,6 +61,16 @@ class _AppState extends ConsumerState<App> {
 
   @override
   Widget build(BuildContext context) {
+    // Route Supabase password recovery links/events straight to `/reset-password`.
+    ref.listen<AsyncValue<AuthState>>(authStateChangesProvider, (_, next) {
+      next.whenData((authState) {
+        if (authState.event == AuthChangeEvent.passwordRecovery && mounted) {
+          ref.read(authRecoveryActiveProvider.notifier).state = true;
+          ref.read(routerProvider).go(RoutePaths.resetPassword);
+        }
+      });
+    });
+
     // App-wide live listener for notifications to dispatch real Android OS status-bar notifications
     ref.listen<AsyncValue<UserNotification>>(
       liveUserNotificationsStreamProvider,

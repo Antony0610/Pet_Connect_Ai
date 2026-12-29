@@ -127,6 +127,36 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  ResultFuture<AuthSession> verifyRecoveryOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final model = await _remote.verifyRecoveryOtp(
+        email: email.trim(),
+        token: token.trim(),
+      );
+      return Right(model.toEntity());
+    } on AppException catch (e) {
+      return Left(FailureMapper.fromException(e));
+    } catch (e) {
+      return Left(FailureMapper.fromUnknown(e));
+    }
+  }
+
+  @override
+  ResultVoid updatePassword({required String newPassword}) async {
+    try {
+      await _remote.updatePassword(newPassword: newPassword);
+      return const Right(null);
+    } on AppException catch (e) {
+      return Left(FailureMapper.fromException(e));
+    } catch (e) {
+      return Left(FailureMapper.fromUnknown(e));
+    }
+  }
+
+  @override
   ResultFuture<UserProfile?> getUserProfile({required String userId}) async {
     try {
       final model = await _remote.getUserProfile(userId: userId);

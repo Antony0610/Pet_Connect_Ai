@@ -76,8 +76,11 @@ class RouteGuard {
         ? rawProfile
         : null;
 
-    // 2. Allow post-signup onboarding screens to finish smoothly when signed in.
-    if (isPostSignupFlow || _matchesSegment(location, '/reset-password')) {
+    // 2. Allow post-signup onboarding and active password recovery to finish cleanly.
+    final isRecoveryActive = _ref.read(authRecoveryActiveProvider);
+    if (isPostSignupFlow ||
+        _matchesSegment(location, '/reset-password') ||
+        (isRecoveryActive && location == RoutePaths.forgotPassword)) {
       return null;
     }
 

@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Mail,
   Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
@@ -17,11 +18,27 @@ interface ResetPasswordPageProps {
   navigate: (route: string) => void;
 }
 
+type ResetMode = 'request' | 'confirm-token' | 'verify-otp' | 'update';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+function parseAuthParams(): URLSearchParams {
+  const merged = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.replace(/^#/, '');
+  if (rawHash) {
+    const hashParams = new URLSearchParams(rawHash);
+    hashParams.forEach((value, key) => {
+      if (!merged.has(key)) merged.set(key, value);
+    });
+  }
+  return merged;
+}
+
 export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }) => {
-  const [mode, setMode] = useState<'update' | 'request'>('request');
+  const [mode, setMode] = useState<ResetMode>('request');
   const [email, setEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [pendingTokenHash, setPendingTokenHash] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,20 +51,86 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
 
   useEffect(() => {
     let active = true;
-    const hash = window.location.hash;
-    const search = window.location.search;
-    const isRecoveryLink =
-      hash.includes('type=recovery') || search.includes('type=recovery');
-
-    if (isRecoveryLink) {
-      setMode('update');
-    }
+    const params = parseAuthParams();
+    const errorCode = params.get('error_code') ?? params.get('error');
+    const errorDesc = params.get('error_description');
+    const tokenHash = params.get('token_hash');
+    const type = params.get('type');
+    const code = params.get('code');
 
     const scrubUrl = () => {
       if (window.location.hash || window.location.search) {
         window.history.replaceState(null, '', '/reset-password');
       }
     };
+
+    // 1. Surface expired/invalid link errors returned by Supabase instead of showing a blank form.
+    if (errorCode || errorDesc) {
+      scrubUrl();
+      if (errorCode === 'otp_expired' || /expired/i.test(errorDesc ?? '')) {
+        setErrorMsg(
+          'This password reset link has expired or was already used. Request a new email below, or enter the 6-digit code from your latest email.',
+        );
+      } else {
+        setErrorMsg(
+          errorDesc
+            ? decodeURIComponent(errorDesc.replace(/\+/g, ' '))
+            : 'Unable to verify this recovery link. Please request a fresh reset email.',
+        );
+      }
+      setMode('request');
+      return () => {
+        active = false;
+      };
+    }
+
+    // 2. Prefetch-safe cross-device token_hash link: wait for user click before calling verifyOtp
+    // so corporate email scanners cannot consume the single-use token.
+    if (tokenHash && type === 'recovery') {
+      setPendingTokenHash(tokenHash);
+      setMode('confirm-token');
+      return () => {
+        active = false;
+      };
+    }
+
+    // 3. Handle PKCE `?code=` links explicitly and explain cross-device verifier mismatch clearly.
+    if (code) {
+      setLoading(true);
+      supabase.auth
+        .exchangeCodeForSession(code)
+        .then(({ error }) => {
+          if (!active) return;
+          scrubUrl();
+          setLoading(false);
+          if (error) {
+            setErrorMsg(
+              'This reset link was opened on a different device or browser than where it was requested. Enter your email and the 6-digit code from the same email below instead.',
+            );
+            setMode('verify-otp');
+          } else {
+            setMode('update');
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          scrubUrl();
+          setLoading(false);
+          setErrorMsg(
+            'Could not verify this browser session link. Enter your email and the 6-digit code from the email below instead.',
+          );
+          setMode('verify-otp');
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    // 4. Implicit recovery hash (`#access_token=...&type=recovery`).
+    const isImplicitRecovery = type === 'recovery';
+    if (isImplicitRecovery) {
+      setMode('update');
+    }
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return;
@@ -61,7 +144,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
       .getSession()
       .then(({ data }) => {
         if (!active) return;
-        if (data.session && isRecoveryLink) {
+        if (data.session && isImplicitRecovery) {
           setMode('update');
           scrubUrl();
         }
@@ -92,6 +175,78 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
   const passwordsMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword;
 
+  const scrubUrlNow = () => {
+    if (window.location.hash || window.location.search) {
+      window.history.replaceState(null, '', '/reset-password');
+    }
+  };
+
+  const handleConfirmTokenHash = async () => {
+    if (!pendingTokenHash) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: pendingTokenHash,
+        type: 'recovery',
+      });
+      scrubUrlNow();
+      setPendingTokenHash(null);
+      if (error) {
+        setErrorMsg(
+          'This reset link has expired or was already used. Request a fresh reset email or enter your 6-digit code below.',
+        );
+        setMode('request');
+      } else {
+        setMode('update');
+      }
+    } catch {
+      scrubUrlNow();
+      setPendingTokenHash(null);
+      setErrorMsg('Unable to verify this reset link. Please try requesting a new one.');
+      setMode('request');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const trimmedEmail = email.trim();
+    const trimmedCode = otpCode.replace(/\D/g, '');
+    if (!EMAIL_RE.test(trimmedEmail)) {
+      setErrorMsg('Please enter your account email address.');
+      return;
+    }
+    if (trimmedCode.length !== 6) {
+      setErrorMsg('Please enter the 6-digit code from your email.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: trimmedEmail,
+        token: trimmedCode,
+        type: 'recovery',
+      });
+      if (error) {
+        setErrorMsg('That 6-digit code is invalid or expired. Request a new code and try again.');
+      } else {
+        scrubUrlNow();
+        setMode('update');
+      }
+    } catch {
+      setErrorMsg('Unable to verify code right now. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -111,14 +266,19 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
       });
 
       if (error) {
-        setErrorMsg('Unable to send a reset email right now. Please try again later.');
+        if (error.status === 429 || /rate limit/i.test(error.message)) {
+          setErrorMsg('Too many reset requests. Please wait a minute before trying again.');
+        } else {
+          setErrorMsg('Unable to send a reset email right now. Please try again later.');
+        }
       } else {
         setSuccessMsg(
-          'If an account exists for that email address, a password reset link has been sent. Check your inbox and spam folder.',
+          'If an account exists for that email address, we sent a 6-digit reset code and a secure link. Check your inbox and spam folder.',
         );
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'An unexpected error occurred. Please try again.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '';
+      setErrorMsg(message || 'An unexpected error occurred. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -148,6 +308,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
       if (error) {
         setErrorMsg(error.message);
       } else {
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          // Non-fatal cleanup
+        }
         setIsUpdated(true);
         try {
           confetti({
@@ -161,14 +326,33 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
           // Non-fatal celebration failure
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '';
       setErrorMsg(
-        err?.message || 'Failed to update password. Your recovery link may have expired.',
+        message || 'Failed to update password. Your recovery session may have expired.',
       );
     } finally {
       setLoading(false);
     }
   };
+
+  const headerTitle =
+    mode === 'update'
+      ? 'Set New Password'
+      : mode === 'confirm-token'
+        ? 'Confirm Password Reset'
+        : mode === 'verify-otp'
+          ? 'Enter 6-Digit Code'
+          : 'Reset Your Password';
+
+  const headerSubtitle =
+    mode === 'update'
+      ? 'Choose a strong password for your PetConnect AI account.'
+      : mode === 'confirm-token'
+        ? 'Confirm below to verify your single-use recovery link.'
+        : mode === 'verify-otp'
+          ? 'Verify the 6-digit code sent to your email to continue.'
+          : 'Recover access to your PetConnect AI mobile app profile.';
 
   return (
     <div className="page-shell-narrow" style={{ maxWidth: '580px' }}>
@@ -208,16 +392,18 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
               flexShrink: 0,
             }}
           >
-            <KeyRound size={22} aria-hidden="true" />
+            {mode === 'confirm-token' ? (
+              <ShieldCheck size={22} aria-hidden="true" />
+            ) : (
+              <KeyRound size={22} aria-hidden="true" />
+            )}
           </div>
           <div>
             <h1 style={{ fontSize: '1.35rem', fontWeight: 600, margin: 0 }}>
-              {mode === 'update' ? 'Set New Password' : 'Reset Your Password'}
+              {headerTitle}
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: '4px' }}>
-              {mode === 'update'
-                ? 'Choose a strong password for your PetConnect AI account.'
-                : 'Recover access to your PetConnect AI mobile app profile.'}
+              {headerSubtitle}
             </p>
           </div>
         </div>
@@ -260,7 +446,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                       textDecoration: 'underline',
                     }}
                   >
-                    Request a new reset link
+                    Request a new reset email
                   </button>
                 )}
               </div>
@@ -327,6 +513,154 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                 Return to Overview
               </button>
             </div>
+          ) : mode === 'confirm-token' ? (
+            <div style={{ textAlign: 'center', padding: '8px 0' }}>
+              <p
+                style={{
+                  color: 'var(--text-secondary)',
+                  fontSize: '0.94rem',
+                  lineHeight: 1.6,
+                  marginBottom: '22px',
+                }}
+              >
+                Click the button below to confirm your password recovery link and choose a new password. This extra step prevents automated email scanners from expiring your link.
+              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleConfirmTokenHash}
+                className="btn-primary"
+                style={{ width: '100%', padding: '13px' }}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Verifying Link...</span>
+                  </>
+                ) : (
+                  <span>Continue to Set New Password</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  scrubUrlNow();
+                  setPendingTokenHash(null);
+                  setMode('verify-otp');
+                  setErrorMsg(null);
+                }}
+                style={{
+                  marginTop: '14px',
+                  color: 'var(--primary)',
+                  fontSize: '0.86rem',
+                  fontWeight: 600,
+                  textDecoration: 'underline',
+                }}
+              >
+                Enter the 6-digit code instead
+              </button>
+            </div>
+          ) : mode === 'verify-otp' ? (
+            <form onSubmit={handleVerifyOtp}>
+              <div style={{ marginBottom: '16px' }}>
+                <label
+                  htmlFor="otp-email"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Account Email Address *
+                </label>
+                <input
+                  id="otp-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  className="field-input"
+                />
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label
+                  htmlFor="otp-code"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  6-Digit Reset Code *
+                </label>
+                <input
+                  id="otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  value={otpCode}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  className="field-input"
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    letterSpacing: '0.32em',
+                    fontSize: '1.15rem',
+                    textAlign: 'center',
+                    fontWeight: 700,
+                  }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || otpCode.length !== 6}
+                className="btn-primary"
+                style={{ width: '100%', padding: '13px' }}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Verifying Code...</span>
+                  </>
+                ) : (
+                  <span>Verify 6-Digit Code</span>
+                )}
+              </button>
+
+              <div style={{ textAlign: 'center', marginTop: '14px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('request');
+                    setErrorMsg(null);
+                  }}
+                  style={{
+                    color: 'var(--primary)',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Need a new reset email?
+                </button>
+              </div>
+            </form>
           ) : mode === 'update' ? (
             <form onSubmit={handleUpdatePassword}>
               <div style={{ marginBottom: '16px' }}>
@@ -542,7 +876,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                   />
                 </div>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '6px' }}>
-                  We&apos;ll send a one-time recovery link to your registered email address.
+                  We&apos;ll send a 6-digit recovery code and a secure browser link to your email.
                 </p>
               </div>
 
@@ -558,9 +892,27 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ navigate }
                     <span>Sending Request...</span>
                   </>
                 ) : (
-                  <span>Send Secure Reset Link</span>
+                  <span>Send Reset Code &amp; Link</span>
                 )}
               </button>
+
+              <div style={{ textAlign: 'center', marginTop: '14px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('verify-otp');
+                    setErrorMsg(null);
+                  }}
+                  style={{
+                    color: 'var(--primary)',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Already have a 6-digit code?
+                </button>
+              </div>
             </form>
           )}
         </div>

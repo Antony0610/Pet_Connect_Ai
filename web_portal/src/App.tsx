@@ -42,7 +42,13 @@ function resolveRouteFromLocation(): AppRoute {
   const hash = window.location.hash.toLowerCase();
   const search = window.location.search.toLowerCase();
 
-  if (hash.includes('type=recovery') || search.includes('type=recovery')) {
+  if (
+    hash.includes('type=recovery') ||
+    search.includes('type=recovery') ||
+    hash.includes('error_code=otp_expired') ||
+    search.includes('error_code=otp_expired') ||
+    (firstSegment === 'reset-password' && search.includes('code='))
+  ) {
     return 'reset-password';
   }
   if (firstSegment === '') return 'home';

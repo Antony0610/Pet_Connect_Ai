@@ -41,6 +41,15 @@ abstract interface class AuthRepository implements Repository {
   /// Dispatches a password reset email to [email].
   ResultVoid resetPasswordForEmail({required String email});
 
+  /// Verifies a 6-digit password recovery OTP and starts a recovery session.
+  ResultFuture<AuthSession> verifyRecoveryOtp({
+    required String email,
+    required String token,
+  });
+
+  /// Updates the password for the currently authenticated (or recovery) user.
+  ResultVoid updatePassword({required String newPassword});
+
   /// Fetches the user profile associated with [userId] from `profiles` table.
   ResultFuture<UserProfile?> getUserProfile({required String userId});
 

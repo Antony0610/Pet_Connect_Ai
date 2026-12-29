@@ -18,8 +18,10 @@ import 'package:petconnect_ai/features/auth/domain/usecases/resend_email_otp.dar
 import 'package:petconnect_ai/features/auth/domain/usecases/reset_password_for_email.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/sign_in_with_password.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/sign_out.dart';
+import 'package:petconnect_ai/features/auth/domain/usecases/update_password.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/upsert_user_profile.dart';
 import 'package:petconnect_ai/features/auth/domain/usecases/verify_email_otp.dart';
+import 'package:petconnect_ai/features/auth/domain/usecases/verify_recovery_otp.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 
 // ──────────────────────────────────────────────────────────────────
@@ -86,6 +88,18 @@ final signOutProvider = Provider<SignOut>(
 final resetPasswordForEmailProvider = Provider<ResetPasswordForEmail>(
   (ref) => ResetPasswordForEmail(ref.watch(authRepositoryProvider)),
 );
+
+final verifyRecoveryOtpProvider = Provider<VerifyRecoveryOtp>(
+  (ref) => VerifyRecoveryOtp(ref.watch(authRepositoryProvider)),
+);
+
+final updatePasswordProvider = Provider<UpdatePassword>(
+  (ref) => UpdatePassword(ref.watch(authRepositoryProvider)),
+);
+
+/// True while a password-recovery OTP or deep-link session is setting a new
+/// password, keeping `RouteGuard` from bouncing straight into a portal home.
+final authRecoveryActiveProvider = StateProvider<bool>((ref) => false);
 
 final getUserProfileProvider = Provider<GetUserProfile>(
   (ref) => GetUserProfile(ref.watch(authRepositoryProvider)),
