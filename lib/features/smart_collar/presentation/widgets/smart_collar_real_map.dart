@@ -230,7 +230,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // â”€â”€ Real OpenStreetMap Tile Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Real OpenStreetMap Tile Canvas ─────────────────────────────
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
@@ -394,7 +394,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
               ],
             ),
 
-            // â”€â”€ Floating Edit Mode Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Floating Edit Mode Banner ──────────────────────────────────
             if (widget.isEditMode)
               Positioned(
                 top: AppSpacing.sm,
@@ -444,7 +444,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 ),
               ),
 
-            // â”€â”€ Top-Left: Map Layer & Telemetry Indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Top-Left: Map Layer & Telemetry Indicator ──────────────────
             if (!widget.isEditMode)
               Positioned(
                 top: AppSpacing.sm,
@@ -515,7 +515,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 ),
               ),
 
-            // â”€â”€ Top-Right: Map Floating Control Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Top-Right: Map Floating Control Actions ────────────────────
             if (widget.showControls)
               Positioned(
                 top: AppSpacing.sm,
@@ -559,7 +559,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
                 ),
               ),
 
-            // â”€â”€ Bottom-Left: Live GPS Status Telemetry Pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Bottom-Left: Live GPS Status Telemetry Pill ────────────────
             Positioned(
               bottom: AppSpacing.sm,
               left: AppSpacing.sm,
@@ -599,7 +599,7 @@ class _SmartCollarRealMapState extends State<SmartCollarRealMap>
               ),
             ),
 
-            // â”€â”€ Bottom-Right: Geofence & Breadcrumb Toggles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // ── Bottom-Right: Geofence & Breadcrumb Toggles ────────────────
             if (widget.showControls)
               Positioned(
                 bottom: AppSpacing.sm,

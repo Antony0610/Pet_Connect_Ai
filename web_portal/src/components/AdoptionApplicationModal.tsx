@@ -12,6 +12,7 @@ interface AdoptionApplicationModalProps {
   applicantMessage: string;
   submitting: boolean;
   submitted: boolean;
+  trackingCode?: string | null;
   error: string | null;
   onNameChange: (val: string) => void;
   onPhoneChange: (val: string) => void;
@@ -29,6 +30,7 @@ export const AdoptionApplicationModal: React.FC<AdoptionApplicationModalProps> =
   applicantMessage,
   submitting,
   submitted,
+  trackingCode,
   error,
   onNameChange,
   onPhoneChange,
@@ -88,6 +90,45 @@ export const AdoptionApplicationModal: React.FC<AdoptionApplicationModalProps> =
               Your inquiry for <strong>{pet.name}</strong> has been saved for{' '}
               {pet.shelter_name} to review inside PetConnect AI.
             </p>
+            {trackingCode && (
+              <div
+                style={{
+                  margin: '14px 0',
+                  padding: '12px 16px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--primary-subtle)',
+                  border: '1px dashed var(--primary)',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '0.72rem',
+                    fontFamily: 'var(--font-mono)',
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: 'var(--primary)',
+                    fontWeight: 700,
+                    marginBottom: '4px',
+                  }}
+                >
+                  Application Tracking Code
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '1.3rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.12em',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {trackingCode}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Save this code to check your application status anytime on this page.
+                </div>
+              </div>
+            )}
             <AppDownloadBanner
               compact
               title="Track replies inside the app"

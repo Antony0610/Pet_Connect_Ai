@@ -50,10 +50,12 @@ class AiHealthInsightsScreen extends ConsumerStatefulWidget {
   const AiHealthInsightsScreen({super.key});
 
   @override
-  ConsumerState<AiHealthInsightsScreen> createState() => _AiHealthInsightsScreenState();
+  ConsumerState<AiHealthInsightsScreen> createState() =>
+      _AiHealthInsightsScreenState();
 }
 
-class _AiHealthInsightsScreenState extends ConsumerState<AiHealthInsightsScreen> {
+class _AiHealthInsightsScreenState
+    extends ConsumerState<AiHealthInsightsScreen> {
   String _selectedCategory = 'All';
   List<_Insight>? _geminiInsights;
   bool _isGeneratingGemini = false;
@@ -76,8 +78,14 @@ class _AiHealthInsightsScreenState extends ConsumerState<AiHealthInsightsScreen>
     });
   }
 
-  Future<void> _fetchGeminiInsights(Pet? pet, {bool forceRefresh = false}) async {
-    if (pet == null || (!forceRefresh && _lastGeneratedPetId == pet.id && _geminiInsights != null)) {
+  Future<void> _fetchGeminiInsights(
+    Pet? pet, {
+    bool forceRefresh = false,
+  }) async {
+    if (pet == null ||
+        (!forceRefresh &&
+            _lastGeneratedPetId == pet.id &&
+            _geminiInsights != null)) {
       return;
     }
     if (_isGeneratingGemini) return;
@@ -87,7 +95,8 @@ class _AiHealthInsightsScreenState extends ConsumerState<AiHealthInsightsScreen>
 
     try {
       final repo = ref.read(aiRepositoryProvider);
-      final prompt = '''You are a veterinary clinical AI. Generate 3 distinct clinical health insights for ${pet.name}, a ${pet.ageYears}-year-old ${pet.breed ?? pet.species}.
+      final prompt =
+          '''You are a veterinary clinical AI. Generate 3 distinct clinical health insights for ${pet.name}, a ${pet.ageYears}-year-old ${pet.breed ?? pet.species}.
 Format strictly as:
 INSIGHT 1:
 TITLE: <title>
@@ -107,11 +116,23 @@ CATEGORY: <Vitals & Nutrition OR Activity & Mobility OR Sleep & Recovery>
 DETAIL: <2-3 sentences of clear, clinical, breed-specific insight>
 SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
 
-      final res = await repo.sendChatMessage(
-        conversationId: 'health-insights-${pet.id}',
-        prompt: prompt,
+      final createdRes = await repo.createConversation(
         petId: pet.id,
-      ).timeout(const Duration(seconds: 15));
+        title: 'Health Insights: ${pet.name}',
+      );
+      final convId = createdRes.fold((_) => '', (conv) => conv.id);
+      if (convId.isEmpty) {
+        if (mounted) setState(() => _isGeneratingGemini = false);
+        return;
+      }
+
+      final res = await repo
+          .sendChatMessage(
+            conversationId: convId,
+            prompt: prompt,
+            petId: pet.id,
+          )
+          .timeout(const Duration(seconds: 15));
 
       res.fold((_) {}, (msg) {
         final text = msg.messageText;
@@ -134,8 +155,15 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
             } else if (line.toUpperCase().startsWith('DETAIL:')) {
               detail = line.substring(7).replaceAll('*', '').trim();
             } else if (line.toUpperCase().startsWith('SOURCES:')) {
-              sources = line.substring(8).split(',').map((s) => s.trim().replaceAll('*', '')).where((s) => s.isNotEmpty).toList();
-            } else if (detail.isNotEmpty && !line.toUpperCase().startsWith('INSIGHT') && !line.toUpperCase().startsWith('SOURCES:')) {
+              sources = line
+                  .substring(8)
+                  .split(',')
+                  .map((s) => s.trim().replaceAll('*', ''))
+                  .where((s) => s.isNotEmpty)
+                  .toList();
+            } else if (detail.isNotEmpty &&
+                !line.toUpperCase().startsWith('INSIGHT') &&
+                !line.toUpperCase().startsWith('SOURCES:')) {
               detail += ' $line';
             }
           }
@@ -143,13 +171,17 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
           if (title.isNotEmpty && detail.isNotEmpty) {
             IconData icon = Icons.health_and_safety_rounded;
             _Tint tint = _Tint.primary;
-            if (category.toLowerCase().contains('sleep') || title.toLowerCase().contains('sleep')) {
+            if (category.toLowerCase().contains('sleep') ||
+                title.toLowerCase().contains('sleep')) {
               icon = Icons.bedtime_rounded;
               tint = _Tint.secondary;
-            } else if (category.toLowerCase().contains('activity') || title.toLowerCase().contains('activity')) {
+            } else if (category.toLowerCase().contains('activity') ||
+                title.toLowerCase().contains('activity')) {
               icon = Icons.show_chart_rounded;
               tint = _Tint.primary;
-            } else if (category.toLowerCase().contains('nutrition') || title.toLowerCase().contains('nutrition') || title.toLowerCase().contains('hydration')) {
+            } else if (category.toLowerCase().contains('nutrition') ||
+                title.toLowerCase().contains('nutrition') ||
+                title.toLowerCase().contains('hydration')) {
               icon = Icons.water_drop_outlined;
               tint = _Tint.tertiary;
             }
@@ -161,7 +193,9 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
                 title: title,
                 detail: detail.trim(),
                 confidence: _Confidence.high,
-                sources: sources.isNotEmpty ? sources : const ['Gemini 3.1 Clinical Intelligence'],
+                sources: sources.isNotEmpty
+                    ? sources
+                    : const ['Gemini 3.1 Clinical Intelligence'],
               ),
             );
           }
@@ -188,7 +222,11 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
     final margin = _horizontalMargin(context.screenWidth);
     final selectedPet = ref.watch(selectedPetProvider);
     final allPetsAsync = ref.watch(petsProvider);
-    final pet = selectedPet ?? (allPetsAsync.asData?.value.isNotEmpty == true ? allPetsAsync.asData!.value.first : null);
+    final pet =
+        selectedPet ??
+        (allPetsAsync.asData?.value.isNotEmpty == true
+            ? allPetsAsync.asData!.value.first
+            : null);
     final petName = pet?.name ?? 'Companion';
 
     final scansAsync = ref.watch(aiHealthScansProvider);
@@ -211,7 +249,9 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
             onPressed: () {
               ref.invalidate(aiHealthScansProvider);
               _fetchGeminiInsights(pet, forceRefresh: true);
-              context.showSnackbar('Generating real-time AI insights for $petName…');
+              context.showSnackbar(
+                'Generating real-time AI insights for $petName…',
+              );
             },
           ),
         ],
@@ -220,22 +260,34 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
         data: (scans) {
           // Filter out error / 404 scans
           final validScans = scans
-              .where((s) => !s.analysisSummary.contains('404') && !s.analysisSummary.toLowerCase().contains('failed'))
+              .where(
+                (s) =>
+                    !s.analysisSummary.contains('404') &&
+                    !s.analysisSummary.toLowerCase().contains('failed'),
+              )
               .toList();
 
           final liveInsights = validScans.map((s) {
-            final isCritical = s.urgencyLevel.toUpperCase() == 'CRITICAL' || s.urgencyLevel.toUpperCase() == 'URGENT';
+            final isCritical =
+                s.urgencyLevel.toUpperCase() == 'CRITICAL' ||
+                s.urgencyLevel.toUpperCase() == 'URGENT';
             return _Insight(
-              icon: isCritical ? Icons.warning_amber_rounded : Icons.health_and_safety_rounded,
+              icon: isCritical
+                  ? Icons.warning_amber_rounded
+                  : Icons.health_and_safety_rounded,
               tint: isCritical ? _Tint.secondary : _Tint.primary,
               title: 'Symptom Triage: ${s.urgencyLevel}',
               detail: _cleanInsightText(s.analysisSummary),
               confidence: _Confidence.high,
-              sources: const ['AI Symptom Scan Edge Function', 'Clinical Knowledgebase'],
+              sources: const [
+                'AI Symptom Scan Edge Function',
+                'Clinical Knowledgebase',
+              ],
             );
           }).toList();
 
-          final fallbackInsights = _geminiInsights ?? _getDynamicInsightsForPet(pet);
+          final fallbackInsights =
+              _geminiInsights ?? _getDynamicInsightsForPet(pet);
           final displayInsights = [...liveInsights, ...fallbackInsights];
 
           final filteredInsights = displayInsights.where((item) {
@@ -289,18 +341,24 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
                           children: _categories.map((cat) {
                             final isSelected = _selectedCategory == cat;
                             return Padding(
-                              padding: const EdgeInsets.only(right: AppSpacing.sm),
+                              padding: const EdgeInsets.only(
+                                right: AppSpacing.sm,
+                              ),
                               child: ChoiceChip(
                                 label: Text(cat),
                                 selected: isSelected,
                                 selectedColor: scheme.primary,
                                 backgroundColor: scheme.surfaceContainerHigh,
                                 labelStyle: TextStyle(
-                                  color: isSelected ? scheme.onPrimary : scheme.onSurface,
+                                  color: isSelected
+                                      ? scheme.onPrimary
+                                      : scheme.onSurface,
                                   fontWeight: AppTypography.semiBold,
                                 ),
                                 onSelected: (sel) {
-                                  if (sel) setState(() => _selectedCategory = cat);
+                                  if (sel) {
+                                    setState(() => _selectedCategory = cat);
+                                  }
                                 },
                               ),
                             );
@@ -319,16 +377,22 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
                             ),
                           ),
                           TextButton.icon(
-                            icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+                            icon: const Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 16,
+                            ),
                             label: const Text('New Scan'),
-                            onPressed: () => context.push(RoutePaths.ownerAiDiagnostic),
+                            onPressed: () =>
+                                context.push(RoutePaths.ownerAiDiagnostic),
                           ),
                         ],
                       ),
                       AppSpacing.vGapSm,
                       if (filteredInsights.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xl,
+                          ),
                           child: Center(
                             child: Text(
                               'No insights in this category yet.',
@@ -377,14 +441,17 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
   static List<_Insight> _getDynamicInsightsForPet(Pet? pet) {
     final name = pet?.name ?? 'Companion';
     final breed = pet?.breed ?? pet?.species ?? 'Dog';
-    final isCat = pet?.species.toLowerCase().contains('cat') == true || breed.toLowerCase().contains('cat');
+    final isCat =
+        pet?.species.toLowerCase().contains('cat') == true ||
+        breed.toLowerCase().contains('cat');
 
     return [
       _Insight(
         icon: Icons.show_chart_rounded,
         tint: _Tint.primary,
         title: 'Activity score aligned with target',
-        detail: '$name logged active exercise intervals this week. Rest and energy levels are balanced for a healthy $breed.',
+        detail:
+            '$name logged active exercise intervals this week. Rest and energy levels are balanced for a healthy $breed.',
         confidence: _Confidence.high,
         sources: const ['Smart Collar Activity Log', 'Health Passport'],
       ),
@@ -392,7 +459,8 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
         icon: Icons.bedtime_rounded,
         tint: _Tint.secondary,
         title: 'Sleep quality is optimal',
-        detail: '$name is averaging ${isCat ? '14–16' : '12–14'} hours of restorative rest daily with no signs of restlessness or agitation.',
+        detail:
+            '$name is averaging ${isCat ? '14–16' : '12–14'} hours of restorative rest daily with no signs of restlessness or agitation.',
         confidence: _Confidence.high,
         sources: const ['Smart Collar · Rest', 'WSAVA Sleep Guide'],
       ),
@@ -400,7 +468,8 @@ SOURCES: <e.g. Rest & Circadian Guide, Health Passport>''';
         icon: Icons.water_drop_outlined,
         tint: _Tint.tertiary,
         title: 'Hydration & Nutrition Baseline',
-        detail: 'Caloric intake and water consumption are consistent with metabolic weight standards.',
+        detail:
+            'Caloric intake and water consumption are consistent with metabolic weight standards.',
         confidence: _Confidence.high,
         sources: ['Nutritional Calculator', 'AAFCO Guidelines'],
       ),
@@ -562,7 +631,9 @@ class _InsightCard extends StatelessWidget {
                       context: context,
                       backgroundColor: context.colorScheme.surface,
                       shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
                       ),
                       builder: (ctx) => Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -572,11 +643,15 @@ class _InsightCard extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.verified_outlined, color: context.colorScheme.primary),
+                                Icon(
+                                  Icons.verified_outlined,
+                                  color: context.colorScheme.primary,
+                                ),
                                 AppSpacing.hGapSm,
                                 Text(
                                   'Clinical Source Verification',
-                                  style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                  style: context.textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),

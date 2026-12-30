@@ -422,6 +422,7 @@ class _RecentActivity extends ConsumerWidget {
     for (final s in scans) {
       final timeStr = _formatActivityLocalTime(s.createdAt);
       final isCritical =
+          s.urgencyLevel.toUpperCase() == 'EMERGENCY' ||
           s.urgencyLevel.toUpperCase() == 'CRITICAL' ||
           s.urgencyLevel.toUpperCase() == 'URGENT';
       rawList.add((

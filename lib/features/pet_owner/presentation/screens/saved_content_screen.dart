@@ -1,78 +1,21 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/saved_bookmarks_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/shared/widgets/widgets.dart';
 
-class SavedItem {
-  SavedItem({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.category,
-    required this.icon,
-    required this.timeAgo,
-    required this.route,
-    this.author,
-  });
-
-  final String id;
-  final String title;
-  final String description;
-  final String category;
-  final IconData icon;
-  final String timeAgo;
-  final String route;
-  final String? author;
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    'description': description,
-    'category': category,
-    'timeAgo': timeAgo,
-    'route': route,
-    'author': author,
-  };
-
-  factory SavedItem.fromJson(Map<String, dynamic> json) {
-    IconData ic;
-    switch (json['category']) {
-      case 'Lost Pet Alert':
-        ic = Icons.campaign;
-        break;
-      case 'Community Discussion':
-        ic = Icons.forum_outlined;
-        break;
-      case 'Adoption Profile':
-        ic = Icons.pets;
-        break;
-      default:
-        ic = Icons.article_outlined;
-    }
-    return SavedItem(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      description: json['description'] as String,
-      category: json['category'] as String,
-      icon: ic,
-      timeAgo: json['timeAgo'] as String,
-      route: json['route'] as String,
-      author: json['author'] as String?,
-    );
-  }
-}
+typedef SavedItem = SavedBookmarkItem;
 
 /// **Saved Content Screen**
 ///
 /// Enables pet owners to view, manage, filter, and organize bookmarked articles,
-/// lost pet alerts, community discussions, and saved adoption profiles with persistence.
+/// lost pet alerts, community discussions, and saved adoption profiles with
+/// user-scoped persistence via [savedBookmarksProvider].
 class SavedContentScreen extends ConsumerStatefulWidget {
   const SavedContentScreen({super.key});
 
@@ -82,7 +25,6 @@ class SavedContentScreen extends ConsumerStatefulWidget {
 
 class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
   static const double _maxContentWidth = 1000;
-  static const String _storageKey = 'user_saved_bookmarks_v2';
 
   String _selectedTab = 'Recent';
   String _searchQuery = '';
@@ -98,57 +40,25 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
     'Adoption Profile',
   ];
 
-  List<SavedItem> _savedItems = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadBookmarks();
-  }
-
-  void _loadBookmarks() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final raw = prefs.getString(_storageKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw) as List<dynamic>;
-        setState(() {
-          _savedItems = decoded
-              .map((e) => SavedItem.fromJson(e as Map<String, dynamic>))
-              .toList();
-        });
-        return;
-      } catch (_) {}
+  void _openItem(SavedBookmarkItem item) {
+    final target = item.route.trim();
+    if (target.isEmpty) return;
+    if (target.startsWith('/')) {
+      context.go(target);
+    } else {
+      context.goNamed(target);
     }
-
-    // No hardcoded starter bookmarks — display only items the user actually saved.
-    setState(() {
-      _savedItems = const [];
-    });
   }
 
-  Future<void> _saveBookmarks() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final raw = jsonEncode(_savedItems.map((e) => e.toJson()).toList());
-    await prefs.setString(_storageKey, raw);
-  }
-
-  void _removeBookmark(SavedItem item) {
-    setState(() {
-      _savedItems.removeWhere((i) => i.id == item.id);
-    });
-    _saveBookmarks();
+  void _removeBookmark(SavedBookmarkItem item) {
+    final notifier = ref.read(savedBookmarksProvider.notifier);
+    notifier.remove(item.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Removed "${item.title}" from saved bookmarks.'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () {
-            setState(() {
-              _savedItems.add(item);
-            });
-            _saveBookmarks();
-          },
+          onPressed: () => notifier.add(item),
         ),
       ),
     );
@@ -157,8 +67,9 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+    final savedItems = ref.watch(savedBookmarksProvider);
 
-    final filteredItems = _savedItems.where((item) {
+    final filteredItems = savedItems.where((item) {
       final matchesQuery =
           _searchQuery.isEmpty ||
           item.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -317,7 +228,7 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
                 else
                   for (final item in filteredItems) ...[
                     AppCard(
-                      onTap: () => context.goNamed(item.route),
+                      onTap: () => _openItem(item),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -371,13 +282,15 @@ class _SavedContentScreenState extends ConsumerState<SavedContentScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                item.timeAgo,
+                                item.author != null && item.author!.isNotEmpty
+                                    ? '${item.author} • ${item.timeAgo}'
+                                    : item.timeAgo,
                                 style: context.textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
                               AppButton.outlined(
-                                onPressed: () => context.goNamed(item.route),
+                                onPressed: () => _openItem(item),
                                 size: AppButtonSize.small,
                                 borderRadius: AppRadius.brPill,
                                 child: const Text('View'),

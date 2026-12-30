@@ -39,7 +39,9 @@ class ToxicityItem {
 }
 
 class IngredientPlantToxicityScreen extends ConsumerStatefulWidget {
-  const IngredientPlantToxicityScreen({super.key});
+  const IngredientPlantToxicityScreen({super.key, this.initialSubstance});
+
+  final String? initialSubstance;
 
   @override
   ConsumerState<IngredientPlantToxicityScreen> createState() =>
@@ -52,6 +54,16 @@ class _IngredientPlantToxicityScreenState
   ToxicityCategory _selectedCategory = ToxicityCategory.all;
   ToxicityLevel? _selectedLevel;
   String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialSubstance?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _searchCtrl.text = initial;
+      _searchQuery = initial.toLowerCase();
+    }
+  }
 
   static const List<ToxicityItem> _items = [
     // ══════════════════════════════════════════════════════════════════════════

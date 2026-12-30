@@ -95,13 +95,18 @@ class AiReportPdfExporter {
     final cleanGender = _cleanText(pet.gender?.toUpperCase() ?? 'UNKNOWN');
     final cleanScope = _cleanText('$reportTitle ($reportRange)');
 
-    final qrPayload = '${Env.webBaseUrl}/verify.html?id=${pet.id}&t=r'
-        '&pet=${Uri.encodeComponent(pet.name)}'
-        '&breed=${Uri.encodeComponent(cleanBreed)}'
-        '&species=${Uri.encodeComponent(pet.species)}'
-        '&owner=${Uri.encodeComponent(cleanOwnerName)}'
-        '&score=$calculatedScore'
-        '&date=${Uri.encodeComponent(nowStr)}';
+    final latestVaxId = vaccinations
+        .where((v) => v.id.trim().isNotEmpty)
+        .map((v) => v.id.trim())
+        .firstWhere(
+          (id) => RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+          ).hasMatch(id),
+          orElse: () => '',
+        );
+    final qrPayload = latestVaxId.isNotEmpty
+        ? '${Env.webBaseUrl}/verify/vaccine/${Uri.encodeComponent(latestVaxId)}'
+        : '${Env.webBaseUrl}/emergency/${Uri.encodeComponent(pet.id)}';
 
     doc.addPage(
       pw.MultiPage(

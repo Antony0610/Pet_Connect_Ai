@@ -40,8 +40,12 @@ class _AdminStaffManagementScreenState
       final client = ref.read(supabaseClientProvider);
       final res = await client
           .from('profiles')
-          .select('id, full_name, role, city, phone_number, created_at')
-          .inFilter('role', ['veterinarian', 'volunteer_rescue', 'administrator'])
+          .select('id, full_name, role, city, phone, email, created_at')
+          .inFilter('role', [
+            'veterinarian',
+            'volunteer_rescue',
+            'administrator',
+          ])
           .order('created_at', ascending: false);
 
       final list = (res as List).cast<Map<String, dynamic>>().map((row) {
@@ -62,9 +66,10 @@ class _AdminStaffManagementScreenState
         return StaffMember(
           id: row['id'] as String? ?? 'st',
           name: (row['full_name'] as String?)?.isNotEmpty == true
-              ? (role == 'veterinarian' && !(row['full_name'] as String).startsWith('Dr.')
-                  ? 'Dr. ${row['full_name']}'
-                  : row['full_name'] as String)
+              ? (role == 'veterinarian' &&
+                        !(row['full_name'] as String).startsWith('Dr.')
+                    ? 'Dr. ${row['full_name']}'
+                    : row['full_name'] as String)
               : 'Staff Member',
           title: roleTitle,
           department: dept,
@@ -72,7 +77,9 @@ class _AdminStaffManagementScreenState
           status: 'Available',
           phone: row['phone'] as String? ?? 'Not provided',
           email: row['email'] as String? ?? '',
-          createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ?? DateTime.now(),
+          createdAt:
+              DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+              DateTime.now(),
         );
       }).toList();
 
@@ -307,8 +314,8 @@ class _AdminStaffManagementScreenState
     final staffAsync = ref.watch(adminStaffMembersProvider);
     final List<StaffMember> staffList =
         (staffAsync.valueOrNull != null && staffAsync.valueOrNull!.isNotEmpty)
-            ? staffAsync.valueOrNull!
-            : _staffList;
+        ? staffAsync.valueOrNull!
+        : _staffList;
 
     final query = _searchController.text.toLowerCase();
 
@@ -360,7 +367,7 @@ class _AdminStaffManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ Search & Role Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Search & Role Filters ────────────────────────────
                 AppTextField(
                   controller: _searchController,
                   hintText:
@@ -375,7 +382,7 @@ class _AdminStaffManagementScreenState
 
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Staff Roster List Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Staff Roster List Header ────────────────────────
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -533,7 +540,7 @@ class _AdminStaffManagementScreenState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${member.title} â€¢ ${member.department}',
+                      '${member.title} • ${member.department}',
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 12,

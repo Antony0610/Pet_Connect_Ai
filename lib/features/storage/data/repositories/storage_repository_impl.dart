@@ -132,8 +132,19 @@ class StorageRepositoryImpl implements StorageRepository {
     String storagePath,
   ) async {
     try {
-      await _remote.deleteFile(bucketId: 'community-media', path: storagePath);
+      // Delete DB record first (with `.select()` check) so RLS denials never
+      // remove storage objects prematurely or falsely report success.
       await _remote.deleteGalleryRecord(mediaId);
+      if (storagePath.trim().isNotEmpty) {
+        try {
+          await _remote.deleteFile(
+            bucketId: 'community-media',
+            path: storagePath,
+          );
+        } catch (_) {
+          // Treat missing storage object as non-fatal once DB row is gone.
+        }
+      }
       return const Right(null);
     } on AppException catch (e) {
       return Left(FailureMapper.fromException(e));
@@ -161,8 +172,9 @@ class StorageRepositoryImpl implements StorageRepository {
         normalizedMime,
       );
       final bucketId = DocumentCategory.bucketFor(canonicalType);
-      final folderOwner =
-          (ownerId != null && ownerId.trim().isNotEmpty) ? ownerId.trim() : userId;
+      final folderOwner = (ownerId != null && ownerId.trim().isNotEmpty)
+          ? ownerId.trim()
+          : userId;
       final path = '$folderOwner/$petId/$safeName';
 
       await _remote.uploadFile(

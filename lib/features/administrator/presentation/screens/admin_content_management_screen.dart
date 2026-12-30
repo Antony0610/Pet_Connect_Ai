@@ -258,17 +258,17 @@ class _AdminContentManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ Header Overview Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Header Overview Card ────────────────────────────
                 _buildCmsHeaderCard(theme, colorScheme),
 
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Status Filter Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Status Filter Tabs ──────────────────────────────
                 _buildStatusFilterChips(theme, colorScheme),
 
                 AppSpacing.vGapMd,
 
-                // â”€â”€ Content Article List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Content Article List ────────────────────────────
                 if (filtered.isEmpty && articlesAsync.isLoading)
                   const Center(
                     child: Padding(

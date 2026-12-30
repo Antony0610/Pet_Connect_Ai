@@ -158,6 +158,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           .invoke(
             'ai-symptom-scan',
             body: {
+              'mode': 'identify',
               'symptom_description': '$systemPrompt\n\n$promptText',
               'image_base64': base64Image,
               if (targetPet?.id != null) 'pet_id': targetPet!.id,
@@ -213,7 +214,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           _biometricStatus = 'Analyzed';
         }
       } else {
-        // Honest unavailable state â€” never claim fake 99% biometric verification
+        // Honest unavailable state — never claim fake 99% biometric verification
         _hasMatch = true;
         _matchedTitle = 'AI Vision Service Unavailable';
         _confidenceScore = 'N/A';
@@ -232,7 +233,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
   String _extractFirstLine(String text, {required String defaultVal}) {
     final lines = text.split('\n');
     for (final l in lines) {
-      final clean = l.replaceAll(RegExp(r'[#*â€¢\-]'), '').trim();
+      final clean = l.replaceAll(RegExp(r'[#*•\-]'), '').trim();
       if (clean.isNotEmpty &&
           clean.length < 40 &&
           !clean.toLowerCase().contains('summary')) {
@@ -275,7 +276,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // â”€â”€ Pet Target Selector (Universal vs Registered Companion) â”€â”€
+                // ── Pet Target Selector (Universal vs Registered Companion) ──
                 _buildPetTargetSelector(
                   scheme,
                   pets,
@@ -283,19 +284,19 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
                 ),
                 AppSpacing.vGapSm,
 
-                // â”€â”€ Segmented Mode Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Segmented Mode Selector ──────────────────────
                 _buildModeSelector(theme, scheme),
                 AppSpacing.vGapSm,
 
-                // â”€â”€ Mode Description Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Mode Description Card ────────────────────────
                 _buildModeDescriptionCard(scheme),
                 AppSpacing.vGapMd,
 
-                // â”€â”€ Camera Scanner Viewfinder HUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Camera Scanner Viewfinder HUD ─────────────────
                 _buildViewfinderHud(theme, scheme),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Analysis Results or Guidance Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Analysis Results or Guidance Card ─────────────
                 if (_hasMatch)
                   _buildResultsCard(theme, scheme)
                 else
@@ -663,7 +664,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // â”€â”€ Hero Verification Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Hero Verification Header ────────────────────────
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -725,7 +726,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           ),
           AppSpacing.vGapLg,
 
-          // â”€â”€ 4-Box Phenotype & Biometric Matrix â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── 4-Box Phenotype & Biometric Matrix ───────────────
           Row(
             children: [
               Expanded(
@@ -773,7 +774,7 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
           const Divider(),
           AppSpacing.vGapSm,
 
-          // â”€â”€ Detailed Clinical / Biometric Findings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Detailed Clinical / Biometric Findings ───────────
           Text(
             'DETAILED OPTICAL ASSESSMENT',
             style: TextStyle(
@@ -798,14 +799,14 @@ class _AiScanIdentifyScreenState extends ConsumerState<AiScanIdentifyScreen>
               _matchedDescription
                   .replaceAll('**', '')
                   .replaceAll('###', '')
-                  .replaceAll(RegExp(r'\*\s*'), 'â€¢ ')
+                  .replaceAll(RegExp(r'\*\s*'), '• ')
                   .trim(),
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
             ),
           ),
           AppSpacing.vGapLg,
 
-          // â”€â”€ Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Action Buttons ──────────────────────────────────
           Row(
             children: [
               Expanded(

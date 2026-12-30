@@ -27,7 +27,9 @@ import 'package:petconnect_ai/shared/widgets/widgets.dart';
 /// - Tap to relocate safe perimeter center on OpenStreetMap
 /// - Persistent SharedPreferences storage
 class SmartCollarGeofenceScreen extends ConsumerStatefulWidget {
-  const SmartCollarGeofenceScreen({super.key});
+  const SmartCollarGeofenceScreen({super.key, this.initialRadiusMeters});
+
+  final double? initialRadiusMeters;
 
   @override
   ConsumerState<SmartCollarGeofenceScreen> createState() =>
@@ -43,30 +45,42 @@ class _SmartCollarGeofenceScreenState
   void initState() {
     super.initState();
     _loadSirenPref();
+    if (widget.initialRadiusMeters != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _openAddZoneDialog(initialRadius: widget.initialRadiusMeters);
+        }
+      });
+    }
   }
 
   void _loadSirenPref() {
     final prefs = ref.read(sharedPreferencesProvider);
     setState(() {
-      _emergencySirenEnabled = prefs.getBool('app_collar_siren_enabled') ?? true;
+      _emergencySirenEnabled =
+          prefs.getBool('app_collar_siren_enabled') ?? true;
     });
   }
 
   Future<void> _toggleSiren(bool val) async {
     setState(() => _emergencySirenEnabled = val);
-    await ref.read(sharedPreferencesProvider).setBool('app_collar_siren_enabled', val);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool('app_collar_siren_enabled', val);
   }
 
-  void _openAddZoneDialog() async {
+  void _openAddZoneDialog({double? initialRadius}) async {
     final nameCtrl = TextEditingController();
-    double radiusMeters = 150;
+    double radiusMeters = (initialRadius ?? 150).clamp(50, 1000).toDouble();
     int selectedIconCode = 0xe318; // Icons.home_rounded
 
     final added = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Add Safe Perimeter Zone'),
           content: SingleChildScrollView(
             child: Column(
@@ -101,14 +115,17 @@ class _SmartCollarGeofenceScreenState
                       Icons.nature_people_rounded,
                     ])
                       InkWell(
-                        onTap: () => setDlgState(() => selectedIconCode = icon.codePoint),
+                        onTap: () => setDlgState(
+                          () => selectedIconCode = icon.codePoint,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: selectedIconCode == icon.codePoint
                                 ? context.colorScheme.primaryContainer
-                                : context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                : context.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: selectedIconCode == icon.codePoint
@@ -203,7 +220,9 @@ class _SmartCollarGeofenceScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Edit Safe Perimeter Zone'),
           content: SingleChildScrollView(
             child: Column(
@@ -236,14 +255,17 @@ class _SmartCollarGeofenceScreenState
                       Icons.nature_people_rounded,
                     ])
                       InkWell(
-                        onTap: () => setDlgState(() => selectedIconCode = icon.codePoint),
+                        onTap: () => setDlgState(
+                          () => selectedIconCode = icon.codePoint,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: selectedIconCode == icon.codePoint
                                 ? context.colorScheme.primaryContainer
-                                : context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                : context.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: selectedIconCode == icon.codePoint
@@ -293,7 +315,10 @@ class _SmartCollarGeofenceScreenState
                 const SizedBox(height: 12),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Zone Active', style: TextStyle(fontWeight: FontWeight.w600)),
+                  title: const Text(
+                    'Zone Active',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   value: isActive,
                   onChanged: (val) => setDlgState(() => isActive = val),
                 ),
@@ -381,7 +406,9 @@ class _SmartCollarGeofenceScreenState
     final zones = ref.watch(safeZonesProvider);
     final selectedPet = ref.watch(selectedPetProvider);
     final allPets = ref.watch(petsProvider).asData?.value;
-    final pet = selectedPet ?? (allPets != null && allPets.isNotEmpty ? allPets.first : null);
+    final pet =
+        selectedPet ??
+        (allPets != null && allPets.isNotEmpty ? allPets.first : null);
     final petName = pet?.name ?? 'Companion';
 
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
@@ -437,7 +464,9 @@ class _SmartCollarGeofenceScreenState
                           setState(() => _repositioningZoneId = null);
                           return;
                         }
-                        ref.read(safeZonesProvider.notifier).updateZoneCenter(
+                        ref
+                            .read(safeZonesProvider.notifier)
+                            .updateZoneCenter(
                               _repositioningZoneId!,
                               point.latitude,
                               point.longitude,
@@ -461,25 +490,33 @@ class _SmartCollarGeofenceScreenState
                         name: '${zone.name} (${zone.radiusMeters}m)',
                         radiusMeters: zone.radiusMeters.toDouble(),
                         centerOffset: offset,
-                        centerLatLng: (zone.latitude != null && zone.longitude != null)
+                        centerLatLng:
+                            (zone.latitude != null && zone.longitude != null)
                             ? LatLng(zone.latitude!, zone.longitude!)
                             : null,
                         color: zone.id == _repositioningZoneId
                             ? scheme.tertiary
-                            : (zone.isActive ? AppColors.success : AppColors.info),
+                            : (zone.isActive
+                                  ? AppColors.success
+                                  : AppColors.info),
                       );
                     }).toList(),
                     height: isWide ? 340 : 260,
                     onTap: () {
                       if (_repositioningZoneId == null) {
-                        context.showSnackbar('Live safe boundaries active for $petName');
+                        context.showSnackbar(
+                          'Live safe boundaries active for $petName',
+                        );
                       }
                     },
                   ),
                   if (zones.isNotEmpty) ...[
                     AppSpacing.vGapSm,
                     AppCard(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -488,20 +525,26 @@ class _SmartCollarGeofenceScreenState
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.tune_rounded, size: 18, color: scheme.primary),
+                                  Icon(
+                                    Icons.tune_rounded,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
                                   AppSpacing.hGapXs,
                                   Text(
                                     'Adjust ${zones.first.name} Perimeter',
-                                    style: context.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: context.textTheme.titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: scheme.primaryContainer,
                                       borderRadius: AppRadius.brPill,
@@ -520,14 +563,21 @@ class _SmartCollarGeofenceScreenState
                             ],
                           ),
                           Slider(
-                            value: zones.first.radiusMeters.toDouble().clamp(50.0, 1000.0),
+                            value: zones.first.radiusMeters.toDouble().clamp(
+                              50.0,
+                              1000.0,
+                            ),
                             min: 50,
                             max: 1000,
                             divisions: 19,
                             label: '${zones.first.radiusMeters}m',
                             onChanged: (val) {
-                              final updated = zones.first.copyWith(radiusMeters: val.toInt());
-                              ref.read(safeZonesProvider.notifier).updateZone(updated);
+                              final updated = zones.first.copyWith(
+                                radiusMeters: val.toInt(),
+                              );
+                              ref
+                                  .read(safeZonesProvider.notifier)
+                                  .updateZone(updated);
                             },
                           ),
                           Padding(
@@ -547,23 +597,28 @@ class _SmartCollarGeofenceScreenState
                                       : 'Relocate Center on Map',
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: _repositioningZoneId == zones.first.id
+                                  foregroundColor:
+                                      _repositioningZoneId == zones.first.id
                                       ? scheme.error
                                       : scheme.primary,
                                   side: BorderSide(
-                                    color: _repositioningZoneId == zones.first.id
+                                    color:
+                                        _repositioningZoneId == zones.first.id
                                         ? scheme.error
                                         : scheme.primary,
                                   ),
                                 ),
                                 onPressed: () {
                                   setState(() {
-                                    _repositioningZoneId = _repositioningZoneId == zones.first.id
+                                    _repositioningZoneId =
+                                        _repositioningZoneId == zones.first.id
                                         ? null
                                         : zones.first.id;
                                   });
                                   if (_repositioningZoneId != null) {
-                                    context.showSnackbar('Tap anywhere on the map to relocate "${zones.first.name}"');
+                                    context.showSnackbar(
+                                      'Tap anywhere on the map to relocate "${zones.first.name}"',
+                                    );
                                   }
                                 },
                               ),
@@ -643,12 +698,15 @@ class _SmartCollarGeofenceScreenState
                               isRelocating: _repositioningZoneId == zones[i].id,
                               onRelocate: () {
                                 setState(() {
-                                  _repositioningZoneId = _repositioningZoneId == zones[i].id
+                                  _repositioningZoneId =
+                                      _repositioningZoneId == zones[i].id
                                       ? null
                                       : zones[i].id;
                                 });
                                 if (_repositioningZoneId != null) {
-                                  context.showSnackbar('Tap anywhere on the map to relocate "${zones[i].name}"');
+                                  context.showSnackbar(
+                                    'Tap anywhere on the map to relocate "${zones[i].name}"',
+                                  );
                                 }
                               },
                               onEdit: () => _openEditZoneDialog(zones[i]),
@@ -723,7 +781,9 @@ class _SmartCollarGeofenceScreenState
                             Container(
                               padding: const EdgeInsets.all(AppSpacing.xs),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.15),
+                                color: AppColors.success.withValues(
+                                  alpha: 0.15,
+                                ),
                                 borderRadius: AppRadius.brSm,
                               ),
                               child: const Icon(
@@ -739,17 +799,19 @@ class _SmartCollarGeofenceScreenState
                                 children: [
                                   Text(
                                     'Boundary Status: All Clear',
-                                    style: context.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: AppTypography.semiBold,
-                                    ),
+                                    style: context.textTheme.bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: AppTypography.semiBold,
+                                        ),
                                   ),
                                   Text(
                                     zones.isNotEmpty
                                         ? '$petName is currently inside ${zones.first.name} (${zones.first.radiusMeters}m). 0 breaches logged.'
                                         : '$petName location tracked. 0 breaches logged.',
-                                    style: context.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                                    style: context.textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -760,16 +822,25 @@ class _SmartCollarGeofenceScreenState
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
-                            icon: const Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.warning),
+                            icon: const Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: AppColors.warning,
+                            ),
                             label: const Text('Simulate Boundary Breach Alert'),
                             onPressed: () async {
-                              final zoneName = zones.isNotEmpty ? zones.first.name : 'Home Perimeter';
-                              await NotificationService.instance.showGeofenceBreachAlarm(
-                                petName: petName,
-                                zoneName: zoneName,
-                              );
+                              final zoneName = zones.isNotEmpty
+                                  ? zones.first.name
+                                  : 'Home Perimeter';
+                              await NotificationService.instance
+                                  .showGeofenceBreachAlarm(
+                                    petName: petName,
+                                    zoneName: zoneName,
+                                  );
                               if (!context.mounted) return;
-                              context.showSnackbar('⚠️ Geofence breach alarm notification dispatched!');
+                              context.showSnackbar(
+                                '⚠️ Geofence breach alarm notification dispatched!',
+                              );
                             },
                           ),
                         ),
@@ -795,9 +866,13 @@ class _SmartCollarGeofenceScreenState
 IconData _getSafeZoneIcon(int code) {
   if (code == Icons.home_rounded.codePoint) return Icons.home_rounded;
   if (code == Icons.park_rounded.codePoint) return Icons.park_rounded;
-  if (code == Icons.local_hospital_rounded.codePoint) return Icons.local_hospital_rounded;
+  if (code == Icons.local_hospital_rounded.codePoint) {
+    return Icons.local_hospital_rounded;
+  }
   if (code == Icons.pets_rounded.codePoint) return Icons.pets_rounded;
-  if (code == Icons.nature_people_rounded.codePoint) return Icons.nature_people_rounded;
+  if (code == Icons.nature_people_rounded.codePoint) {
+    return Icons.nature_people_rounded;
+  }
   if (code == Icons.home.codePoint) return Icons.home;
   if (code == Icons.park.codePoint) return Icons.park;
   return Icons.location_on_rounded;
@@ -836,14 +911,18 @@ class _ZoneRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isRelocating
                     ? scheme.tertiaryContainer
-                    : (zone.isActive ? scheme.primaryContainer : scheme.surfaceContainerHighest),
+                    : (zone.isActive
+                          ? scheme.primaryContainer
+                          : scheme.surfaceContainerHighest),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 iconData,
                 color: isRelocating
                     ? scheme.tertiary
-                    : (zone.isActive ? scheme.primary : scheme.onSurfaceVariant),
+                    : (zone.isActive
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant),
                 size: AppIconSizes.md,
               ),
             ),
@@ -866,7 +945,10 @@ class _ZoneRow extends StatelessWidget {
                       if (isRelocating) ...[
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: scheme.tertiaryContainer,
                             borderRadius: BorderRadius.circular(6),
@@ -883,14 +965,20 @@ class _ZoneRow extends StatelessWidget {
                       ] else if (!zone.isActive) ...[
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: scheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             'Paused',
-                            style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],

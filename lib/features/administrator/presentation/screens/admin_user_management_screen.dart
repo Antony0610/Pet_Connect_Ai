@@ -222,7 +222,7 @@ class _AdminUserManagementScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ Global User Stats Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Global User Stats Header ────────────────────────
                 _buildUserStatsRow(
                   theme,
                   colorScheme,
@@ -234,12 +234,12 @@ class _AdminUserManagementScreenState
 
                 AppSpacing.vGapMd,
 
-                // â”€â”€ Quick Module Jump Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Quick Module Jump Navigation ─────────────────────
                 _buildQuickModulesRow(theme, colorScheme),
 
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Search Bar & Role Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Search Bar & Role Filters ────────────────────────
                 AppTextField(
                   controller: _searchController,
                   hintText: 'Search by user name, email, or ID...',
@@ -253,7 +253,7 @@ class _AdminUserManagementScreenState
 
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Directory Header & User Roster Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Directory Header & User Roster Cards ─────────────
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -652,7 +652,7 @@ class _AdminUserManagementScreenState
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${user.email ?? 'No email'} â€¢ Joined $joined',
+                          '${user.email ?? 'No email'} • Joined $joined',
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontSize: 12,

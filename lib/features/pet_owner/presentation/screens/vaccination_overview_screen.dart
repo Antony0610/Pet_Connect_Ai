@@ -868,6 +868,66 @@ class _UpcomingCard extends StatelessWidget {
   }
 }
 
+/// Travel / Rabies Pass validity countdown status derived from a [Vaccination].
+class RabiesPassStatus {
+  const RabiesPassStatus({
+    required this.label,
+    required this.daysRemaining,
+    required this.isExpired,
+    required this.isExpiringSoon,
+    required this.isEstimated,
+  });
+
+  final String label;
+  final int daysRemaining;
+  final bool isExpired;
+  final bool isExpiringSoon;
+  final bool isEstimated;
+
+  static RabiesPassStatus? fromVaccination(Vaccination vax, {DateTime? now}) {
+    if (!vax.vaccineName.toLowerCase().contains('rabies')) return null;
+    final refNow = now ?? DateTime.now();
+    final today = DateTime(refNow.year, refNow.month, refNow.day);
+    final isEstimated = vax.nextDueDate == null;
+    final expiry =
+        vax.nextDueDate ??
+        DateTime(
+          vax.administeredDate.year + 1,
+          vax.administeredDate.month,
+          vax.administeredDate.day,
+        );
+    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    final days = expiryDay.difference(today).inDays;
+    final prefix = isEstimated ? 'Est. ' : '';
+    if (days < 0) {
+      final ago = days.abs();
+      return RabiesPassStatus(
+        label: 'Travel Pass Expired • ${ago}d ago',
+        daysRemaining: days,
+        isExpired: true,
+        isExpiringSoon: false,
+        isEstimated: isEstimated,
+      );
+    }
+    if (days <= 30) {
+      return RabiesPassStatus(
+        label: '${prefix}Renew Pass • ${days}d left',
+        daysRemaining: days,
+        isExpired: false,
+        isExpiringSoon: true,
+        isEstimated: isEstimated,
+      );
+    }
+    return RabiesPassStatus(
+      label: '${prefix}Travel Pass Valid • ${days}d left',
+      daysRemaining: days,
+      isExpired: false,
+      isExpiringSoon: false,
+      isEstimated: isEstimated,
+    );
+  }
+}
+
 class _CompletedHistory extends StatelessWidget {
   const _CompletedHistory({required this.vaxList, required this.petName});
 
@@ -917,6 +977,16 @@ class _CompletedHistory extends StatelessWidget {
                           ),
                           if (vaxList[i].administeredBy != null)
                             HealthMetaLine('Dr. ${vaxList[i].administeredBy}'),
+                          if (RabiesPassStatus.fromVaccination(vaxList[i])
+                              case final pass?)
+                            HealthMetaLine(
+                              pass.label,
+                              icon: pass.isExpired
+                                  ? Icons.warning_amber_rounded
+                                  : (pass.isExpiringSoon
+                                        ? Icons.schedule_rounded
+                                        : Icons.flight_takeoff_rounded),
+                            ),
                         ],
                         trailing: TextButton.icon(
                           onPressed: () => _openCertificateModal(
@@ -990,9 +1060,10 @@ class _VaccinationCertificateDialog extends StatelessWidget {
         : 'Not recorded';
 
     // Opaque server-resolved ID only — avoid embedding forgeable record fields in QR URL.
-    final qrPayload = Uri.parse(
-      '${Env.webBaseUrl}/verify/vaccine/${Uri.encodeComponent(vax.id)}',
-    ).toString();
+    final qrPayload = QrCodeHelper.buildVaccineVerificationUrl(
+      vax.id,
+      baseUrl: Env.webBaseUrl,
+    );
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -1056,27 +1127,38 @@ class _VaccinationCertificateDialog extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF22C55E).withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF22C55E),
-                          width: 1,
-                        ),
-                      ),
-                      child: const Text(
-                        'VERIFIED & ACTIVE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final pass = RabiesPassStatus.fromVaccination(vax);
+                        final badgeColor = pass == null
+                            ? const Color(0xFF22C55E)
+                            : (pass.isExpired
+                                  ? const Color(0xFFEF4444)
+                                  : (pass.isExpiringSoon
+                                        ? const Color(0xFFF59E0B)
+                                        : const Color(0xFF22C55E)));
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeColor.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: badgeColor, width: 1),
+                          ),
+                          child: Text(
+                            pass != null
+                                ? pass.label.toUpperCase()
+                                : 'VERIFIED & ACTIVE',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

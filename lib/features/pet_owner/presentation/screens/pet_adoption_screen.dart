@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -36,7 +37,6 @@ class PetAdoptionScreen extends ConsumerStatefulWidget {
 
 class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
   static const double _maxContentWidth = 1100;
-  static const String _customPetsKey = 'app_adoption_custom_pets_v3';
 
   String get _currentUserId {
     final authUser = ref.read(supabaseClientProvider).auth.currentUser?.id;
@@ -46,11 +46,26 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     return '';
   }
 
+  bool get _isAdmin {
+    final role = ref.read(currentUserProfileProvider).valueOrNull?.role;
+    return role?.name == 'administrator';
+  }
+
+  bool _isListingOwner(_AdoptionCandidate pet) {
+    final uid = _currentUserId;
+    if (uid.isEmpty) return false;
+    return pet.ownerId != null && pet.ownerId!.isNotEmpty && pet.ownerId == uid;
+  }
+
+  String get _customPetsKey => 'app_adoption_custom_pets_${_currentUserId}_v4';
+  String get _adoptedIdsKey => 'app_adopted_pet_ids_${_currentUserId}_v4';
   String get _favStorageKey => 'app_adoption_favorites_${_currentUserId}_v4';
   String get _sentInquiriesKey =>
       'app_adoption_sent_inquiries_${_currentUserId}_v4';
   String get _receivedInquiriesKey =>
       'app_adoption_received_inquiries_${_currentUserId}_v4';
+
+  String? _inquiriesError;
 
   String _selectedCategory = 'All';
   String _searchQuery = '';
@@ -75,35 +90,34 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     final adopted = _adoptedPetIds;
     final List<_AdoptionCandidate> baseList = _cloudCandidates;
 
-    // Strict deduplication by ID and normalized (name + species)
+    // Strict deduplication strictly by ID (never spoof ownership by matching names!)
     final seenIds = <String>{};
-    final seenNames = <String>{};
     final List<_AdoptionCandidate> uniqueCandidates = [];
 
-    // 1. User's OWN created listings (_customCandidates) ALWAYS take top priority!
-    for (final pet in _customCandidates) {
+    // 1. Cloud listings take priority as authoritative source of truth
+    for (final pet in baseList) {
       if (adopted.contains(pet.id)) continue;
-      final key =
-          '${pet.name.trim().toLowerCase()}_${pet.species.trim().toLowerCase()}';
-      if (seenIds.add(pet.id) && seenNames.add(key)) {
-        uniqueCandidates.add(pet.copyWith(isUserListed: true));
+      if (seenIds.add(pet.id)) {
+        uniqueCandidates.add(pet.copyWith(isUserListed: _isListingOwner(pet)));
       }
     }
 
-    // 2. Cloud and default shelter candidates
-    for (final pet in baseList) {
+    // 2. Unsynced local drafts owned by this user only
+    for (final pet in _customCandidates) {
       if (adopted.contains(pet.id)) continue;
-      final key =
-          '${pet.name.trim().toLowerCase()}_${pet.species.trim().toLowerCase()}';
-      final isOwnedByUser =
-          (pet.ownerId != null && pet.ownerId == _currentUserId) ||
-          _customCandidates.any(
-            (c) => c.name.trim().toLowerCase() == pet.name.trim().toLowerCase(),
-          );
-
-      if (seenIds.add(pet.id) && seenNames.add(key)) {
+      if (!_isListingOwner(pet) &&
+          pet.ownerId != null &&
+          pet.ownerId!.isNotEmpty) {
+        continue;
+      }
+      if (seenIds.add(pet.id)) {
         uniqueCandidates.add(
-          pet.copyWith(isUserListed: isOwnedByUser || pet.isUserListed),
+          pet.copyWith(
+            ownerId: pet.ownerId?.isNotEmpty == true
+                ? pet.ownerId
+                : _currentUserId,
+            isUserListed: true,
+          ),
         );
       }
     }
@@ -181,7 +195,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'ðŸ¾ New adoption application received from $applicantName!',
+                    'New adoption application received from $applicantName!',
                   ),
                   backgroundColor: const Color(0xFF10B981),
                   behavior: SnackBarBehavior.floating,
@@ -207,7 +221,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     final rawCustom = prefs.getString(_customPetsKey);
     final rawSent = prefs.getString(_sentInquiriesKey);
     final rawReceived = prefs.getString(_receivedInquiriesKey);
-    final rawAdopted = prefs.getStringList('app_adopted_pet_ids_v1') ?? [];
+    final rawAdopted = prefs.getStringList(_adoptedIdsKey) ?? [];
 
     List<_AdoptionCandidate> loadedCustom = [];
     if (rawCustom != null && rawCustom.isNotEmpty) {
@@ -318,6 +332,10 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               description: desc,
               contactPhone: phone,
               ownerId: owner,
+              linkedPetId: map['pet_id']?.toString(),
+              isVaccinated: map['is_vaccinated'] is bool
+                  ? map['is_vaccinated'] as bool
+                  : null,
               isUserListed:
                   (_currentUserId.isNotEmpty &&
                       owner != null &&
@@ -483,13 +501,15 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             ? 'Declined'
                             : rawStatus));
 
+            final isWebSource = msg.toLowerCase().startsWith('web application');
             cloudInquiries.add({
               'id': m['id']?.toString() ?? '',
               'petId': listingId,
               'petName': petName,
               'petSpecies': petSpecies,
               'shelter': shelter,
-              'adopterName': m['applicant_name']?.toString() ?? 'Web Applicant',
+              'trackingCode': m['tracking_code']?.toString() ?? '',
+              'adopterName': m['applicant_name']?.toString() ?? 'Applicant',
               'adopterPhone': m['applicant_phone']?.toString() ?? '',
               'housingType':
                   m['living_arrangement']?.toString() ??
@@ -499,28 +519,27 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               'timestamp': m['created_at']?.toString() ?? '',
               'status': displayStatus,
               'isMyListedPet': isOwned,
-              'isWebInquiry': true,
+              'isWebInquiry': isWebSource,
             });
           }
 
-          final existingIds = cloudInquiries
-              .map((e) => e['id']?.toString())
-              .toSet();
-          final merged = [
-            ...cloudInquiries,
-            ..._receivedInquiries.where(
-              (e) => !existingIds.contains(e['id']?.toString()),
-            ),
-          ];
-
           setState(() {
-            _receivedInquiries = merged;
+            _inquiriesError = null;
+            _receivedInquiries = cloudInquiries;
           });
 
           final prefs = ref.read(sharedPreferencesProvider);
-          await prefs.setString(_receivedInquiriesKey, jsonEncode(merged));
+          await prefs.setString(
+            _receivedInquiriesKey,
+            jsonEncode(cloudInquiries),
+          );
         }
       } catch (e) {
+        if (mounted) {
+          setState(() {
+            _inquiriesError = 'Unable to sync inquiries right now. Tap Retry.';
+          });
+        }
         debugPrint('Supabase inquiries sync notice: $e');
       }
     } catch (e) {
@@ -550,41 +569,44 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     }
     await HapticFeedback.mediumImpact();
 
-    // 1. Update status in cloud Supabase table strictly by ID (never by name!)
     try {
       final client = ref.read(supabaseClientProvider);
       final isUuid = RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(petId);
       if (isUuid) {
-        await client
+        final rows = await client
             .from('adoption_listings')
             .update({
               'status': 'adopted',
               'updated_at': DateTime.now().toIso8601String(),
             })
             .eq('id', petId)
-            .eq('owner_id', _currentUserId);
+            .select('id');
+        if ((rows as List<dynamic>).isEmpty) {
+          if (mounted) {
+            context.showErrorSnack(
+              'Only the listing owner can mark $petName as adopted.',
+            );
+          }
+          return;
+        }
       }
     } catch (e) {
-      debugPrint('Cloud adoption status update notice: $e');
+      if (mounted) {
+        context.showErrorSnack('Could not mark $petName as adopted: $e');
+      }
+      return;
     }
 
-    // 2. Persist to local adopted set and remove from local active lists
+    // 2. Persist to local adopted set and remove strictly by ID
     final updatedAdopted = Set<String>.from(_adoptedPetIds)..add(petId);
     setState(() {
       _adoptedPetIds = updatedAdopted;
-      _cloudCandidates.removeWhere(
-        (c) => c.id == petId || c.name.toLowerCase() == petName.toLowerCase(),
-      );
-      _customCandidates.removeWhere(
-        (c) => c.id == petId || c.name.toLowerCase() == petName.toLowerCase(),
-      );
+      _cloudCandidates.removeWhere((c) => c.id == petId);
+      _customCandidates.removeWhere((c) => c.id == petId);
     });
 
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setStringList(
-      'app_adopted_pet_ids_v1',
-      updatedAdopted.toList(),
-    );
+    await prefs.setStringList(_adoptedIdsKey, updatedAdopted.toList());
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -600,7 +622,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'ðŸŽ‰ $petName marked as Adopted! Removed from public listings.',
+                  '$petName marked as Adopted! Removed from public listings.',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -842,16 +864,28 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
 
       final isUuid = RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(candidate.id);
       if (isUuid) {
-        await client
+        final rows = await client
             .from('adoption_listings')
             .update(updateData)
             .eq('id', candidate.id)
-            .eq('owner_id', _currentUserId);
+            .select('id');
+        if ((rows as List<dynamic>).isEmpty) {
+          if (mounted) {
+            context.showErrorSnack(
+              'You do not have permission to edit ${candidate.name}\'s listing.',
+            );
+          }
+          await _syncWithSupabase();
+          return;
+        }
       }
       debugPrint(
         'Successfully updated ${candidate.name} in Supabase adoption_listings',
       );
     } catch (e) {
+      if (mounted) {
+        context.showErrorSnack('Could not update listing: $e');
+      }
       debugPrint('Supabase adoption listing update error: $e');
     }
 
@@ -865,6 +899,32 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
       }
       return;
     }
+
+    try {
+      final client = ref.read(supabaseClientProvider);
+      final isUuid = RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id);
+      if (isUuid) {
+        final rows = await client
+            .from('adoption_listings')
+            .delete()
+            .eq('id', id)
+            .select('id');
+        if ((rows as List<dynamic>).isEmpty) {
+          if (mounted) {
+            context.showErrorSnack(
+              'Permission denied: only the listing owner or an admin can delete this listing.',
+            );
+          }
+          return;
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        context.showErrorSnack('Error deleting listing: $e');
+      }
+      return;
+    }
+
     final updated = _customCandidates.where((c) => c.id != id).toList();
     setState(() {
       _customCandidates = updated;
@@ -875,62 +935,88 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
       _customPetsKey,
       jsonEncode(updated.map((e) => e.toJson()).toList()),
     );
-
-    try {
-      final client = ref.read(supabaseClientProvider);
-      final isUuid = RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id);
-      if (isUuid) {
-        await client
-            .from('adoption_listings')
-            .delete()
-            .eq('id', id)
-            .eq('owner_id', _currentUserId);
-      }
-      debugPrint('Deleted listing $id from Supabase adoption_listings');
-    } catch (e) {
-      debugPrint('Error deleting from Supabase: $e');
+    if (mounted) {
+      context.showSnackbar(
+        'Removed ${petName ?? "pet"}\'s listing from app and website.',
+      );
     }
     await _syncWithSupabase();
   }
 
-  Future<void> _recordInquiry({
+  Future<String?> _recordInquiry({
     required _AdoptionCandidate pet,
     required String message,
     required String housingType,
     required String adopterName,
     required String adopterPhone,
   }) async {
-    final newInquiry = {
-      'id': 'inq-${DateTime.now().millisecondsSinceEpoch}',
-      'petId': pet.id,
-      'petName': pet.name,
-      'petSpecies': pet.species,
-      'shelter': pet.shelter,
-      'adopterName': adopterName,
-      'adopterPhone': adopterPhone,
-      'housingType': housingType,
-      'message': message,
-      'timestamp': DateTime.now().toIso8601String(),
-      'status': 'Under Review',
-      'isMyListedPet': pet.isUserListed,
-    };
-
-    final updatedSent = [newInquiry, ..._sentInquiries];
-    List<Map<String, dynamic>> updatedReceived = _receivedInquiries;
-
-    if (pet.isUserListed) {
-      updatedReceived = [newInquiry, ..._receivedInquiries];
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(pet.id);
+    if (!isUuid) {
+      if (mounted) {
+        context.showErrorSnack(
+          'This listing is still syncing. Please retry in a moment.',
+        );
+      }
+      return null;
     }
 
-    setState(() {
-      _sentInquiries = updatedSent;
-      _receivedInquiries = updatedReceived;
-    });
+    try {
+      final client = ref.read(supabaseClientProvider);
+      final raw = await client.rpc<dynamic>(
+        'submit_public_adoption_inquiry',
+        params: {
+          'p_listing_id': pet.id,
+          'p_applicant_name': adopterName,
+          'p_applicant_phone': adopterPhone,
+          'p_living_arrangement': housingType,
+          'p_message': message.isNotEmpty
+              ? message
+              : 'In-app adoption inquiry for ${pet.name} ($housingType)',
+        },
+      );
+      final res = raw is Map<dynamic, dynamic>
+          ? Map<String, dynamic>.from(raw)
+          : <String, dynamic>{};
+      if (res['success'] != true) {
+        if (mounted) {
+          context.showErrorSnack(
+            res['error']?.toString() ?? 'Could not submit inquiry.',
+          );
+        }
+        return null;
+      }
 
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(_sentInquiriesKey, jsonEncode(updatedSent));
-    if (pet.isUserListed) {
-      await prefs.setString(_receivedInquiriesKey, jsonEncode(updatedReceived));
+      final trackingCode = res['tracking_code']?.toString() ?? '';
+      final newInquiry = {
+        'id': 'inq-${DateTime.now().millisecondsSinceEpoch}',
+        'petId': pet.id,
+        'petName': pet.name,
+        'petSpecies': pet.species,
+        'shelter': pet.shelter,
+        'trackingCode': trackingCode,
+        'adopterName': adopterName,
+        'adopterPhone': adopterPhone,
+        'housingType': housingType,
+        'message': message,
+        'timestamp': DateTime.now().toIso8601String(),
+        'status': 'Pending Review',
+        'isMyListedPet': _isListingOwner(pet),
+        'isWebInquiry': false,
+      };
+
+      final updatedSent = [newInquiry, ..._sentInquiries];
+      setState(() => _sentInquiries = updatedSent);
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs.setString(_sentInquiriesKey, jsonEncode(updatedSent));
+      unawaited(_syncWithSupabase());
+      return trackingCode;
+    } catch (e) {
+      if (mounted) {
+        context.showErrorSnack('Failed to send application: $e');
+      }
+      return null;
     }
   }
 
@@ -940,22 +1026,31 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
     bool markPetAdopted = false,
   }) async {
     await HapticFeedback.lightImpact();
-    final updated = List<Map<String, dynamic>>.from(_receivedInquiries);
-    final inq = updated[index];
-    inq['status'] = newStatus;
-    setState(() => _receivedInquiries = updated);
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(_receivedInquiriesKey, jsonEncode(updated));
-
+    final inq = _receivedInquiries[index];
+    final inqId = inq['id']?.toString();
     try {
       final client = ref.read(supabaseClientProvider);
-      final inqId = inq['id']?.toString();
       if (inqId != null && !inqId.startsWith('inq-')) {
-        await client
+        final rows = await client
             .from('adoption_inquiries')
             .update({'status': newStatus.toLowerCase()})
-            .eq('id', inqId);
+            .eq('id', inqId)
+            .select('id');
+        if ((rows as List<dynamic>).isEmpty) {
+          if (mounted) {
+            context.showErrorSnack(
+              'Permission denied: only the listing owner can update inquiry status.',
+            );
+          }
+          return;
+        }
       }
+      final updated = List<Map<String, dynamic>>.from(_receivedInquiries);
+      updated[index] = {...inq, 'status': newStatus};
+      setState(() => _receivedInquiries = updated);
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs.setString(_receivedInquiriesKey, jsonEncode(updated));
+
       if (markPetAdopted) {
         final petId = inq['petId']?.toString();
         if (petId != null && petId.isNotEmpty) {
@@ -963,8 +1058,100 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
         }
       }
     } catch (e) {
+      if (mounted) {
+        context.showErrorSnack('Could not sync inquiry status: $e');
+      }
       debugPrint('Error syncing inquiry status to cloud: $e');
     }
+  }
+
+  void _openPassportHandoffDialog(
+    BuildContext context,
+    _AdoptionCandidate pet,
+  ) {
+    final emailCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.verified_user_rounded, color: Color(0xFF0F4C3A)),
+            SizedBox(width: 8),
+            Expanded(child: Text('Hand Off Pet Passport')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Transfer ${pet.name}\'s complete health passport, vaccinations, and microchip record to the adopter\'s PetConnect account, and mark this listing Adopted.',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Adopter\'s PetConnect Email',
+                hintText: 'adopter@example.com',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final email = emailCtrl.text.trim();
+              if (email.isEmpty || !email.contains('@')) {
+                context.showErrorSnack('Enter a valid adopter email address.');
+                return;
+              }
+              Navigator.pop(ctx);
+              try {
+                final raw = await ref
+                    .read(supabaseClientProvider)
+                    .rpc<dynamic>(
+                      'transfer_adopted_pet_passport',
+                      params: {
+                        'p_listing_id': pet.id,
+                        'p_new_owner_email': email,
+                      },
+                    );
+                final res = raw is Map<dynamic, dynamic>
+                    ? Map<String, dynamic>.from(raw)
+                    : <String, dynamic>{};
+                if (res['success'] == true) {
+                  if (mounted) {
+                    this.context.showSnackbar(
+                      'Passport transferred to ${res['new_owner_name'] ?? email}!',
+                    );
+                  }
+                  await _syncWithSupabase();
+                } else {
+                  if (mounted) {
+                    this.context.showErrorSnack(
+                      res['error']?.toString() ??
+                          'Could not transfer pet passport.',
+                    );
+                  }
+                }
+              } catch (e) {
+                if (mounted) {
+                  this.context.showErrorSnack('Passport handoff failed: $e');
+                }
+              }
+            },
+            child: const Text('Transfer Passport'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openPostPetDialog() {
@@ -998,7 +1185,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ REAL IMAGE PICKER / PREVIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── REAL IMAGE PICKER / PREVIEW ─────────────────────
                 Center(
                   child: InkWell(
                     onTap: () async {
@@ -1246,7 +1433,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 _addCustomCandidate(newPet);
                 Navigator.pop(ctx);
                 context.showSnackbar(
-                  'ðŸŽ‰ Listed ${newPet.name} for adoption successfully!',
+                  'Listed ${newPet.name} for adoption successfully!',
                 );
               },
               child: const Text('Publish Listing'),
@@ -1418,6 +1605,28 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
   }
 
   Widget _buildReceivedInquiriesList() {
+    if (_inquiriesError != null && _receivedInquiries.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 42,
+              color: context.colorScheme.error,
+            ),
+            const SizedBox(height: 8),
+            Text(_inquiriesError!, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              onPressed: _syncWithSupabase,
+            ),
+          ],
+        ),
+      );
+    }
     if (_receivedInquiries.isEmpty) {
       return Center(
         child: Column(
@@ -1481,7 +1690,9 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            'WEB INQUIRY',
+                            inq['isWebInquiry'] == true
+                                ? 'WEB INQUIRY'
+                                : 'IN-APP',
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
@@ -1531,7 +1742,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Applicant: $applicantName â€¢ Home: $housing',
+                'Applicant: $applicantName • Home: $housing',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1586,11 +1797,14 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: () {
-                        final clean = phone.replaceAll(RegExp(r'[^\d]'), '');
+                        final digits = phone.replaceAll(RegExp(r'[^\d]'), '');
+                        final waDigits = digits.length == 10
+                            ? '91$digits'
+                            : digits;
                         final msg =
                             'Hello $applicantName, regarding your PetConnect AI adoption application for $petName...';
                         ExternalActions.openUrl(
-                          'https://wa.me/$clean?text=${Uri.encodeComponent(msg)}',
+                          'https://wa.me/$waDigits?text=${Uri.encodeComponent(msg)}',
                         );
                       },
                       icon: Icon(
@@ -1984,7 +2198,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 species: 'Dog',
                 matchPercent: 99,
                 traits:
-                    'Zero hereditary issues â€¢ Climate resilient â€¢ Extremely loyal',
+                    'Zero hereditary issues • Climate resilient • Extremely loyal',
                 careNote:
                     'Top pick for South India/Kerala. Highly intelligent, minimal shedding, naturally hygienic.',
               ),
@@ -1993,7 +2207,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'Indian Domestic Shorthair (Indie Cat)',
                 species: 'Cat',
                 matchPercent: 97,
-                traits: 'Affectionate â€¢ Self-grooming â€¢ High immunity',
+                traits: 'Affectionate • Self-grooming • High immunity',
                 careNote:
                     'Perfect for apartment and villa living. Excellent hunter and companion with zero fungal coat risks.',
               ),
@@ -2002,7 +2216,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'Golden Retriever / Labrador',
                 species: 'Dog',
                 matchPercent: 93,
-                traits: 'Gentle with kids â€¢ Highly trainable â€¢ Sociable',
+                traits: 'Gentle with kids • Highly trainable • Sociable',
                 careNote:
                     'Outstanding family pet. Requires 45 mins daily exercise and brushing.',
               ),
@@ -2011,7 +2225,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 breed: 'British Shorthair / Bombay Cat',
                 species: 'Cat',
                 matchPercent: 91,
-                traits: 'Calm â€¢ Low vocalization â€¢ Independent',
+                traits: 'Calm • Low vocalization • Independent',
                 careNote:
                     'Ideal for busy professionals in flats who desire calm indoor companions.',
               ),
@@ -2189,7 +2403,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ LIVE INCOMING ADOPTION APPLICATIONS ALERT â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── LIVE INCOMING ADOPTION APPLICATIONS ALERT ─────────
                 if (_receivedInquiries.isNotEmpty) ...[
                   InkWell(
                     onTap: _openMyInquiriesModal,
@@ -2322,7 +2536,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   ),
                 ],
 
-                // â”€â”€ AI COMPANION MATCHER HERO CARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── AI COMPANION MATCHER HERO CARD ────────────────
                 AiGradientBorderCard(
                   child: Column(
                     children: [
@@ -2394,7 +2608,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Category Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Category Filters ──────────────────────────────
                 Row(
                   children: _categories.map((cat) {
                     final isSelected = _selectedCategory == cat;
@@ -2423,7 +2637,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ AI Recommended Matches â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── AI Recommended Matches ────────────────────────
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -2616,7 +2830,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                           ),
                         ),
                         Text(
-                          '${pet.breed} â€¢ ${pet.shelter}',
+                          '${pet.breed} • ${pet.shelter}',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,
@@ -2795,7 +3009,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${pet.breed} â€¢ ${pet.shelter}',
+                                      '${pet.breed} • ${pet.shelter}',
                                       style: TextStyle(
                                         color: scheme.onSurfaceVariant,
                                         fontSize: 12,
@@ -2964,7 +3178,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // â”€â”€ Palette Switcher â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── Palette Switcher ────────────────────────────────
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -3015,7 +3229,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     ),
                   ),
 
-                  // â”€â”€ Poster Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── Poster Canvas ───────────────────────────────────
                   RepaintBoundary(
                     key: posterKey,
                     child: Container(
@@ -3073,7 +3287,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                             ),
                           ),
                           Text(
-                            '${pet.breed} â€¢ ${pet.age}',
+                            '${pet.breed} • ${pet.age}',
                             style: TextStyle(
                               color: pSubtextColor,
                               fontSize: 14,
@@ -3128,7 +3342,11 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                                     ),
                                     _buildPosterSpecItem(
                                       'Health',
-                                      'Vaccinated',
+                                      pet.isVaccinated == true
+                                          ? 'Vaccinated'
+                                          : (pet.isVaccinated == false
+                                                ? 'Pending'
+                                                : 'Verify with Foster'),
                                       textColor: pTextColor,
                                       subColor: pSubtextColor,
                                     ),
@@ -3212,32 +3430,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                               children: [
                                 PetQrCodeView(
                                   data:
-                                      Uri.parse(
-                                            '${Env.webBaseUrl}/adopt/${pet.id}',
-                                          )
-                                          .replace(
-                                            queryParameters: {
-                                              'name': pet.name,
-                                              'breed': pet.breed,
-                                              'species': pet.species,
-                                              'age': pet.age,
-                                              'shelter': pet.shelter,
-                                              if (pet.contactPhone != null &&
-                                                  pet.contactPhone!.isNotEmpty)
-                                                'phone': pet.contactPhone!,
-                                              if ((pet.imageUrl.startsWith(
-                                                        'http://',
-                                                      ) ||
-                                                      pet.imageUrl.startsWith(
-                                                        'https://',
-                                                      )) &&
-                                                  pet.imageUrl.length < 250)
-                                                'img': pet.imageUrl,
-                                              if (pet.description.isNotEmpty)
-                                                'story': pet.description,
-                                            },
-                                          )
-                                          .toString(),
+                                      '${Env.webBaseUrl}/adopt/${Uri.encodeComponent(pet.id)}',
                                   size: 88,
                                   padding: 2,
                                   foregroundColor: Colors.black,
@@ -3276,7 +3469,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'PETCONNECT AI â€¢ ADOPTION INITIATIVE',
+                            'PETCONNECT AI • ADOPTION INITIATIVE',
                             style: TextStyle(
                               color: pSubtextColor.withValues(alpha: 0.7),
                               fontSize: 9,
@@ -3348,7 +3541,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                                       await ExternalActions.shareFiles(
                                         [file.path],
                                         text:
-                                            'ðŸ¾ Adopt ${pet.name}! Scan QR code or contact ${pet.shelter}.',
+                                            'Adopt ${pet.name}! Scan QR code or contact ${pet.shelter}.',
                                       );
                                     }
                                   }
@@ -3691,7 +3884,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(
-                          'âœ“ Successfully updated ${updated.name}\'s listing!',
+                          'Successfully updated ${updated.name}\'s listing!',
                         ),
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -3819,7 +4012,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        '${pet.shelter} â€¢ ${pet.distance}',
+                        '${pet.shelter} • ${pet.distance}',
                         style: context.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -3864,142 +4057,197 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   }).toList(),
                 ),
                 AppSpacing.vGapMd,
-                if (AppBreakpoints.isMobile(MediaQuery.sizeOf(context).width))
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppButton.filled(
-                          onPressed: () => _showInquireSheet(context, pet),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Inquire About ${pet.name}',
-                              maxLines: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert),
-                        tooltip: 'Listing Options',
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'poster':
-                              _openAdoptionPosterDialog(context, pet);
-                              break;
-                            case 'adopted':
-                              _confirmMarkAsAdopted(context, pet);
-                              break;
-                            case 'edit':
-                              _openEditPetDialog(context, pet);
-                              break;
-                            case 'delete':
-                              _confirmDeletePet(context, pet);
-                              break;
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'poster',
-                            child: Row(
-                              children: [
-                                Icon(Icons.campaign_outlined, size: 20),
-                                SizedBox(width: 10),
-                                Text('Generate Poster'),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'adopted',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.check_circle_outline,
-                                  color: Color(0xFF10B981),
-                                  size: 20,
+                Builder(
+                  builder: (context) {
+                    final canEdit = _isListingOwner(pet);
+                    final canDelete = canEdit || _isAdmin;
+                    final canHandoff =
+                        canEdit &&
+                        pet.linkedPetId != null &&
+                        pet.linkedPetId!.isNotEmpty;
+                    if (AppBreakpoints.isMobile(
+                      MediaQuery.sizeOf(context).width,
+                    )) {
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: AppButton.filled(
+                              onPressed: () => _showInquireSheet(context, pet),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Inquire About ${pet.name}',
+                                  maxLines: 1,
                                 ),
-                                SizedBox(width: 10),
-                                Text('Mark as Adopted'),
-                              ],
+                              ),
                             ),
                           ),
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                Icon(Icons.edit_outlined, size: 20),
-                                SizedBox(width: 10),
-                                Text('Edit Listing'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.delete_outline,
-                                  color: scheme.error,
-                                  size: 20,
+                          const SizedBox(width: 8),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert),
+                            tooltip: 'Listing Options',
+                            onSelected: (value) {
+                              switch (value) {
+                                case 'poster':
+                                  _openAdoptionPosterDialog(context, pet);
+                                  break;
+                                case 'adopted':
+                                  _confirmMarkAsAdopted(context, pet);
+                                  break;
+                                case 'handoff':
+                                  _openPassportHandoffDialog(context, pet);
+                                  break;
+                                case 'edit':
+                                  _openEditPetDialog(context, pet);
+                                  break;
+                                case 'delete':
+                                  _confirmDeletePet(context, pet);
+                                  break;
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'poster',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.campaign_outlined, size: 20),
+                                    SizedBox(width: 10),
+                                    Text('Share Poster'),
+                                  ],
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Delete Listing',
-                                  style: TextStyle(color: scheme.error),
+                              ),
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'adopted',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_outline,
+                                        color: Color(0xFF10B981),
+                                        size: 20,
+                                      ),
+                                      SizedBox(width: 10),
+                                      Text('Mark as Adopted'),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
+                              if (canHandoff)
+                                const PopupMenuItem(
+                                  value: 'handoff',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.verified_user_outlined,
+                                        color: Color(0xFF0F4C3A),
+                                        size: 20,
+                                      ),
+                                      SizedBox(width: 10),
+                                      Text('Hand Off Passport'),
+                                    ],
+                                  ),
+                                ),
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.edit_outlined, size: 20),
+                                      SizedBox(width: 10),
+                                      Text('Edit Listing'),
+                                    ],
+                                  ),
+                                ),
+                              if (canDelete)
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.delete_outline,
+                                        color: scheme.error,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'Delete Listing',
+                                        style: TextStyle(color: scheme.error),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppButton.filled(
-                          onPressed: () => _showInquireSheet(context, pet),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Inquire About ${pet.name}',
-                              maxLines: 1,
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: AppButton.filled(
+                            onPressed: () => _showInquireSheet(context, pet),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Inquire About ${pet.name}',
+                                maxLines: 1,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        icon: const Icon(Icons.campaign_outlined),
-                        tooltip: 'Generate Adoption Poster',
-                        onPressed: () =>
-                            _openAdoptionPosterDialog(context, pet),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        icon: const Icon(
-                          Icons.check_circle_outline,
-                          color: Color(0xFF10B981),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.campaign_outlined),
+                          tooltip: 'Share Adoption Poster',
+                          onPressed: () =>
+                              _openAdoptionPosterDialog(context, pet),
                         ),
-                        tooltip: 'Mark as Adopted',
-                        onPressed: () => _confirmMarkAsAdopted(context, pet),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: 'Edit Listing',
-                        onPressed: () => _openEditPetDialog(context, pet),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        icon: Icon(Icons.delete_outline, color: scheme.error),
-                        tooltip: 'Delete Listing',
-                        onPressed: () => _confirmDeletePet(context, pet),
-                      ),
-                    ],
-                  ),
+                        if (canEdit) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            icon: const Icon(
+                              Icons.check_circle_outline,
+                              color: Color(0xFF10B981),
+                            ),
+                            tooltip: 'Mark as Adopted',
+                            onPressed: () =>
+                                _confirmMarkAsAdopted(context, pet),
+                          ),
+                        ],
+                        if (canHandoff) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            icon: const Icon(
+                              Icons.verified_user_outlined,
+                              color: Color(0xFF0F4C3A),
+                            ),
+                            tooltip: 'Hand Off Pet Passport',
+                            onPressed: () =>
+                                _openPassportHandoffDialog(context, pet),
+                          ),
+                        ],
+                        if (canEdit) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            icon: const Icon(Icons.edit_outlined),
+                            tooltip: 'Edit Listing',
+                            onPressed: () => _openEditPetDialog(context, pet),
+                          ),
+                        ],
+                        if (canDelete) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: scheme.error,
+                            ),
+                            tooltip: 'Delete Listing',
+                            onPressed: () => _confirmDeletePet(context, pet),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -4077,9 +4325,6 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
             onPressed: () {
               Navigator.pop(ctx);
               _deleteCustomCandidate(pet.id, petName: pet.name);
-              context.showSnackbar(
-                'âœ“ Removed ${pet.name}\'s listing from app and website.',
-              );
             },
             child: const Text('Delete'),
           ),
@@ -4200,7 +4445,7 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                   child: FilledButton.icon(
                     icon: const Icon(Icons.send_rounded, size: 18),
                     label: const Text('Send Adoption Application'),
-                    onPressed: () {
+                    onPressed: () async {
                       if (nameCtrl.text.trim().isEmpty ||
                           phoneCtrl.text.trim().isEmpty) {
                         context.showSnackbar(
@@ -4209,7 +4454,10 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                         return;
                       }
 
-                      _recordInquiry(
+                      Navigator.pop(ctx);
+                      await HapticFeedback.lightImpact();
+
+                      final trackingCode = await _recordInquiry(
                         pet: pet,
                         message: noteCtrl.text.trim(),
                         housingType: housing,
@@ -4217,28 +4465,18 @@ class _PetAdoptionScreenState extends ConsumerState<PetAdoptionScreen> {
                         adopterPhone: phoneCtrl.text.trim(),
                       );
 
-                      Navigator.pop(ctx);
-                      HapticFeedback.lightImpact();
-
-                      final client = ref.read(supabaseClientProvider);
-                      final userId = client.auth.currentUser?.id;
-                      if (userId != null) {
-                        client
-                            .from('user_notifications')
-                            .insert({
-                              'user_id': userId,
-                              'title': 'Adoption Application Sent: ${pet.name}',
-                              'body':
-                                  'Your inquiry has been received by ${pet.shelter}. They will contact you shortly.',
-                              'notification_type': 'ADOPTION',
-                              'is_read': false,
-                            })
-                            .then((_) {}, onError: (_) {});
+                      if (trackingCode != null && mounted) {
+                        final codeMsg = trackingCode.isNotEmpty
+                            ? ' (Tracking: $trackingCode)'
+                            : '';
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Application sent to ${pet.shelter}$codeMsg!',
+                            ),
+                          ),
+                        );
                       }
-
-                      context.showSnackbar(
-                        'ðŸŽ‰ Application sent to ${pet.shelter}! Track it in "Adoption Inquiries".',
-                      );
                     },
                   ),
                 ),
@@ -4266,7 +4504,9 @@ class _AdoptionCandidate {
     required this.description,
     this.contactPhone,
     this.ownerId,
+    this.linkedPetId,
     this.isUserListed = false,
+    this.isVaccinated,
   });
 
   final String id;
@@ -4282,7 +4522,9 @@ class _AdoptionCandidate {
   final String description;
   final String? contactPhone;
   final String? ownerId;
+  final String? linkedPetId;
   final bool isUserListed;
+  final bool? isVaccinated;
 
   _AdoptionCandidate copyWith({
     String? id,
@@ -4298,7 +4540,9 @@ class _AdoptionCandidate {
     String? description,
     String? contactPhone,
     String? ownerId,
+    String? linkedPetId,
     bool? isUserListed,
+    bool? isVaccinated,
   }) {
     return _AdoptionCandidate(
       id: id ?? this.id,
@@ -4314,7 +4558,9 @@ class _AdoptionCandidate {
       description: description ?? this.description,
       contactPhone: contactPhone ?? this.contactPhone,
       ownerId: ownerId ?? this.ownerId,
+      linkedPetId: linkedPetId ?? this.linkedPetId,
       isUserListed: isUserListed ?? this.isUserListed,
+      isVaccinated: isVaccinated ?? this.isVaccinated,
     );
   }
 
@@ -4332,7 +4578,9 @@ class _AdoptionCandidate {
     'description': description,
     'contactPhone': contactPhone,
     'ownerId': ownerId,
+    'linkedPetId': linkedPetId,
     'isUserListed': isUserListed,
+    'isVaccinated': isVaccinated,
   };
 
   factory _AdoptionCandidate.fromJson(Map<String, dynamic> j) =>
@@ -4350,6 +4598,8 @@ class _AdoptionCandidate {
         description: j['description'] as String,
         contactPhone: j['contactPhone'] as String?,
         ownerId: j['ownerId'] as String?,
+        linkedPetId: j['linkedPetId'] as String?,
         isUserListed: j['isUserListed'] as bool? ?? false,
+        isVaccinated: j['isVaccinated'] as bool?,
       );
 }

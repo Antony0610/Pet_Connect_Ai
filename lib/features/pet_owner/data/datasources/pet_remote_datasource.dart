@@ -206,22 +206,26 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
         );
       }
 
-      try {
-        await _client
-            .from('pets')
-            .update({'deleted_at': DateTime.now().toIso8601String()})
-            .eq('id', id)
-            .eq('owner_id', user.id);
-      } on PostgrestException catch (e) {
-        throw core_exceptions.ServerException(
-          'Failed to delete pet: ${e.message}',
-          cause: e,
+      final deleted = await _client
+          .from('pets')
+          .update({'deleted_at': DateTime.now().toIso8601String()})
+          .eq('id', id)
+          .eq('owner_id', user.id)
+          .select('id');
+      if ((deleted as List).isEmpty) {
+        throw const core_exceptions.ServerException(
+          'Pet could not be deleted (missing permission or already removed).',
         );
       }
+    } on core_exceptions.ServerException {
+      rethrow;
     } on AuthException catch (e) {
       throw core_exceptions.AuthException(e.message, cause: e);
     } on PostgrestException catch (e) {
-      throw core_exceptions.ServerException(e.message, cause: e);
+      throw core_exceptions.ServerException(
+        'Failed to delete pet: ${e.message}',
+        cause: e,
+      );
     } catch (e) {
       throw core_exceptions.ServerException('Failed to delete pet', cause: e);
     }
@@ -310,14 +314,22 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
   @override
   Future<void> resolveLostMode(String petId) async {
     try {
-      await _client
+      final updated = await _client
           .from('lost_pet_alerts')
           .update({
             'alert_status': 'RESOLVED',
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('pet_id', petId)
-          .eq('alert_status', 'ACTIVE');
+          .eq('alert_status', 'ACTIVE')
+          .select('id');
+      if ((updated as List).isEmpty) {
+        throw const core_exceptions.ServerException(
+          'No active lost-pet alert was resolved (already resolved or missing permission).',
+        );
+      }
+    } on core_exceptions.ServerException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {
@@ -354,22 +366,30 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
     String? petId,
   }) async {
     try {
-      try {
-        var query = _client.from('lost_pet_sightings').select();
-        if (petId != null && petId.isNotEmpty) {
-          query = query.eq('pet_id', petId);
-        }
-        final data = await query
-            .order('created_at', ascending: false)
-            .limit(30);
-        final list = (data as List<dynamic>)
-            .map((e) => e as Map<String, dynamic>)
+      var query = _client.from('lost_pet_sightings').select();
+      if (petId != null && petId.isNotEmpty) {
+        final alerts = await _client
+            .from('lost_pet_alerts')
+            .select('id')
+            .eq('pet_id', petId);
+        final alertIds = (alerts as List<dynamic>)
+            .map((row) => (row as Map<String, dynamic>)['id']?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
             .toList();
-        return list;
-      } on PostgrestException catch (_) {
-        return [];
+        if (alertIds.isEmpty) {
+          return [];
+        }
+        query = query.inFilter('alert_id', alertIds);
       }
-    } catch (e) {
+      final data = await query
+          .order('sighting_time', ascending: false)
+          .limit(30);
+      return (data as List<dynamic>)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } on PostgrestException catch (_) {
+      return [];
+    } catch (_) {
       return [];
     }
   }
@@ -385,15 +405,43 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
   }) async {
     try {
       final user = _client.auth.currentUser;
-      final payload = {
-        'pet_id': petId,
+      // Resolve the active alert_id for this pet (or accept an alert UUID directly).
+      String? alertId;
+      final byAlert = await _client
+          .from('lost_pet_alerts')
+          .select('id')
+          .eq('id', petId)
+          .maybeSingle();
+      if (byAlert != null && byAlert['id'] != null) {
+        alertId = byAlert['id'].toString();
+      } else {
+        final activeAlert = await _client
+            .from('lost_pet_alerts')
+            .select('id')
+            .eq('pet_id', petId)
+            .ilike('alert_status', 'active')
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        alertId = activeAlert?['id']?.toString();
+      }
+
+      if (alertId == null || alertId.isEmpty) {
+        throw const core_exceptions.ServerException(
+          'No active lost-pet alert found for this pet.',
+        );
+      }
+
+      final payload = <String, dynamic>{
+        'alert_id': alertId,
         'reporter_id': user?.id,
         'latitude': latitude,
         'longitude': longitude,
-        'location_name': locationName,
+        'sighting_location': locationName,
+        'sighting_time': DateTime.now().toUtc().toIso8601String(),
         'notes': note,
+        'status': 'UNVERIFIED',
         if (photoUrl != null) 'photo_url': photoUrl,
-        'created_at': DateTime.now().toIso8601String(),
       };
 
       final res = await _client
@@ -402,6 +450,8 @@ class PetRemoteDataSourceImpl implements PetRemoteDataSource {
           .select()
           .single();
       return res;
+    } on core_exceptions.ServerException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw core_exceptions.ServerException(e.message, cause: e);
     } catch (e) {

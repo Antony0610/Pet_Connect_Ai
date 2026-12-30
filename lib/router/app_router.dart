@@ -197,6 +197,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: RoutePaths.publicMissingQuery,
+        name: RouteNames.publicMissingQuery,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'missing',
+          id:
+              state.uri.queryParameters['id'] ??
+              state.uri.queryParameters['alert_id'] ??
+              '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
         path: RoutePaths.publicEmergency,
         name: RouteNames.publicEmergency,
         builder: (context, state) => PublicQrLandingScreen(
@@ -206,11 +218,47 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: RoutePaths.publicEmergencyQuery,
+        name: RouteNames.publicEmergencyQuery,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'emergency',
+          id: state.uri.queryParameters['id'] ?? '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.publicPassport,
+        name: RouteNames.publicPassport,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'emergency',
+          id: state.pathParameters['id'] ?? '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.publicPassportQuery,
+        name: RouteNames.publicPassportQuery,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'emergency',
+          id: state.uri.queryParameters['id'] ?? '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
         path: RoutePaths.publicAdopt,
         name: RouteNames.publicAdopt,
         builder: (context, state) => PublicQrLandingScreen(
           type: 'adopt',
           id: state.pathParameters['id'] ?? '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.publicAdoptQuery,
+        name: RouteNames.publicAdoptQuery,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'adopt',
+          id: state.uri.queryParameters['id'] ?? '',
           queryParams: state.uri.queryParameters,
         ),
       ),
@@ -229,6 +277,30 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => PublicQrLandingScreen(
           type: 'verify',
           id: state.pathParameters['id'] ?? '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.publicVerifyQuery,
+        name: RouteNames.publicVerifyQuery,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'verify',
+          id:
+              state.uri.queryParameters['id'] ??
+              state.uri.queryParameters['vax_id'] ??
+              '',
+          queryParams: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.publicVerifyHtml,
+        name: RouteNames.publicVerifyHtml,
+        builder: (context, state) => PublicQrLandingScreen(
+          type: 'verify',
+          id:
+              state.uri.queryParameters['id'] ??
+              state.uri.queryParameters['vax_id'] ??
+              '',
           queryParams: state.uri.queryParameters,
         ),
       ),
@@ -466,7 +538,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                         name: RouteNames.ownerAiToxicity,
                         parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) =>
-                            const IngredientPlantToxicityScreen(),
+                            IngredientPlantToxicityScreen(
+                              initialSubstance:
+                                  state.uri.queryParameters['substance'],
+                            ),
                       ),
                     ],
                   ),
@@ -686,8 +761,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'geofence',
                     name: RouteNames.ownerCollarGeofence,
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) =>
-                        const SmartCollarGeofenceScreen(),
+                    builder: (context, state) => SmartCollarGeofenceScreen(
+                      initialRadiusMeters: double.tryParse(
+                        state.uri.queryParameters['radius_meters'] ?? '',
+                      ),
+                    ),
                   ),
                   GoRoute(
                     path: 'diagnostics',

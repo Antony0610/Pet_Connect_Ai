@@ -174,11 +174,15 @@ class _PetMediaGalleryScreenState extends ConsumerState<PetMediaGalleryScreen> {
     );
     if (picked == null) return;
 
+    final userId = ref.read(currentUserProfileProvider).valueOrNull?.id;
+    if (userId == null || userId.trim().isEmpty) {
+      if (mounted) context.showErrorSnack('Please sign in to upload photos.');
+      return;
+    }
+
     setState(() => _uploading = true);
     try {
       final bytes = await picked.readAsBytes();
-      final userId =
-          ref.read(currentUserProfileProvider).valueOrNull?.id ?? 'anon';
       final fileName = 'gallery_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
       final repo = ref.read(storageRepositoryProvider);

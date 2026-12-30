@@ -23,6 +23,7 @@ declare module "https://esm.sh/@supabase/supabase-js@2" {
   export interface SupabaseFilterBuilder {
     select(columns?: string): SupabaseFilterBuilder;
     eq(column: string, value: unknown): SupabaseFilterBuilder;
+    is(column: string, value: unknown): SupabaseFilterBuilder;
     order(column: string, options?: { ascending?: boolean }): SupabaseFilterBuilder;
     limit(count: number): Promise<SupabaseListResult>;
     maybeSingle(): Promise<SupabaseQueryResult>;
@@ -36,6 +37,10 @@ declare module "https://esm.sh/@supabase/supabase-js@2" {
       }>;
     };
     from(table: string): SupabaseFilterBuilder;
+    rpc(
+      fn: string,
+      params?: Record<string, unknown>,
+    ): Promise<SupabaseListResult>;
   }
 
   export function createClient(

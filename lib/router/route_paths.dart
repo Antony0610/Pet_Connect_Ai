@@ -136,10 +136,17 @@ abstract final class RoutePaths {
 
   // ── Public QR Landing Destinations ────────────────────────────
   static const String publicMissing = '/missing/:id';
+  static const String publicMissingQuery = '/missing';
   static const String publicEmergency = '/emergency/:id';
+  static const String publicEmergencyQuery = '/emergency';
+  static const String publicPassport = '/passport/:id';
+  static const String publicPassportQuery = '/passport';
   static const String publicAdopt = '/adopt/:id';
+  static const String publicAdoptQuery = '/adopt';
   static const String publicVerifyVaccine = '/verify/vaccine/:id';
   static const String publicVerify = '/verify/:id';
+  static const String publicVerifyQuery = '/verify';
+  static const String publicVerifyHtml = '/verify.html';
 
   // ── Error ──────────────────────────────────────────────────────
   static const String notFound = '/404';
@@ -164,10 +171,17 @@ abstract final class RouteNames {
 
   // ── Public QR Landing Destinations ────────────────────────────
   static const String publicMissing = 'publicMissing';
+  static const String publicMissingQuery = 'publicMissingQuery';
   static const String publicEmergency = 'publicEmergency';
+  static const String publicEmergencyQuery = 'publicEmergencyQuery';
+  static const String publicPassport = 'publicPassport';
+  static const String publicPassportQuery = 'publicPassportQuery';
   static const String publicAdopt = 'publicAdopt';
+  static const String publicAdoptQuery = 'publicAdoptQuery';
   static const String publicVerifyVaccine = 'publicVerifyVaccine';
   static const String publicVerify = 'publicVerify';
+  static const String publicVerifyQuery = 'publicVerifyQuery';
+  static const String publicVerifyHtml = 'publicVerifyHtml';
 
   static const String ownerHome = 'ownerHome';
   static const String ownerPets = 'ownerPets';

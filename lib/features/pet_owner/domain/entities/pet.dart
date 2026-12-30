@@ -16,6 +16,7 @@ class Pet extends Entity {
     this.healthStatus = 'optimal',
     this.allergies = const [],
     this.chronicConditions = const [],
+    this.showPhoneOnEmergencyQr = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -33,6 +34,7 @@ class Pet extends Entity {
   final String healthStatus;
   final List<String> allergies;
   final List<String> chronicConditions;
+  final bool showPhoneOnEmergencyQr;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -80,6 +82,7 @@ class Pet extends Entity {
     String? healthStatus,
     List<String>? allergies,
     List<String>? chronicConditions,
+    bool? showPhoneOnEmergencyQr,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -97,6 +100,8 @@ class Pet extends Entity {
       healthStatus: healthStatus ?? this.healthStatus,
       allergies: allergies ?? this.allergies,
       chronicConditions: chronicConditions ?? this.chronicConditions,
+      showPhoneOnEmergencyQr:
+          showPhoneOnEmergencyQr ?? this.showPhoneOnEmergencyQr,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -117,6 +122,7 @@ class Pet extends Entity {
     healthStatus,
     allergies,
     chronicConditions,
+    showPhoneOnEmergencyQr,
     createdAt,
     updatedAt,
   ];

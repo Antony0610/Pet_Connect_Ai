@@ -18,6 +18,7 @@ class PetModel implements Model {
     this.healthStatus = 'optimal',
     this.allergies = const [],
     this.chronicConditions = const [],
+    this.showPhoneOnEmergencyQr = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -35,6 +36,7 @@ class PetModel implements Model {
   final String healthStatus;
   final List<String> allergies;
   final List<String> chronicConditions;
+  final bool showPhoneOnEmergencyQr;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -61,6 +63,7 @@ class PetModel implements Model {
       chronicConditions: json['chronic_conditions'] != null
           ? List<String>.from(json['chronic_conditions'] as List)
           : const [],
+      showPhoneOnEmergencyQr: json['show_phone_on_emergency_qr'] == true,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
           : null,
@@ -84,6 +87,7 @@ class PetModel implements Model {
     healthStatus: healthStatus,
     allergies: allergies,
     chronicConditions: chronicConditions,
+    showPhoneOnEmergencyQr: showPhoneOnEmergencyQr,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
@@ -102,6 +106,7 @@ class PetModel implements Model {
     healthStatus: pet.healthStatus,
     allergies: pet.allergies,
     chronicConditions: pet.chronicConditions,
+    showPhoneOnEmergencyQr: pet.showPhoneOnEmergencyQr,
     createdAt: pet.createdAt,
     updatedAt: pet.updatedAt,
   );
@@ -122,6 +127,7 @@ class PetModel implements Model {
     'health_status': healthStatus,
     'allergies': allergies,
     'chronic_conditions': chronicConditions,
+    'show_phone_on_emergency_qr': showPhoneOnEmergencyQr,
     if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
   };

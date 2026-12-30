@@ -191,12 +191,12 @@ class _AdminPlatformHealthScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // â”€â”€ Health Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── Health Header Banner ─────────────────────────────
                       _buildSystemHealthBanner(theme, colorScheme),
 
                       AppSpacing.vGapLg,
 
-                      // â”€â”€ Live Database Volume Assessment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── Live Database Volume Assessment ─────────────────
                       _buildDatabaseVolumeSection(
                         theme,
                         colorScheme,
@@ -205,7 +205,7 @@ class _AdminPlatformHealthScreenState
 
                       AppSpacing.vGapLg,
 
-                      // â”€â”€ Services Operational List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── Services Operational List ────────────────────────
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [

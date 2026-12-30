@@ -61,17 +61,17 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // â”€â”€ Security Posture Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── Security Posture Banner ──────────────────────────
                   _buildSecurityPostureBanner(theme, colorScheme, posture),
 
                   AppSpacing.vGapLg,
 
-                  // â”€â”€ Security Metrics Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── Security Metrics Grid ───────────────────────────
                   _buildSecurityMetricsGrid(theme, colorScheme, posture),
 
                   AppSpacing.vGapLg,
 
-                  // â”€â”€ System Hardening Controls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── System Hardening Controls ────────────────────────
                   _buildHardeningControlsSection(
                     context,
                     theme,
@@ -81,7 +81,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
 
                   AppSpacing.vGapLg,
 
-                  // â”€â”€ Recent Threat & Audit Ticker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                  // ── Recent Threat & Audit Ticker ─────────────────────
                   _buildThreatTickerSection(
                     context,
                     theme,
@@ -560,7 +560,7 @@ class AdminSecurityCenterScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${log.action} â€¢ ${log.resourceType}',
+                '${log.action} • ${log.resourceType}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

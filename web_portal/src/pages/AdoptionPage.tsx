@@ -47,6 +47,16 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
   const [submittingInquiry, setSubmittingInquiry] = useState(false);
   const [inquiryError, setInquiryError] = useState<string | null>(null);
   const [inquirySubmitted, setInquirySubmitted] = useState(false);
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
+  const [trackerInput, setTrackerInput] = useState('');
+  const [trackerLoading, setTrackerLoading] = useState(false);
+  const [trackerResult, setTrackerResult] = useState<{
+    tracking_code: string;
+    pet_name: string;
+    status: string;
+    updated_at?: string;
+  } | null>(null);
+  const [trackerError, setTrackerError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareError, setShareError] = useState(false);
 
@@ -227,6 +237,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
     setSelectedPet(null);
     setInquirySubmitted(false);
     setInquiryError(null);
+    setTrackingCode(null);
   };
 
   const filteredPets = pets.filter((p) => {
@@ -246,24 +257,33 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       targetPet.id,
     );
+    if (!isUuid) {
+      setInquiryError('This listing cannot accept applications until cloud sync completes.');
+      setSubmittingInquiry(false);
+      return;
+    }
     const customMsg = applicantMessage.trim();
     const messageContent = customMsg
       ? `Web Application for ${targetPet.name} (${targetPet.breed}): "${customMsg}" | Housing: ${applicantHomeType} | Contact: ${applicantPhone.trim()}`
       : `Web Application for ${targetPet.name} (${targetPet.breed}) from ${applicantHomeType}. Phone: ${applicantPhone.trim()}`;
 
     try {
-      const payload: Record<string, any> = {
-        applicant_name: applicantName.trim(),
-        applicant_phone: applicantPhone.trim(),
-        living_arrangement: applicantHomeType,
-        housing_type: applicantHomeType,
-        message: messageContent,
-        status: 'pending',
-      };
-      if (isUuid) payload.listing_id = targetPet.id;
-
-      const { error: insertErr } = await supabase.from('adoption_inquiries').insert([payload]);
-      if (insertErr) throw new Error(insertErr.message);
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+        'submit_public_adoption_inquiry',
+        {
+          p_listing_id: targetPet.id,
+          p_applicant_name: applicantName.trim(),
+          p_applicant_phone: applicantPhone.trim(),
+          p_living_arrangement: applicantHomeType,
+          p_message: messageContent,
+        },
+      );
+      if (rpcErr || !rpcRes || rpcRes.success !== true) {
+        throw new Error(rpcErr?.message || rpcRes?.error || 'Could not submit application.');
+      }
+      if (typeof rpcRes.tracking_code === 'string' && rpcRes.tracking_code.trim()) {
+        setTrackingCode(rpcRes.tracking_code.trim());
+      }
 
       try {
         confetti({
@@ -278,13 +298,9 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
       }
 
       setInquirySubmitted(true);
-      resetTimerRef.current = setTimeout(() => {
-        setInquirySubmitted(false);
-        setSelectedPet(null);
-        setApplicantName('');
-        setApplicantPhone('');
-        setApplicantMessage('');
-      }, 3600);
+      setApplicantName('');
+      setApplicantPhone('');
+      setApplicantMessage('');
     } catch (err: any) {
       console.error('Failed to submit adoption application:', err);
       setInquiryError(
@@ -292,6 +308,29 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
       );
     } finally {
       setSubmittingInquiry(false);
+    }
+  };
+
+  const handleLookupTrackingCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = trackerInput.trim().toUpperCase();
+    if (!code) return;
+    setTrackerLoading(true);
+    setTrackerError(null);
+    setTrackerResult(null);
+    try {
+      const { data, error } = await supabase.rpc('get_adoption_inquiry_status', {
+        p_tracking_code: code,
+      });
+      if (error || !data) {
+        setTrackerError('No application found for that tracking code.');
+        return;
+      }
+      setTrackerResult(data);
+    } catch {
+      setTrackerError('Unable to check status right now. Please try again.');
+    } finally {
+      setTrackerLoading(false);
     }
   };
 
@@ -333,6 +372,7 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
       applicantMessage={applicantMessage}
       submitting={submittingInquiry}
       submitted={inquirySubmitted}
+      trackingCode={trackingCode}
       error={inquiryError}
       onNameChange={setApplicantName}
       onPhoneChange={setApplicantPhone}
@@ -1025,6 +1065,99 @@ export const AdoptionPage: React.FC<AdoptionPageProps> = () => {
         title="Adopt, list pets & receive inquiries in-app"
         description="Get instant mobile notifications when shelters review your application or respond to a listing."
       />
+
+      {/* Innovative Feature #3: Privacy-Safe Public Application Tracker */}
+      <section
+        aria-label="Track adoption application"
+        className="flat-card"
+        style={{ marginTop: '24px', padding: '22px 24px' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
+          <div style={{ minWidth: '220px', flex: '1 1 280px' }}>
+            <div className="eyebrow-mono" style={{ color: 'var(--primary)', marginBottom: '4px' }}>
+              APPLICATION TRACKER
+            </div>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 600, marginBottom: '4px' }}>
+              Already applied? Check your status
+            </h2>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Enter your <code>PC-XXXXXX</code> code to see real-time review status — zero personal info shown.
+            </p>
+          </div>
+          <form
+            onSubmit={handleLookupTrackingCode}
+            style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: '1 1 280px', maxWidth: '420px' }}
+          >
+            <input
+              type="text"
+              value={trackerInput}
+              onChange={(e) => {
+                setTrackerInput(e.target.value.toUpperCase());
+                if (trackerError) setTrackerError(null);
+              }}
+              placeholder="PC-XXXXXX"
+              aria-label="Application tracking code"
+              className="field-input"
+              style={{
+                flex: '1 1 160px',
+                fontFamily: 'var(--font-mono)',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={trackerLoading}
+              className="btn-secondary"
+              style={{ flexShrink: 0, padding: '10px 18px' }}
+            >
+              {trackerLoading ? 'Checking...' : 'Check Status'}
+            </button>
+          </form>
+        </div>
+
+        {trackerError && (
+          <p role="alert" style={{ marginTop: '12px', color: 'var(--danger)', fontSize: '0.84rem', fontWeight: 600 }}>
+            {trackerError}
+          </p>
+        )}
+
+        {trackerResult && (
+          <div
+            role="status"
+            style={{
+              marginTop: '14px',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--primary-subtle)',
+              border: '1px solid color-mix(in srgb, var(--primary) 35%, transparent)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div>
+              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)', marginRight: '10px' }}>
+                {trackerResult.tracking_code}
+              </span>
+              <strong>{trackerResult.pet_name}</strong>
+            </div>
+            <span className="pill-badge success">
+              {trackerResult.status.replace(/_/g, ' ').toUpperCase()}
+            </span>
+          </div>
+        )}
+      </section>
 
       {applicationModal}
     </div>

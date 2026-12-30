@@ -10,9 +10,13 @@ class CommunityPostComment extends Equatable {
     required this.content,
     this.likesCount = 0,
     this.isLikedByMe = false,
+    this.isHidden = false,
+    this.isEdited = false,
+    this.isFlagged = false,
     required this.createdAt,
     this.authorName = 'Pet Companion',
     this.authorAvatarUrl,
+    this.authorRole,
     this.replies = const [],
   });
 
@@ -23,10 +27,16 @@ class CommunityPostComment extends Equatable {
   final String content;
   final int likesCount;
   final bool isLikedByMe;
+  final bool isHidden;
+  final bool isEdited;
+  final bool isFlagged;
   final DateTime createdAt;
   final String authorName;
   final String? authorAvatarUrl;
+  final String? authorRole;
   final List<CommunityPostComment> replies;
+
+  bool get isVerifiedVet => authorRole == 'veterinarian';
 
   CommunityPostComment copyWith({
     String? id,
@@ -36,9 +46,13 @@ class CommunityPostComment extends Equatable {
     String? content,
     int? likesCount,
     bool? isLikedByMe,
+    bool? isHidden,
+    bool? isEdited,
+    bool? isFlagged,
     DateTime? createdAt,
     String? authorName,
     String? authorAvatarUrl,
+    String? authorRole,
     List<CommunityPostComment>? replies,
   }) {
     return CommunityPostComment(
@@ -49,9 +63,13 @@ class CommunityPostComment extends Equatable {
       content: content ?? this.content,
       likesCount: likesCount ?? this.likesCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+      isHidden: isHidden ?? this.isHidden,
+      isEdited: isEdited ?? this.isEdited,
+      isFlagged: isFlagged ?? this.isFlagged,
       createdAt: createdAt ?? this.createdAt,
       authorName: authorName ?? this.authorName,
       authorAvatarUrl: authorAvatarUrl ?? this.authorAvatarUrl,
+      authorRole: authorRole ?? this.authorRole,
       replies: replies ?? this.replies,
     );
   }
@@ -60,7 +78,9 @@ class CommunityPostComment extends Equatable {
     Map<String, dynamic> json, {
     String? currentUserId,
   }) {
-    final profiles = json['profiles'] as Map<String, dynamic>?;
+    final profiles = json['profiles'] is Map
+        ? Map<String, dynamic>.from(json['profiles'] as Map)
+        : null;
     final rawName = profiles?['full_name'] as String?;
     final rawEmail = profiles?['email'] as String?;
     final resolvedAuthorName = (rawName != null && rawName.trim().isNotEmpty)
@@ -77,37 +97,54 @@ class CommunityPostComment extends Equatable {
       content: json['content'] as String? ?? '',
       likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
       isLikedByMe: false,
+      isHidden: json['is_hidden'] == true,
+      isEdited: json['is_edited'] == true,
+      isFlagged: json['is_flagged'] == true,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : DateTime.now(),
-      authorName: resolvedAuthorName ?? (json['author_name'] as String?) ?? 'Pet Owner',
-      authorAvatarUrl: profiles?['avatar_url'] as String? ?? json['author_avatar_url'] as String?,
+      authorName:
+          resolvedAuthorName ??
+          (json['author_name'] as String?) ??
+          'Pet Owner',
+      authorAvatarUrl:
+          profiles?['avatar_url'] as String? ??
+          json['author_avatar_url'] as String?,
+      authorRole:
+          profiles?['role'] as String? ?? json['author_role'] as String?,
       replies: const [],
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'post_id': postId,
-        'user_id': userId,
-        'parent_comment_id': parentCommentId,
-        'content': content,
-        'likes_count': likesCount,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'post_id': postId,
+    'user_id': userId,
+    'parent_comment_id': parentCommentId,
+    'content': content,
+    'likes_count': likesCount,
+    'is_hidden': isHidden,
+    'is_edited': isEdited,
+    'is_flagged': isFlagged,
+    'created_at': createdAt.toIso8601String(),
+  };
 
   @override
   List<Object?> get props => [
-        id,
-        postId,
-        userId,
-        parentCommentId,
-        content,
-        likesCount,
-        isLikedByMe,
-        createdAt,
-        authorName,
-        authorAvatarUrl,
-        replies,
-      ];
+    id,
+    postId,
+    userId,
+    parentCommentId,
+    content,
+    likesCount,
+    isLikedByMe,
+    isHidden,
+    isEdited,
+    isFlagged,
+    createdAt,
+    authorName,
+    authorAvatarUrl,
+    authorRole,
+    replies,
+  ];
 }

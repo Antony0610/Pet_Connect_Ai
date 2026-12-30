@@ -219,6 +219,7 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
 
     try {
       let sent = false;
+      let rpcErrorMsg: string | null = null;
       try {
         const { data: rpcRes, error: rpcErr } = await supabase.rpc('submit_public_lost_sighting', {
           p_id: sightingModalPet.id,
@@ -229,19 +230,22 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
         });
         if (rpcRes && !rpcErr && rpcRes.success) {
           sent = true;
+        } else if (rpcRes?.error) {
+          rpcErrorMsg = String(rpcRes.error);
         }
       } catch {
         // Fall back to direct insert
       }
 
-      if (!sent && sightingModalPet.id.length === 36) {
+      if (!sent && !rpcErrorMsg && sightingModalPet.id.length === 36) {
         const { error: insertErr } = await supabase.from('lost_pet_sightings').insert([
           {
             alert_id: sightingModalPet.id,
             sighting_location: sightingLocation.trim(),
+            sighting_time: new Date().toISOString(),
             reporter_name: 'Community Helper',
             notes: sightingNotes.trim() || 'Sighting reported via public web portal',
-            status: 'pending',
+            status: 'UNVERIFIED',
           },
         ]);
         if (insertErr) {
@@ -252,31 +256,11 @@ export const MissingPetsPage: React.FC<MissingPetsPageProps> = () => {
 
       if (!sent) {
         throw new Error(
-          'Unable to record sighting for this alert ID. Please retry or contact the guardian directly.',
+          rpcErrorMsg ||
+            'Unable to record sighting for this alert ID. Please retry or contact the guardian directly.',
         );
       }
-
-      // Scoped strictly to THIS alert's owner_id (never a shared component-level state!)
-      if (sightingModalPet.owner_id) {
-        try {
-          await supabase.from('user_notifications').insert([
-            {
-              user_id: sightingModalPet.owner_id,
-              title: `Sighting Reported: ${sightingModalPet.pet_name}`,
-              body: `Spotted at: ${sightingLocation.trim()}. Tap to view details.`,
-              notification_type: 'LOST_PET',
-              is_read: false,
-              payload: {
-                alert_id: sightingModalPet.id,
-                location: sightingLocation.trim(),
-                notes: sightingNotes.trim(),
-              },
-            },
-          ]);
-        } catch {
-          // Non-fatal notification failure
-        }
-      }
+      // Owner notification is fired automatically by the DB trigger trg_lost_pet_sighting_notification.
 
       setReports((prev) =>
         prev.map((p) =>

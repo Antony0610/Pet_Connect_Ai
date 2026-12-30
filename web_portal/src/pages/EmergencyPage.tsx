@@ -98,11 +98,12 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
             return;
           }
 
+          const phoneShared = Boolean(data.phone_shared && data.owner_phone);
           setDossier({
             id: data.id,
             name: data.name || 'Companion',
             species: data.species || 'Pet',
-            breed: data.breed || 'Standard Breed',
+            breed: data.breed || 'Not specified',
             gender: data.gender || 'Not specified',
             weight_kg: data.weight_kg,
             microchip_id: data.microchip_id || 'Not recorded',
@@ -117,9 +118,12 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
                 : '',
             emergency_contact_name:
               data.owner_name || data.emergency_contact_name || 'Guardian',
-            emergency_contact_phone:
-              data.owner_phone || data.emergency_contact_phone || 'Not shared publicly',
+            emergency_contact_phone: phoneShared
+              ? data.owner_phone
+              : 'Hidden for guardian privacy',
             owner_city: data.owner_city || 'Not specified',
+            is_lost: Boolean(data.is_lost),
+            phone_shared: phoneShared,
           });
         } catch {
           if (!active) return;
@@ -320,12 +324,18 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
               fontFamily: 'var(--font-mono)',
             }}
           >
-            {isDemo ? 'SIMULATED EMERGENCY PASS' : 'EMERGENCY CLINICAL PASS ACTIVE'}
+            {isDemo
+              ? 'SIMULATED EMERGENCY PASS'
+              : dossier.is_lost
+                ? 'LOST MODE ACTIVE — URGENT RETURN REQUESTED'
+                : 'EMERGENCY CLINICAL PASS'}
           </div>
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginTop: '2px' }}>
             {isDemo
               ? 'Previewing how a rescuer views allergies and guardian actions after scanning a collar QR.'
-              : 'If you have found this pet, please call or send your location to the guardian below.'}
+              : dossier.is_lost
+                ? 'This pet has an active lost-pet alert. Please contact the guardian immediately.'
+                : 'Scan-verified medical summary. Phone number is shared only when Lost Mode is active or the guardian opts in.'}
           </div>
         </div>
       </div>
@@ -684,7 +694,7 @@ export const EmergencyPage: React.FC<EmergencyPageProps> = ({ navigate }) => {
               color: 'var(--text-secondary)',
             }}
           >
-            Direct phone contact is not publicly available for this pass. Please visit the nearest veterinary clinic or local animal rescue center.
+            Direct phone contact is hidden for guardian privacy unless Lost Mode is active or the owner opts in from the PetConnect AI app. If this pet needs urgent help, please visit the nearest veterinary clinic or animal rescue center.
           </div>
         )}
 

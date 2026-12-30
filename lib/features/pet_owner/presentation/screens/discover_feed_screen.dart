@@ -119,8 +119,9 @@ class _DiscoverFeedScreenState extends ConsumerState<DiscoverFeedScreen> {
                             fontWeight: AppTypography.semiBold,
                           ),
                           onSelected: (selected) {
-                            if (selected)
+                            if (selected) {
                               setState(() => _selectedTopic = topic);
+                            }
                           },
                         );
                       },

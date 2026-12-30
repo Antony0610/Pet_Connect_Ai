@@ -23,8 +23,11 @@ abstract class CommunityRepository {
     List<String> tags = const [],
   });
 
-  /// Toggle like on a community post.
+  /// Toggle like on a community post (legacy wrapper).
   ResultFuture<void> likePost(String postId);
+
+  /// Atomically toggle like/unlike on a community post and return updated state.
+  ResultFuture<({bool liked, int likesCount})> togglePostLike(String postId);
 
   /// Update an existing community post.
   ResultFuture<CommunityPost> updatePost({
@@ -50,10 +53,21 @@ abstract class CommunityRepository {
     String? parentCommentId,
   });
 
-  /// Like a comment.
+  /// Edit an existing comment owned by the caller.
+  ResultFuture<CommunityPostComment> editComment({
+    required String commentId,
+    required String content,
+  });
+
+  /// Hide or unhide a comment on the caller's own post (or as admin).
+  ResultFuture<CommunityPostComment> setCommentHidden({
+    required String commentId,
+    required bool isHidden,
+  });
+
+  /// Like a comment atomically.
   ResultFuture<void> likeComment(String commentId);
 
-  /// Delete a comment.
+  /// Delete a comment owned by the caller (or as admin).
   ResultFuture<void> deleteComment(String commentId);
 }
-

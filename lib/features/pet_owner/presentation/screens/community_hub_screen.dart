@@ -20,6 +20,7 @@ import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post_comment.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/community_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/nearby_companions_provider.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/saved_bookmarks_provider.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/community_photo_viewer.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_bottom_nav_bar.dart';
@@ -939,7 +940,6 @@ class _PostCardState extends ConsumerState<_PostCard>
     with SingleTickerProviderStateMixin {
   late CommunityPost _post;
   bool _isLiked = false;
-  bool _isBookmarked = false;
   bool _showHeartAnimation = false;
 
   late AnimationController _heartAnimController;
@@ -1005,22 +1005,37 @@ class _PostCardState extends ConsumerState<_PostCard>
       }),
     );
 
-    await ref.read(communityRepositoryProvider).likePost(_post.id);
-    ref.invalidate(communityPostsProvider);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .togglePostLike(_post.id);
+    if (!mounted) return;
+    res.fold((_) {}, (state) {
+      setState(() {
+        _isLiked = state.liked;
+        _post = _post.copyWith(likesCount: state.likesCount);
+      });
+      ref.invalidate(communityPostsProvider);
+    });
   }
 
   Future<void> _handleToggleLike() async {
     await HapticFeedback.lightImpact();
-    setState(() {
-      _isLiked = !_isLiked;
-      _post = _post.copyWith(
-        likesCount: _isLiked
-            ? _post.likesCount + 1
-            : (_post.likesCount > 0 ? _post.likesCount - 1 : 0),
-      );
-    });
-    await ref.read(communityRepositoryProvider).likePost(_post.id);
-    ref.invalidate(communityPostsProvider);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .togglePostLike(_post.id);
+    if (!mounted) return;
+    res.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update like: ${failure.message}')),
+      ),
+      (state) {
+        setState(() {
+          _isLiked = state.liked;
+          _post = _post.copyWith(likesCount: state.likesCount);
+        });
+        ref.invalidate(communityPostsProvider);
+      },
+    );
   }
 
   String _timeAgo(DateTime dt) {
@@ -1452,44 +1467,59 @@ class _PostCardState extends ConsumerState<_PostCard>
                       ),
                       const SizedBox(width: 6),
 
-                      // Bookmark Button
-                      InkWell(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          setState(() => _isBookmarked = !_isBookmarked);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                _isBookmarked
-                                    ? 'Saved to bookmarks'
-                                    : 'Removed from bookmarks',
+                      // Bookmark Button (user-scoped persistence in Saved Content)
+                      Builder(
+                        builder: (context) {
+                          final bookmarkId = 'post:${_post.id}';
+                          final isBookmarked = ref
+                              .watch(savedBookmarksProvider)
+                              .any((b) => b.id == bookmarkId);
+                          return InkWell(
+                            onTap: () async {
+                              await HapticFeedback.lightImpact();
+                              final saved = await ref
+                                  .read(savedBookmarksProvider.notifier)
+                                  .toggle(
+                                    SavedBookmarkItem.fromCommunityPost(_post),
+                                  );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    saved
+                                        ? 'Saved to bookmarks'
+                                        : 'Removed from bookmarks',
+                                  ),
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                            },
+                            borderRadius: AppRadius.brPill,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
                               ),
-                              duration: const Duration(seconds: 1),
+                              decoration: BoxDecoration(
+                                color: isBookmarked
+                                    ? scheme.primaryContainer.withValues(
+                                        alpha: 0.3,
+                                      )
+                                    : scheme.surfaceContainerHigh,
+                                borderRadius: AppRadius.brPill,
+                              ),
+                              child: Icon(
+                                isBookmarked
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                size: 16,
+                                color: isBookmarked
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
                           );
                         },
-                        borderRadius: AppRadius.brPill,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _isBookmarked
-                                ? scheme.primaryContainer.withValues(alpha: 0.3)
-                                : scheme.surfaceContainerHigh,
-                            borderRadius: AppRadius.brPill,
-                          ),
-                          child: Icon(
-                            _isBookmarked
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            size: 16,
-                            color: _isBookmarked
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                          ),
-                        ),
                       ),
                       const SizedBox(width: 6),
 
@@ -1785,16 +1815,22 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
 
   Future<void> _handleLike() async {
     await HapticFeedback.lightImpact();
-    setState(() {
-      _isLiked = !_isLiked;
-      _post = _post.copyWith(
-        likesCount: _isLiked
-            ? _post.likesCount + 1
-            : (_post.likesCount > 0 ? _post.likesCount - 1 : 0),
-      );
-    });
-    await ref.read(communityRepositoryProvider).likePost(_post.id);
-    ref.invalidate(communityPostsProvider);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .togglePostLike(_post.id);
+    if (!mounted) return;
+    res.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update like: ${failure.message}')),
+      ),
+      (state) {
+        setState(() {
+          _isLiked = state.liked;
+          _post = _post.copyWith(likesCount: state.likesCount);
+        });
+        ref.invalidate(communityPostsProvider);
+      },
+    );
   }
 
   Future<void> _addComment([String? textToAdd]) async {
@@ -1860,6 +1896,77 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     await ref.read(communityRepositoryProvider).likeComment(comment.id);
   }
 
+  Future<void> _confirmEditComment(CommunityPostComment comment) async {
+    final ctrl = TextEditingController(text: comment.content);
+    final savedText = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Comment'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 4,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Update your comment...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (savedText == null || savedText.isEmpty || !mounted) return;
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .editComment(commentId: comment.id, content: savedText);
+    if (!mounted) return;
+    res.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not edit comment: ${failure.message}')),
+      ),
+      (_) {
+        _loadComments();
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Comment updated')));
+      },
+    );
+  }
+
+  Future<void> _toggleHideComment(CommunityPostComment comment) async {
+    final nextHidden = !comment.isHidden;
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .setCommentHidden(commentId: comment.id, isHidden: nextHidden);
+    if (!mounted) return;
+    res.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update comment: ${failure.message}')),
+      ),
+      (_) {
+        _loadComments();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              nextHidden
+                  ? 'Comment hidden from visitors'
+                  : 'Comment restored to thread',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _confirmDeleteComment(CommunityPostComment comment) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -1884,6 +1991,7 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
       final res = await ref
           .read(communityRepositoryProvider)
           .deleteComment(comment.id);
+      if (!mounted) return;
       res.fold(
         (failure) => ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1891,15 +1999,10 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
           ),
         ),
         (_) {
-          setState(() {
-            _comments.removeWhere((c) => c.id == comment.id);
-            for (final parent in _comments) {
-              parent.replies.removeWhere((r) => r.id == comment.id);
-            }
-          });
+          _loadComments();
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('✓ Comment deleted')));
+          ).showSnackBar(const SnackBar(content: Text('Comment deleted')));
         },
       );
     }
@@ -2048,6 +2151,80 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                     ),
                   ),
                 ),
+                if (widget.isAuthor)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    tooltip: 'Post options',
+                    onSelected: (value) async {
+                      if (value == 'delete') {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete Post?'),
+                            content: const Text(
+                              'This permanently removes your post and its comments.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: scheme.error,
+                                  foregroundColor: scheme.onError,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true && mounted) {
+                          final res = await ref
+                              .read(communityRepositoryProvider)
+                              .deletePost(_post.id);
+                          if (!mounted) return;
+                          res.fold(
+                            (f) =>
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Delete failed: ${f.message}',
+                                    ),
+                                  ),
+                                ),
+                            (_) {
+                              ref.invalidate(communityPostsProvider);
+                              Navigator.pop(this.context);
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(content: Text('Post deleted')),
+                              );
+                            },
+                          );
+                        }
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: scheme.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Delete Post',
+                              style: TextStyle(color: scheme.error),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
             AppSpacing.vGapLg,
@@ -2296,10 +2473,52 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
     bool isReply = false,
   }) {
     final currentUserId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    final isAdmin =
+        ref.read(currentUserProfileProvider).valueOrNull?.role.name ==
+        'administrator';
     final isCommentAuthor = c.userId == currentUserId;
     final isPostAuthor = widget.isAuthor;
+    final canEdit = isCommentAuthor;
+    final canDelete = isCommentAuthor || isAdmin;
+    final canToggleHide = (isPostAuthor || isAdmin) && !isCommentAuthor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isHighlighted =
         widget.highlightCommentId != null && widget.highlightCommentId == c.id;
+
+    // Approved Open Question #2: hidden comments show subtle placeholder to visitors
+    if (c.isHidden && !isPostAuthor && !isAdmin) {
+      return Container(
+        margin: EdgeInsets.only(left: isReply ? 28 : 0, bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.visibility_off_outlined,
+              size: 14,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Comment hidden by post author',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
@@ -2308,9 +2527,11 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
       decoration: BoxDecoration(
         color: isHighlighted
             ? scheme.primaryContainer.withValues(alpha: 0.65)
-            : (isReply
-                  ? scheme.surfaceContainerHigh.withValues(alpha: 0.45)
-                  : scheme.surfaceContainerLow),
+            : (c.isHidden
+                  ? scheme.surfaceContainerHighest.withValues(alpha: 0.45)
+                  : (isReply
+                        ? scheme.surfaceContainerHigh.withValues(alpha: 0.45)
+                        : scheme.surfaceContainerLow)),
         borderRadius: BorderRadius.circular(14),
         border: isHighlighted
             ? Border.all(color: Colors.amber, width: 2.2)
@@ -2374,31 +2595,73 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Row(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: GestureDetector(
-                        onTap: () => showPublicUserProfile(
-                          context,
-                          c.userId,
-                          c.authorName,
-                          c.authorAvatarUrl,
-                          null,
-                        ),
-                        child: Text(
-                          c.authorName.isNotEmpty
-                              ? c.authorName
-                              : 'Pet Companion',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: isReply ? 12 : 13,
-                          ),
+                    GestureDetector(
+                      onTap: () => showPublicUserProfile(
+                        context,
+                        c.userId,
+                        c.authorName,
+                        c.authorAvatarUrl,
+                        null,
+                      ),
+                      child: Text(
+                        c.authorName.isNotEmpty
+                            ? c.authorName
+                            : 'Pet Companion',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: isReply ? 12 : 13,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    if (c.isVerifiedVet)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF3E3116)
+                              : const Color(0xFFF6EBD2),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFFE5C57B)
+                                : const Color(0xFF9A6F22),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.verified_rounded,
+                              size: 10,
+                              color: isDark
+                                  ? const Color(0xFFE5C57B)
+                                  : const Color(0xFF785312),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Vet Verified',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFFE5C57B)
+                                    : const Color(0xFF785312),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     Text(
                       _formatRelativeTime(c.createdAt),
                       style: TextStyle(
@@ -2406,21 +2669,94 @@ class _PostDetailSheetState extends ConsumerState<_PostDetailSheet> {
                         fontSize: 11,
                       ),
                     ),
+                    if (c.isEdited)
+                      Text(
+                        '(edited)',
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 10,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    if (c.isHidden)
+                      Text(
+                        '• Hidden',
+                        style: TextStyle(
+                          color: scheme.tertiary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              if (isCommentAuthor || isPostAuthor)
-                IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    size: 16,
-                    color: Colors.redAccent,
+              if (canEdit || canDelete || canToggleHide)
+                PopupMenuButton<String>(
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
                   ),
-                  tooltip: 'Delete Comment',
-                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Comment options',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => _confirmDeleteComment(c),
+                  onSelected: (val) {
+                    if (val == 'edit') {
+                      _confirmEditComment(c);
+                    } else if (val == 'hide') {
+                      _toggleHideComment(c);
+                    } else if (val == 'delete') {
+                      _confirmDeleteComment(c);
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    if (canEdit)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 18),
+                            SizedBox(width: 8),
+                            Text('Edit Comment'),
+                          ],
+                        ),
+                      ),
+                    if (canToggleHide)
+                      PopupMenuItem(
+                        value: 'hide',
+                        child: Row(
+                          children: [
+                            Icon(
+                              c.isHidden
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              c.isHidden ? 'Unhide Comment' : 'Hide Comment',
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (canDelete)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: scheme.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Delete Comment',
+                              style: TextStyle(color: scheme.error),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
             ],
           ),

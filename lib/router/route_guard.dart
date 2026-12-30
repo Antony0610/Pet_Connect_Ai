@@ -52,8 +52,10 @@ class RouteGuard {
     final isPublicQrRoute =
         _matchesSegment(location, '/missing') ||
         _matchesSegment(location, '/emergency') ||
+        _matchesSegment(location, '/passport') ||
         _matchesSegment(location, '/adopt') ||
-        _matchesSegment(location, '/verify');
+        _matchesSegment(location, '/verify') ||
+        location == '/verify.html';
 
     // Splash screen handles its own deferred navigation; public QR landings bypass guards.
     if (isSplash || isPublicQrRoute) return null;
@@ -68,10 +70,9 @@ class RouteGuard {
 
     // Never trust stale `AsyncLoading.copyWithPrevious` data from a prior user.
     final profileAsync = _ref.read(currentUserProfileProvider);
-    final rawProfile =
-        (!profileAsync.isLoading && profileAsync.hasValue)
-            ? profileAsync.value
-            : null;
+    final rawProfile = (!profileAsync.isLoading && profileAsync.hasValue)
+        ? profileAsync.value
+        : null;
     final profile = (rawProfile != null && rawProfile.id == session.user.id)
         ? rawProfile
         : null;

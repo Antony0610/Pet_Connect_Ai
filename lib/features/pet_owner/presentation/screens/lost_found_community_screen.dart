@@ -8,6 +8,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_icon_sizes.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/extensions/context_extensions.dart';
+import 'package:petconnect_ai/features/auth/presentation/providers/auth_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/pet_providers.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/ai_widgets.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/widgets/owner_app_bar.dart';
@@ -81,28 +82,49 @@ class _LostFoundCommunityScreenState
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => _showReportPetDialog(context, isFound: true),
-                          icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-                          label: const Text('Report Found', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          onPressed: () =>
+                              _showReportPetDialog(context, isFound: true),
+                          icon: const Icon(
+                            Icons.add_location_alt_rounded,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'Report Found',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: scheme.primary,
                             foregroundColor: scheme.onPrimary,
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: () => _showReportPetDialog(context, isFound: false),
+                          onPressed: () =>
+                              _showReportPetDialog(context, isFound: false),
                           icon: const Icon(Icons.campaign_rounded, size: 18),
-                          label: const Text('Report Lost', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          label: const Text(
+                            'Report Lost',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: scheme.primary,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             side: BorderSide(color: scheme.primary, width: 1.5),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
@@ -173,14 +195,23 @@ class _LostFoundCommunityScreenState
                     ),
                     error: (_, __) => Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.lg,
+                        ),
                         child: Column(
                           children: [
-                            Icon(Icons.error_outline, size: 36, color: scheme.error),
+                            Icon(
+                              Icons.error_outline,
+                              size: 36,
+                              color: scheme.error,
+                            ),
                             AppSpacing.vGapSm,
-                            const Text('Unable to load active lost pet alerts.'),
+                            const Text(
+                              'Unable to load active lost pet alerts.',
+                            ),
                             TextButton(
-                              onPressed: () => ref.invalidate(activeLostPetAlertsProvider),
+                              onPressed: () =>
+                                  ref.invalidate(activeLostPetAlertsProvider),
                               child: const Text('Try Again'),
                             ),
                           ],
@@ -188,7 +219,9 @@ class _LostFoundCommunityScreenState
                       ),
                     ),
                     data: (alerts) {
-                      final activeAlerts = alerts.where((a) => a.alertStatus.toUpperCase() == 'ACTIVE').toList();
+                      final activeAlerts = alerts
+                          .where((a) => a.alertStatus.toUpperCase() == 'ACTIVE')
+                          .toList();
 
                       // Count labels
                       final tabs = [
@@ -200,8 +233,14 @@ class _LostFoundCommunityScreenState
                       final displayedAlerts = _selectedTab.startsWith('Active')
                           ? activeAlerts
                           : (_selectedTab.startsWith('Resolved')
-                              ? alerts.where((a) => a.alertStatus.toUpperCase() != 'ACTIVE').toList()
-                              : alerts);
+                                ? alerts
+                                      .where(
+                                        (a) =>
+                                            a.alertStatus.toUpperCase() !=
+                                            'ACTIVE',
+                                      )
+                                      .toList()
+                                : alerts);
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,14 +250,19 @@ class _LostFoundCommunityScreenState
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: tabs.map((tab) {
-                                final isSelected = _selectedTab.startsWith(tab.split(' ').first);
+                                final isSelected = _selectedTab.startsWith(
+                                  tab.split(' ').first,
+                                );
                                 return Padding(
-                                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.sm,
+                                  ),
                                   child: ChoiceChip(
                                     label: Text(tab),
                                     selected: isSelected,
                                     selectedColor: scheme.primary,
-                                    backgroundColor: scheme.surfaceContainerHigh,
+                                    backgroundColor:
+                                        scheme.surfaceContainerHigh,
                                     labelStyle: TextStyle(
                                       color: isSelected
                                           ? scheme.onPrimary
@@ -248,9 +292,12 @@ class _LostFoundCommunityScreenState
                                 child: Column(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.all(AppSpacing.md),
+                                      padding: const EdgeInsets.all(
+                                        AppSpacing.md,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: scheme.primaryContainer.withValues(alpha: 0.4),
+                                        color: scheme.primaryContainer
+                                            .withValues(alpha: 0.4),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
@@ -262,17 +309,19 @@ class _LostFoundCommunityScreenState
                                     AppSpacing.vGapMd,
                                     Text(
                                       'No Active Lost Pet Alerts',
-                                      style: context.textTheme.titleMedium?.copyWith(
-                                        fontWeight: AppTypography.bold,
-                                      ),
+                                      style: context.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: AppTypography.bold,
+                                          ),
                                     ),
                                     AppSpacing.vGapXs,
                                     Text(
                                       'All community pets in your radius are currently safe and accounted for.',
                                       textAlign: TextAlign.center,
-                                      style: context.textTheme.bodyMedium?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
+                                      style: context.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -337,10 +386,14 @@ class _LostFoundCommunityScreenState
                   ],
                 ),
               ),
-              if (alert.rewardAmount != null && alert.rewardAmount!.isNotEmpty) ...[
+              if (alert.rewardAmount != null &&
+                  alert.rewardAmount!.isNotEmpty) ...[
                 AppSpacing.hGapSm,
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.tertiaryContainer,
                     borderRadius: BorderRadius.circular(4),
@@ -431,7 +484,9 @@ class _LostFoundCommunityScreenState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Provide location or details where you spotted this companion:'),
+            const Text(
+              'Provide location or details where you spotted this companion:',
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: locationController,
@@ -459,12 +514,53 @@ class _LostFoundCommunityScreenState
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
+              final loc = locationController.text.trim();
+              if (loc.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please enter where you spotted the pet.'),
+                  ),
+                );
+                return;
+              }
               Navigator.pop(ctx);
-              HapticFeedback.lightImpact();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Sighting report submitted to owner and rescue network!')),
-              );
+              await HapticFeedback.lightImpact();
+
+              try {
+                final client = ref.read(supabaseClientProvider);
+                final profile = ref
+                    .read(currentUserProfileProvider)
+                    .valueOrNull;
+                await client.from('lost_pet_sightings').insert({
+                  'alert_id': alert.id,
+                  'reporter_id': client.auth.currentUser?.id,
+                  'sighting_location': loc,
+                  'latitude': alert.latitude != 0
+                      ? alert.latitude
+                      : profile?.latitude,
+                  'longitude': alert.longitude != 0
+                      ? alert.longitude
+                      : profile?.longitude,
+                  'sighting_time': DateTime.now().toUtc().toIso8601String(),
+                  'reporter_name': profile?.fullName ?? 'Community Member',
+                  'notes': notesController.text.trim().isNotEmpty
+                      ? notesController.text.trim()
+                      : 'Sighting reported from Lost & Found Hub',
+                  'status': 'UNVERIFIED',
+                });
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Sighting report saved and owner notified!'),
+                  ),
+                );
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not submit sighting: $e')),
+                );
+              }
             },
             child: const Text('Submit Sighting'),
           ),
@@ -483,9 +579,13 @@ class _LostFoundCommunityScreenState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Owner Contact Phone: ${alert.contactPhone ?? 'Direct In-App Contact'}'),
+            Text(
+              'Owner Contact Phone: ${alert.contactPhone ?? 'Direct In-App Contact'}',
+            ),
             const SizedBox(height: 8),
-            const Text('You can also send a direct instant message through PetConnect AI.'),
+            const Text(
+              'You can also send a direct instant message through PetConnect AI.',
+            ),
           ],
         ),
         actions: [
@@ -498,7 +598,14 @@ class _LostFoundCommunityScreenState
             label: const Text('Direct Chat'),
             onPressed: () {
               Navigator.pop(ctx);
-              context.push(RoutePaths.ownerAiChat);
+              context.push(
+                Uri(
+                  path: RoutePaths.ownerCommunityMessages,
+                  queryParameters: {
+                    if (alert.ownerId.isNotEmpty) 'otherUserId': alert.ownerId,
+                  },
+                ).toString(),
+              );
             },
           ),
         ],
@@ -537,7 +644,8 @@ class _LostFoundCommunityScreenState
                 maxLines: 2,
                 decoration: const InputDecoration(
                   labelText: 'Pet Breed & Description',
-                  hintText: 'e.g. Pug with fawn coat, black collar, very friendly...',
+                  hintText:
+                      'e.g. Pug with fawn coat, black collar, very friendly...',
                   prefixIcon: Icon(Icons.pets_outlined),
                   border: OutlineInputBorder(),
                 ),
@@ -579,7 +687,9 @@ class _LostFoundCommunityScreenState
               final desc = descController.text.trim();
               if (loc.isEmpty || desc.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please enter location and description')),
+                  const SnackBar(
+                    content: Text('Please enter location and description'),
+                  ),
                 );
                 return;
               }
@@ -590,13 +700,44 @@ class _LostFoundCommunityScreenState
               try {
                 final client = ref.read(supabaseClientProvider);
                 final currentUserId = client.auth.currentUser?.id;
+                final profile = ref
+                    .read(currentUserProfileProvider)
+                    .valueOrNull;
                 final pet = ref.read(selectedPetProvider);
+                if (currentUserId == null || pet == null) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Please select a registered pet before publishing a lost alert.',
+                        ),
+                      ),
+                    );
+                  }
+                  return;
+                }
+                final lat = profile?.latitude;
+                final lng = profile?.longitude;
+                if (lat == null || lng == null) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Set your location in Profile Settings before broadcasting a lost-pet alert.',
+                        ),
+                      ),
+                    );
+                  }
+                  return;
+                }
 
                 await client.from('lost_pet_alerts').insert({
-                  'pet_id': pet?.id,
+                  'pet_id': pet.id,
                   'owner_id': currentUserId,
                   'alert_status': 'ACTIVE',
                   'last_seen_location': loc,
+                  'latitude': lat,
+                  'longitude': lng,
                   'description': desc,
                   'contact_phone': contactController.text.trim().isNotEmpty
                       ? contactController.text.trim()
@@ -604,7 +745,7 @@ class _LostFoundCommunityScreenState
                   'reward_amount': rewardController.text.trim().isNotEmpty
                       ? rewardController.text.trim()
                       : null,
-                  'last_seen_time': DateTime.now().toIso8601String(),
+                  'last_seen_time': DateTime.now().toUtc().toIso8601String(),
                 });
 
                 ref.invalidate(activeLostPetAlertsProvider);

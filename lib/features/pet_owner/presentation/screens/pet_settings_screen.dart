@@ -279,6 +279,8 @@ class PetSettingsScreen extends ConsumerWidget {
     final prefs = ref.read(sharedPreferencesProvider);
     bool publicProfile = prefs.getBool('pet_public_$petId') ?? true;
     bool gpsSharing = prefs.getBool('pet_gps_sharing_$petId') ?? true;
+    bool showPhoneOnQr = pet?.showPhoneOnEmergencyQr ?? false;
+    bool isSavingPhoneToggle = false;
 
     await showDialog<void>(
       context: context,
@@ -320,6 +322,58 @@ class PetSettingsScreen extends ConsumerWidget {
                   prefs.setBool('pet_gps_sharing_$petId', val);
                 },
               ),
+              if (pet != null) ...[
+                const Divider(),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.qr_code_2_rounded),
+                  title: const Text(
+                    'Show Phone on Emergency QR',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Always shown during active Lost Mode. Turn on to show on routine scans too.',
+                  ),
+                  value: showPhoneOnQr,
+                  onChanged: isSavingPhoneToggle
+                      ? null
+                      : (val) async {
+                          final prev = showPhoneOnQr;
+                          setDlgState(() {
+                            showPhoneOnQr = val;
+                            isSavingPhoneToggle = true;
+                          });
+                          final updated = pet.copyWith(
+                            showPhoneOnEmergencyQr: val,
+                          );
+                          final res = await ref.read(updatePetUseCaseProvider)(
+                            updated,
+                          );
+                          res.fold(
+                            (failure) {
+                              if (ctx.mounted) {
+                                setDlgState(() {
+                                  showPhoneOnQr = prev;
+                                  isSavingPhoneToggle = false;
+                                });
+                              }
+                              if (context.mounted) {
+                                context.showErrorSnack(
+                                  'Could not update QR privacy: ${failure.message}',
+                                );
+                              }
+                            },
+                            (_) {
+                              ref.invalidate(petsProvider);
+                              ref.invalidate(petDetailProvider(pet.id));
+                              if (ctx.mounted) {
+                                setDlgState(() => isSavingPhoneToggle = false);
+                              }
+                            },
+                          );
+                        },
+                ),
+              ],
             ],
           ),
           actions: [

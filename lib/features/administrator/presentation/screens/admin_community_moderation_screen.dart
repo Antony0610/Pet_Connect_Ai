@@ -100,7 +100,7 @@ class _AdminCommunityModerationScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ Queue Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Queue Header Banner ──────────────────────────────
                 _buildModerationHeaderBanner(
                   theme,
                   colorScheme,
@@ -109,12 +109,12 @@ class _AdminCommunityModerationScreenState
 
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Category Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Category Filters ────────────────────────────────
                 _buildCategoryFilterChips(theme, colorScheme),
 
                 AppSpacing.vGapMd,
 
-                // â”€â”€ Flagged Content Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Flagged Content Cards ────────────────────────────
                 if (filtered.isEmpty)
                   _buildCleanEmptyState(theme, colorScheme)
                 else
@@ -183,7 +183,7 @@ class _AdminCommunityModerationScreenState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$pendingCount items pending review â€¢ AI Safety Filter Active',
+                  '$pendingCount items pending review • AI Safety Filter Active',
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 12,
@@ -352,14 +352,14 @@ class _AdminCommunityModerationScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$authorName â€¢ $contentType',
+                          '$authorName • $contentType',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
                         ),
                         Text(
-                          'Reported ${item['time']} â€¢ Reason: ${item['reason']}',
+                          'Reported ${item['time']} • Reason: ${item['reason']}',
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontSize: 12,

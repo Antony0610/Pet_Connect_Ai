@@ -1,40 +1,68 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petconnect_ai/core/utils/qr_generator_helper.dart';
 
 void main() {
-  group('QrCodeHelper Unit Tests', () {
-    test('generateQrMatrix creates a valid non-empty square matrix', () {
-      const data = 'https://petconnect.ai/emergency/pet-123';
-      final matrix = QrCodeHelper.generateQrMatrix(data);
-
-      expect(matrix.isNotEmpty, isTrue);
-      expect(matrix.length, equals(matrix.first.length));
-      expect(matrix.length, isPositive);
+  group('QrCodeHelper & PetQrCodeView Tests', () {
+    test('buildEmergencyUrl generates clean ID-only path without PII', () {
+      final url = QrCodeHelper.buildEmergencyUrl(
+        'pet-123-abc',
+        baseUrl: 'https://petconnectai.vercel.app/',
+      );
+      expect(url, 'https://petconnectai.vercel.app/emergency/pet-123-abc');
+      expect(url.contains('phone='), isFalse);
+      expect(url.contains('verify.html'), isFalse);
     });
 
-    test('generateQrMatrix places finder patterns at all three corners', () {
-      const data = 'https://petconnect.ai/emergency/test';
-      final matrix = QrCodeHelper.generateQrMatrix(data);
-      final size = matrix.length;
-
-      // Top-Left corner center (r=3, c=3) should be true (black)
-      expect(matrix[3][3], isTrue);
-
-      // Top-Right corner center (r=3, c=size-4) should be true (black)
-      expect(matrix[3][size - 4], isTrue);
-
-      // Bottom-Left corner center (r=size-4, c=3) should be true (black)
-      expect(matrix[size - 4][3], isTrue);
+    test('buildVaccineVerificationUrl generates canonical verify path', () {
+      final url = QrCodeHelper.buildVaccineVerificationUrl(
+        'vax-uuid-001',
+        baseUrl: 'https://petconnectai.vercel.app',
+      );
+      expect(url, 'https://petconnectai.vercel.app/verify/vaccine/vax-uuid-001');
     });
 
-    test('generateQrMatrix dynamically scales matrix size for longer data', () {
-      const shortData = 'short';
-      const longData = 'https://petconnect.ai/emergency/pet-long-identifier-with-metadata-string-longer-than-70-characters';
+    test('buildAdoptionUrl generates ID-only adoption path without phone/story', () {
+      final url = QrCodeHelper.buildAdoptionUrl(
+        'listing-999',
+        baseUrl: 'https://petconnectai.vercel.app',
+      );
+      expect(url, 'https://petconnectai.vercel.app/adopt/listing-999');
+      expect(url.contains('?'), isFalse);
+    });
 
-      final shortMatrix = QrCodeHelper.generateQrMatrix(shortData);
-      final longMatrix = QrCodeHelper.generateQrMatrix(longData);
+    test('formatPetEmergencyPayload includes supplied emergency details', () {
+      final payload = QrCodeHelper.formatPetEmergencyPayload(
+        petName: 'Harly',
+        species: 'Dog',
+        breed: 'German Shepherd',
+        microchipId: 'MC-42',
+        medicalAlert: 'Chicken allergy',
+        profileUrl: 'https://petconnectai.vercel.app/emergency/pet-123',
+      );
+      expect(payload, contains('Harly'));
+      expect(payload, contains('Microchip: MC-42'));
+      expect(payload, contains('Medical Alert: Chicken allergy'));
+      expect(
+        payload,
+        contains('https://petconnectai.vercel.app/emergency/pet-123'),
+      );
+    });
 
-      expect(longMatrix.length, greaterThanOrEqualTo(shortMatrix.length));
+    testWidgets('PetQrCodeView renders ISO QR widget cleanly', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: PetQrCodeView(
+                data: 'https://petconnectai.vercel.app/emergency/pet-123',
+                size: 160,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(PetQrCodeView), findsOneWidget);
     });
   });
 }

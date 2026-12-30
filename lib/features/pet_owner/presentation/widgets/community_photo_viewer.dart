@@ -11,6 +11,7 @@ import 'package:petconnect_ai/core/theme/tokens/app_typography.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/features/pet_owner/domain/entities/community_post.dart';
 import 'package:petconnect_ai/features/pet_owner/presentation/providers/community_providers.dart';
+import 'package:petconnect_ai/features/pet_owner/presentation/providers/saved_bookmarks_provider.dart';
 import 'package:petconnect_ai/shared/widgets/media/app_network_image.dart';
 
 /// Opens the interactive full-screen photo viewer for a [CommunityPost].
@@ -33,11 +34,7 @@ void showCommunityPhotoViewer(BuildContext context, CommunityPost post) {
 /// Immersive Instagram-style photo viewer with pinch-to-zoom, double-tap to like,
 /// author details, and interactive reactions.
 class CommunityPhotoViewer extends ConsumerStatefulWidget {
-  const CommunityPhotoViewer({
-    super.key,
-    required this.post,
-    this.heroTag,
-  });
+  const CommunityPhotoViewer({super.key, required this.post, this.heroTag});
 
   final CommunityPost post;
   final String? heroTag;
@@ -55,7 +52,6 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
   TapDownDetails? _doubleTapDetails;
 
   bool _isLiked = false;
-  bool _isBookmarked = false;
   bool _showHeartAnimation = false;
   bool _showOverlay = true;
 
@@ -73,13 +69,17 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
       duration: const Duration(milliseconds: 700),
     );
 
-    _heartScaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.3), weight: 40),
-      TweenSequenceItem(tween: Tween(begin: 1.3, end: 1.0), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.1), weight: 30),
-    ]).animate(
-      CurvedAnimation(parent: _heartAnimController, curve: Curves.easeOutBack),
-    );
+    _heartScaleAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.3), weight: 40),
+          TweenSequenceItem(tween: Tween(begin: 1.3, end: 1.0), weight: 30),
+          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.1), weight: 30),
+        ]).animate(
+          CurvedAnimation(
+            parent: _heartAnimController,
+            curve: Curves.easeOutBack,
+          ),
+        );
 
     _heartOpacityAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
@@ -111,22 +111,37 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
       }),
     );
 
-    await ref.read(communityRepositoryProvider).likePost(_post.id);
-    ref.invalidate(communityPostsProvider);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .togglePostLike(_post.id);
+    if (!mounted) return;
+    res.fold((_) {}, (state) {
+      setState(() {
+        _isLiked = state.liked;
+        _post = _post.copyWith(likesCount: state.likesCount);
+      });
+      ref.invalidate(communityPostsProvider);
+    });
   }
 
   Future<void> _handleToggleLike() async {
     await HapticFeedback.lightImpact();
-    setState(() {
-      _isLiked = !_isLiked;
-      _post = _post.copyWith(
-        likesCount: _isLiked
-            ? _post.likesCount + 1
-            : (_post.likesCount > 0 ? _post.likesCount - 1 : 0),
-      );
-    });
-    await ref.read(communityRepositoryProvider).likePost(_post.id);
-    ref.invalidate(communityPostsProvider);
+    final res = await ref
+        .read(communityRepositoryProvider)
+        .togglePostLike(_post.id);
+    if (!mounted) return;
+    res.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update like: ${failure.message}')),
+      ),
+      (state) {
+        setState(() {
+          _isLiked = state.liked;
+          _post = _post.copyWith(likesCount: state.likesCount);
+        });
+        ref.invalidate(communityPostsProvider);
+      },
+    );
   }
 
   void _handleDoubleTapZoom(TapDownDetails details) {
@@ -210,10 +225,7 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                           color: Colors.redAccent,
                           size: 96,
                           shadows: [
-                            Shadow(
-                              color: Colors.black54,
-                              blurRadius: 16,
-                            ),
+                            Shadow(color: Colors.black54, blurRadius: 16),
                           ],
                         ),
                       ),
@@ -249,7 +261,8 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: scheme.primaryContainer,
-                    backgroundImage: (_post.authorAvatarUrl != null &&
+                    backgroundImage:
+                        (_post.authorAvatarUrl != null &&
                             _post.authorAvatarUrl!.isNotEmpty)
                         ? cachedNetworkImageProvider(
                             _post.authorAvatarUrl!,
@@ -257,7 +270,8 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                             maxHeight: 120,
                           )
                         : null,
-                    child: (_post.authorAvatarUrl == null ||
+                    child:
+                        (_post.authorAvatarUrl == null ||
                             _post.authorAvatarUrl!.isEmpty)
                         ? Text(
                             (_post.authorName != null &&
@@ -301,7 +315,9 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                               const Text(
                                 ' • ',
                                 style: TextStyle(
-                                    color: Colors.white70, fontSize: 12),
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
                               ),
                               const Icon(
                                 Icons.location_on,
@@ -327,8 +343,10 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.primary.withValues(alpha: 0.8),
                       borderRadius: AppRadius.brPill,
@@ -344,8 +362,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: Colors.white, size: 26),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -387,7 +408,9 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                         borderRadius: AppRadius.brPill,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 6),
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
                           child: Row(
                             children: [
                               Icon(
@@ -424,7 +447,9 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                                 return Container(
                                   margin: const EdgeInsets.only(right: 6),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: const BoxDecoration(
                                     color: Colors.white12,
                                     borderRadius: AppRadius.brPill,
@@ -445,35 +470,53 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
                       else
                         const Spacer(),
 
-                      // Bookmark button
-                      IconButton(
-                        icon: Icon(
-                          _isBookmarked
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
-                          color: _isBookmarked
-                              ? scheme.primary
-                              : Colors.white,
-                          size: 24,
-                        ),
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          setState(() => _isBookmarked = !_isBookmarked);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(_isBookmarked
-                                  ? 'Saved to bookmarks'
-                                  : 'Removed from bookmarks'),
-                              duration: const Duration(seconds: 1),
+                      // Bookmark button (persisted in Saved Content)
+                      Builder(
+                        builder: (context) {
+                          final bookmarkId = 'post:${_post.id}';
+                          final isBookmarked = ref
+                              .watch(savedBookmarksProvider)
+                              .any((b) => b.id == bookmarkId);
+                          return IconButton(
+                            icon: Icon(
+                              isBookmarked
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
+                              color: isBookmarked
+                                  ? scheme.primary
+                                  : Colors.white,
+                              size: 24,
                             ),
+                            onPressed: () async {
+                              await HapticFeedback.lightImpact();
+                              final saved = await ref
+                                  .read(savedBookmarksProvider.notifier)
+                                  .toggle(
+                                    SavedBookmarkItem.fromCommunityPost(_post),
+                                  );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    saved
+                                        ? 'Saved to bookmarks'
+                                        : 'Removed from bookmarks',
+                                  ),
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                            },
                           );
                         },
                       ),
 
                       // Share button
                       IconButton(
-                        icon: const Icon(Icons.share_rounded,
-                            color: Colors.white, size: 24),
+                        icon: const Icon(
+                          Icons.share_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                         onPressed: () {
                           HapticFeedback.lightImpact();
                           ExternalActions.shareText(
@@ -523,7 +566,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
       return Container(
         color: Colors.grey.shade900,
         child: const Center(
-          child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 64),
+          child: Icon(
+            Icons.broken_image_rounded,
+            color: Colors.white38,
+            size: 64,
+          ),
         ),
       );
     }
@@ -531,8 +578,9 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
     if (imageUrl.startsWith('data:image')) {
       try {
         final commaIdx = imageUrl.indexOf(',');
-        final base64Str =
-            commaIdx != -1 ? imageUrl.substring(commaIdx + 1) : imageUrl;
+        final base64Str = commaIdx != -1
+            ? imageUrl.substring(commaIdx + 1)
+            : imageUrl;
         final bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
@@ -542,7 +590,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
         );
       } catch (_) {
         return const Center(
-          child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 64),
+          child: Icon(
+            Icons.broken_image_rounded,
+            color: Colors.white38,
+            size: 64,
+          ),
         );
       }
     } else if (imageUrl.startsWith('/') || imageUrl.startsWith('file://')) {
@@ -553,7 +605,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
         width: size.width,
         height: size.height,
         errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 64),
+          child: Icon(
+            Icons.broken_image_rounded,
+            color: Colors.white38,
+            size: 64,
+          ),
         ),
       );
     } else {
@@ -569,7 +625,11 @@ class _CommunityPhotoViewerState extends ConsumerState<CommunityPhotoViewer>
           ),
         ),
         errorWidget: (_) => const Center(
-          child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 64),
+          child: Icon(
+            Icons.broken_image_rounded,
+            color: Colors.white38,
+            size: 64,
+          ),
         ),
       );
     }

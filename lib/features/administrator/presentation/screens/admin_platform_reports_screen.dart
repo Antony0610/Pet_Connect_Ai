@@ -11,12 +11,12 @@ import 'package:petconnect_ai/features/administrator/presentation/providers/admi
 import 'package:petconnect_ai/router/route_paths.dart';
 import 'package:petconnect_ai/shared/widgets/states/error_view.dart';
 
-/// **Administrator Platform Reports** â€” `/admin/reports` (Phase 11).
+/// **Administrator Platform Reports** — `/admin/reports` (Phase 11).
 ///
 /// Reads live data from `vw_platform_reports` via [adminPlatformReportsProvider].
 /// The backend enforces that only the `administrator` role can access this view.
 ///
-/// All KPI values are real database counts â€” no hardcoded values.
+/// All KPI values are real database counts — no hardcoded values.
 class AdminPlatformReportsScreen extends ConsumerStatefulWidget {
   const AdminPlatformReportsScreen({super.key});
 
@@ -123,12 +123,12 @@ class _ReportsBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // â”€â”€ Summary Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Summary Header ────────────────────────────────────────────
               _buildSummaryCard(theme, colorScheme),
 
               AppSpacing.vGapLg,
 
-              // â”€â”€ User Growth KPI Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── User Growth KPI Grid ──────────────────────────────────────
               Text(
                 'User Growth',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -140,7 +140,7 @@ class _ReportsBody extends StatelessWidget {
 
               AppSpacing.vGapLg,
 
-              // â”€â”€ Platform Activity KPI Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Platform Activity KPI Grid ────────────────────────────────
               Text(
                 'Platform Activity',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -152,7 +152,7 @@ class _ReportsBody extends StatelessWidget {
 
               AppSpacing.vGapLg,
 
-              // â”€â”€ Detailed Report Categories â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Detailed Report Categories ────────────────────────────────
               Text(
                 'Ecosystem Analytics Reports',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -472,7 +472,7 @@ class _ReportsBody extends StatelessWidget {
     );
   }
 
-  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Helpers ──────────────────────────────────────────────────────────────
 
   static String _formatCount(int n) {
     if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';

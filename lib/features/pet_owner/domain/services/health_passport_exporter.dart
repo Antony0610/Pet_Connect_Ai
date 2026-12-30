@@ -29,7 +29,10 @@ class HealthPassportExporter {
           final request = await client.getUrl(Uri.parse(url));
           final response = await request.close();
           if (response.statusCode == 200) {
-            final bytes = await response.fold<List<int>>([], (p, e) => p..addAll(e));
+            final bytes = await response.fold<List<int>>(
+              [],
+              (p, e) => p..addAll(e),
+            );
             return Uint8List.fromList(bytes);
           }
         } finally {
@@ -43,17 +46,6 @@ class HealthPassportExporter {
       }
     } catch (_) {}
     return null;
-  }
-
-  static String _cleanText(String text) {
-    return text
-        .replaceAll('“', '"')
-        .replaceAll('”', '"')
-        .replaceAll('\u2022', '*')
-        .replaceAll('\u2013', '-')
-        .replaceAll('\u2014', '-')
-        .replaceAll('\u20B9', 'RS. ')
-        .trim();
   }
 
   /// Generates a structured Health Passport PDF document and opens the native device share sheet.
@@ -79,12 +71,18 @@ class HealthPassportExporter {
     final lightGrey = PdfColor.fromHex('#F8FAFC');
     final borderColor = PdfColor.fromHex('#CBD5E1');
 
-    final qrPayload = '${Env.webBaseUrl}/verify.html?id=${pet.id}&t=p'
-        '&pet=${Uri.encodeComponent(pet.name)}'
-        '&breed=${Uri.encodeComponent(_cleanText(pet.breedLine))}'
-        '&species=${Uri.encodeComponent(pet.species)}'
-        '&owner=${Uri.encodeComponent(_cleanText(owner?.fullName ?? 'Registered Guardian'))}'
-        '&date=${Uri.encodeComponent(nowStr)}';
+    final latestVaxId = vaccinations
+        .where((v) => v.id.trim().isNotEmpty)
+        .map((v) => v.id.trim())
+        .firstWhere(
+          (id) => RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+          ).hasMatch(id),
+          orElse: () => '',
+        );
+    final qrPayload = latestVaxId.isNotEmpty
+        ? '${Env.webBaseUrl}/verify/vaccine/${Uri.encodeComponent(latestVaxId)}'
+        : '${Env.webBaseUrl}/emergency/${Uri.encodeComponent(pet.id)}';
 
     final petImgBytes = await _fetchImageBytes(pet.imageUrl);
 
@@ -127,10 +125,15 @@ class HealthPassportExporter {
                   ],
                 ),
                 pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: pw.BoxDecoration(
                     color: headerBgColor,
-                    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                    borderRadius: const pw.BorderRadius.all(
+                      pw.Radius.circular(6),
+                    ),
                     border: pw.Border.all(color: primaryColor, width: 0.8),
                   ),
                   child: pw.Text(
@@ -160,11 +163,17 @@ class HealthPassportExporter {
               children: [
                 pw.Text(
                   'Verified Digital Passport: $qrPayload',
-                  style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+                  style: const pw.TextStyle(
+                    fontSize: 7.5,
+                    color: PdfColors.grey600,
+                  ),
                 ),
                 pw.Text(
                   'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
-                  style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+                  style: const pw.TextStyle(
+                    fontSize: 7.5,
+                    color: PdfColors.grey600,
+                  ),
                 ),
               ],
             ),
@@ -189,13 +198,18 @@ class HealthPassportExporter {
                       height: 70,
                       margin: const pw.EdgeInsets.only(right: 12),
                       decoration: pw.BoxDecoration(
-                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                        borderRadius: const pw.BorderRadius.all(
+                          pw.Radius.circular(8),
+                        ),
                         border: pw.Border.all(color: primaryColor, width: 1.5),
                       ),
                       child: pw.ClipRRect(
                         horizontalRadius: 7,
                         verticalRadius: 7,
-                        child: pw.Image(pw.MemoryImage(petImgBytes), fit: pw.BoxFit.cover),
+                        child: pw.Image(
+                          pw.MemoryImage(petImgBytes),
+                          fit: pw.BoxFit.cover,
+                        ),
                       ),
                     )
                   else
@@ -205,13 +219,19 @@ class HealthPassportExporter {
                       margin: const pw.EdgeInsets.only(right: 12),
                       decoration: pw.BoxDecoration(
                         color: headerBgColor,
-                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                        borderRadius: const pw.BorderRadius.all(
+                          pw.Radius.circular(8),
+                        ),
                         border: pw.Border.all(color: primaryColor, width: 1.5),
                       ),
                       child: pw.Center(
                         child: pw.Text(
                           pet.name.isNotEmpty ? pet.name[0].toUpperCase() : 'P',
-                          style: pw.TextStyle(color: primaryColor, fontSize: 28, fontWeight: pw.FontWeight.bold),
+                          style: pw.TextStyle(
+                            color: primaryColor,
+                            fontSize: 28,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -231,10 +251,15 @@ class HealthPassportExporter {
                               ),
                             ),
                             pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const pw.EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: pw.BoxDecoration(
                                 color: headerBgColor,
-                                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                                borderRadius: const pw.BorderRadius.all(
+                                  pw.Radius.circular(4),
+                                ),
                               ),
                               child: pw.Text(
                                 pet.healthStatus.toUpperCase(),
@@ -252,16 +277,40 @@ class HealthPassportExporter {
                           children: [
                             pw.TableRow(
                               children: [
-                                _buildPdfField('Species', pet.species.toUpperCase()),
-                                _buildPdfField('Breed', pet.breed ?? 'Not Specified'),
-                                _buildPdfField('Gender', pet.gender?.toUpperCase() ?? 'Unknown'),
+                                _buildPdfField(
+                                  'Species',
+                                  pet.species.toUpperCase(),
+                                ),
+                                _buildPdfField(
+                                  'Breed',
+                                  pet.breed ?? 'Not Specified',
+                                ),
+                                _buildPdfField(
+                                  'Gender',
+                                  pet.gender?.toUpperCase() ?? 'Unknown',
+                                ),
                               ],
                             ),
                             pw.TableRow(
                               children: [
-                                _buildPdfField('Date of Birth', pet.dateOfBirth != null ? dateFormat.format(pet.dateOfBirth!) : 'Unknown'),
-                                _buildPdfField('Current Weight', pet.weightKg != null ? '${pet.weightKg} kg' : 'Not Recorded'),
-                                _buildPdfField('Microchip ID', pet.microchipId?.isNotEmpty == true ? pet.microchipId! : 'Unchipped'),
+                                _buildPdfField(
+                                  'Date of Birth',
+                                  pet.dateOfBirth != null
+                                      ? dateFormat.format(pet.dateOfBirth!)
+                                      : 'Unknown',
+                                ),
+                                _buildPdfField(
+                                  'Current Weight',
+                                  pet.weightKg != null
+                                      ? '${pet.weightKg} kg'
+                                      : 'Not Recorded',
+                                ),
+                                _buildPdfField(
+                                  'Microchip ID',
+                                  pet.microchipId?.isNotEmpty == true
+                                      ? pet.microchipId!
+                                      : 'Unchipped',
+                                ),
                               ],
                             ),
                           ],
@@ -275,7 +324,10 @@ class HealthPassportExporter {
             pw.SizedBox(height: 12),
 
             // ── 2. Registered Guardian Info ────────────────────────
-            _buildSectionHeader('REGISTERED GUARDIAN & CONTACT', secondaryColor),
+            _buildSectionHeader(
+              'REGISTERED GUARDIAN & CONTACT',
+              secondaryColor,
+            ),
             pw.Container(
               padding: const pw.EdgeInsets.all(10),
               decoration: pw.BoxDecoration(
@@ -287,7 +339,10 @@ class HealthPassportExporter {
                 children: [
                   pw.Expanded(
                     flex: 4,
-                    child: _buildPdfField('Guardian Name', owner?.fullName ?? 'Verified Pet Guardian'),
+                    child: _buildPdfField(
+                      'Guardian Name',
+                      owner?.fullName ?? 'Verified Pet Guardian',
+                    ),
                   ),
                   pw.Expanded(
                     flex: 4,
@@ -300,7 +355,10 @@ class HealthPassportExporter {
                   ),
                   pw.Expanded(
                     flex: 4,
-                    child: _buildPdfField('Registered Email', owner?.email ?? 'emergency@petconnect.ai'),
+                    child: _buildPdfField(
+                      'Registered Email',
+                      owner?.email ?? 'emergency@petconnect.ai',
+                    ),
                   ),
                 ],
               ),
@@ -308,9 +366,14 @@ class HealthPassportExporter {
             pw.SizedBox(height: 12),
 
             // ── 3. Vaccinations & Immunizations ────────────────────
-            _buildSectionHeader('VACCINATION & IMMUNIZATION RECORD', primaryColor),
+            _buildSectionHeader(
+              'VACCINATION & IMMUNIZATION RECORD',
+              primaryColor,
+            ),
             if (vaccinations.isEmpty)
-              _buildEmptyPlaceholder('No official vaccination records logged yet.')
+              _buildEmptyPlaceholder(
+                'No official vaccination records logged yet.',
+              )
             else
               pw.TableHelper.fromTextArray(
                 border: pw.TableBorder.all(color: borderColor, width: 0.5),
@@ -321,15 +384,28 @@ class HealthPassportExporter {
                 ),
                 headerDecoration: pw.BoxDecoration(color: primaryColor),
                 cellStyle: const pw.TextStyle(fontSize: 8.5),
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                headers: ['Vaccine Name', 'Administered Date', 'Next Due Date', 'Administered By', 'Status'],
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 5,
+                ),
+                headers: [
+                  'Vaccine Name',
+                  'Administered Date',
+                  'Next Due Date',
+                  'Administered By',
+                  'Status',
+                ],
                 data: vaccinations.map((v) {
-                  final isDue = v.nextDueDate != null && v.nextDueDate!.isBefore(DateTime.now());
+                  final isDue =
+                      v.nextDueDate != null &&
+                      v.nextDueDate!.isBefore(DateTime.now());
                   final statusText = isDue ? 'Overdue' : 'Active / Current';
                   return [
                     v.vaccineName,
                     dateFormat.format(v.administeredDate),
-                    v.nextDueDate != null ? dateFormat.format(v.nextDueDate!) : 'Lifetime Immunity',
+                    v.nextDueDate != null
+                        ? dateFormat.format(v.nextDueDate!)
+                        : 'Lifetime Immunity',
                     v.administeredBy ?? 'Veterinary Clinic',
                     statusText,
                   ];
@@ -338,9 +414,14 @@ class HealthPassportExporter {
             pw.SizedBox(height: 12),
 
             // ── 4. Clinical & Medical History ───────────────────────
-            _buildSectionHeader('CLINICAL & MEDICAL DIAGNOSTICS', secondaryColor),
+            _buildSectionHeader(
+              'CLINICAL & MEDICAL DIAGNOSTICS',
+              secondaryColor,
+            ),
             if (healthRecords.isEmpty)
-              _buildEmptyPlaceholder('No acute clinical conditions or surgical procedures recorded.')
+              _buildEmptyPlaceholder(
+                'No acute clinical conditions or surgical procedures recorded.',
+              )
             else
               pw.Column(
                 children: healthRecords.map((r) {
@@ -349,17 +430,24 @@ class HealthPassportExporter {
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
                       color: lightGrey,
-                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                      borderRadius: const pw.BorderRadius.all(
+                        pw.Radius.circular(6),
+                      ),
                       border: pw.Border.all(color: borderColor, width: 0.5),
                     ),
                     child: pw.Row(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: pw.BoxDecoration(
                             color: headerBgColor,
-                            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                            borderRadius: const pw.BorderRadius.all(
+                              pw.Radius.circular(4),
+                            ),
                           ),
                           child: pw.Text(
                             r.category.toUpperCase(),
@@ -376,7 +464,8 @@ class HealthPassportExporter {
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Row(
-                                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    pw.MainAxisAlignment.spaceBetween,
                                 children: [
                                   pw.Text(
                                     r.title,
@@ -394,18 +483,25 @@ class HealthPassportExporter {
                                   ),
                                 ],
                               ),
-                              if (r.diagnosis != null && r.diagnosis!.isNotEmpty) ...[
+                              if (r.diagnosis != null &&
+                                  r.diagnosis!.isNotEmpty) ...[
                                 pw.SizedBox(height: 2),
                                 pw.Text(
                                   'Diagnosis: ${r.diagnosis}',
-                                  style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey800),
+                                  style: const pw.TextStyle(
+                                    fontSize: 8,
+                                    color: PdfColors.grey800,
+                                  ),
                                 ),
                               ],
                               if (r.notes != null && r.notes!.isNotEmpty) ...[
                                 pw.SizedBox(height: 2),
                                 pw.Text(
                                   'Notes: ${r.notes}',
-                                  style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+                                  style: const pw.TextStyle(
+                                    fontSize: 7.5,
+                                    color: PdfColors.grey600,
+                                  ),
                                 ),
                               ],
                             ],
@@ -421,7 +517,9 @@ class HealthPassportExporter {
             // ── 5. Growth & Weight History ─────────────────────────
             _buildSectionHeader('GROWTH & WEIGHT TRACKING', primaryColor),
             if (weightLogs.isEmpty)
-              _buildEmptyPlaceholder('Baseline recorded weight: ${pet.weightKg != null ? "${pet.weightKg} kg" : "—"}')
+              _buildEmptyPlaceholder(
+                'Baseline recorded weight: ${pet.weightKg != null ? "${pet.weightKg} kg" : "—"}',
+              )
             else
               pw.TableHelper.fromTextArray(
                 border: pw.TableBorder.all(color: borderColor, width: 0.5),
@@ -432,13 +530,25 @@ class HealthPassportExporter {
                 ),
                 headerDecoration: pw.BoxDecoration(color: primaryColor),
                 cellStyle: const pw.TextStyle(fontSize: 8.5),
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                headers: ['Measurement Date', 'Body Weight (kg)', 'Clinical Notes'],
-                data: weightLogs.take(8).map((w) => [
-                  dateFormat.format(w.recordedAt),
-                  '${w.weightKg} kg',
-                  w.notes ?? 'Routine evaluation',
-                ]).toList(),
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                headers: [
+                  'Measurement Date',
+                  'Body Weight (kg)',
+                  'Clinical Notes',
+                ],
+                data: weightLogs
+                    .take(8)
+                    .map(
+                      (w) => [
+                        dateFormat.format(w.recordedAt),
+                        '${w.weightKg} kg',
+                        w.notes ?? 'Routine evaluation',
+                      ],
+                    )
+                    .toList(),
               ),
             pw.SizedBox(height: 14),
 
@@ -468,7 +578,10 @@ class HealthPassportExporter {
                         pw.SizedBox(height: 2),
                         pw.Text(
                           'Veterinary clinics, airlines, and boarding facilities may scan the QR code to verify live immunization stamps and active medical records in the PetConnect AI registry.',
-                          style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                          style: const pw.TextStyle(
+                            fontSize: 7.5,
+                            color: PdfColors.grey700,
+                          ),
                         ),
                       ],
                     ),
@@ -478,7 +591,9 @@ class HealthPassportExporter {
                     padding: const pw.EdgeInsets.all(5),
                     decoration: pw.BoxDecoration(
                       color: PdfColors.white,
-                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                      borderRadius: const pw.BorderRadius.all(
+                        pw.Radius.circular(6),
+                      ),
                       border: pw.Border.all(color: primaryColor, width: 1.2),
                     ),
                     child: pw.BarcodeWidget(
@@ -499,21 +614,28 @@ class HealthPassportExporter {
     try {
       final pdfBytes = await doc.save();
       final tempDir = await getTemporaryDirectory();
-      final sanitizedPetName = pet.name.replaceAll(RegExp(r'[^\w\s]+'), '').trim();
-      final file = File('${tempDir.path}/${sanitizedPetName}_Health_Passport.pdf');
+      final sanitizedPetName = pet.name
+          .replaceAll(RegExp(r'[^\w\s]+'), '')
+          .trim();
+      final file = File(
+        '${tempDir.path}/${sanitizedPetName}_Health_Passport.pdf',
+      );
       await file.writeAsBytes(pdfBytes, flush: true);
 
       // ignore: deprecated_member_use
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/pdf')],
-        text: '🐾 Attached is the official Pet Health Passport (PDF) for ${pet.name}. Generated by PetConnect AI.',
+        text:
+            '🐾 Attached is the official Pet Health Passport (PDF) for ${pet.name}. Generated by PetConnect AI.',
         subject: '${pet.name}\'s Pet Health Passport (PDF)',
       );
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not generate PDF document. Please check storage permissions.'),
+            content: Text(
+              'Could not generate PDF document. Please check storage permissions.',
+            ),
           ),
         );
       }
@@ -523,7 +645,9 @@ class HealthPassportExporter {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✓ Official PDF Health Passport for ${pet.name} generated!'),
+          content: Text(
+            '✓ Official PDF Health Passport for ${pet.name} generated!',
+          ),
           backgroundColor: const Color(0xFF137A63),
           duration: const Duration(seconds: 3),
         ),
@@ -565,7 +689,10 @@ class HealthPassportExporter {
           pw.SizedBox(height: 1),
           pw.Text(
             value,
-            style: const pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(
+              fontSize: 8.5,
+              fontWeight: pw.FontWeight.bold,
+            ),
           ),
         ],
       ),

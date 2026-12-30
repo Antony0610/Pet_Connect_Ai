@@ -67,13 +67,13 @@ Deno.serve(async (req: Request) => {
         .limit(10),
       auth.ctx.userClient
         .from("pet_weight_logs")
-        .select("weight_kg, logged_at")
+        .select("weight_kg, recorded_at, notes")
         .eq("pet_id", petId)
-        .order("logged_at", { ascending: false })
+        .order("recorded_at", { ascending: false })
         .limit(10),
       auth.ctx.userClient
         .from("health_records")
-        .select("record_type, title, notes, record_date")
+        .select("category, title, diagnosis, treatment, notes, record_date")
         .eq("pet_id", petId)
         .order("record_date", { ascending: false })
         .limit(10),

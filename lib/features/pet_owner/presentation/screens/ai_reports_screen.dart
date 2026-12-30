@@ -51,6 +51,7 @@ class AiReportsScreen extends ConsumerStatefulWidget {
 class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
   bool _isGenerating = false;
   String _filter = 'All';
+  Map<String, dynamic>? _liveReport;
 
   Future<void> _generateReport(Pet? pet) async {
     if (pet == null || pet.id.isEmpty) {
@@ -65,8 +66,12 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
       result.fold(
         (failure) =>
             context.showSnackbar('Report generation error: ${failure.message}'),
-        (reportData) =>
-            context.showSnackbar('AI Health Report for ${pet.name} generated successfully!'),
+        (reportData) {
+          setState(() => _liveReport = reportData);
+          context.showSnackbar(
+            'AI Health Report for ${pet.name} generated successfully!',
+          );
+        },
       );
     } catch (e) {
       if (mounted) context.showSnackbar('Report error: $e');
@@ -81,26 +86,45 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
     final margin = _horizontalMargin(context.screenWidth);
     final selectedPet = ref.watch(selectedPetProvider);
     final allPetsAsync = ref.watch(petsProvider);
-    final pet = selectedPet ?? (allPetsAsync.asData?.value.isNotEmpty == true ? allPetsAsync.asData!.value.first : null);
+    final pet =
+        selectedPet ??
+        (allPetsAsync.asData?.value.isNotEmpty == true
+            ? allPetsAsync.asData!.value.first
+            : null);
     final petName = pet?.name ?? 'Companion';
 
     final now = DateTime.now();
     final weekStart = now.subtract(const Duration(days: 7));
     final dateFormat = DateFormat('MMM d');
     final yearFormat = DateFormat('yyyy');
-    final currentWeekRange = '${dateFormat.format(weekStart)} – ${dateFormat.format(now)}, ${yearFormat.format(now)}';
-    final lastMonthName = DateFormat('MMMM yyyy').format(DateTime(now.year, now.month - 1));
+    final currentWeekRange =
+        '${dateFormat.format(weekStart)} – ${dateFormat.format(now)}, ${yearFormat.format(now)}';
+    final lastMonthName = DateFormat(
+      'MMMM yyyy',
+    ).format(DateTime(now.year, now.month - 1));
 
-    final List<PetWeightLog> weightLogs = pet != null ? (ref.watch(petWeightLogsProvider(pet.id)).valueOrNull ?? const <PetWeightLog>[]) : const <PetWeightLog>[];
-    final List<Vaccination> vaxList = pet != null ? (ref.watch(vaccinationsProvider(pet.id)).valueOrNull ?? const <Vaccination>[]) : const <Vaccination>[];
-    final List<HealthRecord> healthRecords = pet != null ? (ref.watch(healthRecordsProvider(pet.id)).valueOrNull ?? const <HealthRecord>[]) : const <HealthRecord>[];
+    final List<PetWeightLog> weightLogs = pet != null
+        ? (ref.watch(petWeightLogsProvider(pet.id)).valueOrNull ??
+              const <PetWeightLog>[])
+        : const <PetWeightLog>[];
+    final List<Vaccination> vaxList = pet != null
+        ? (ref.watch(vaccinationsProvider(pet.id)).valueOrNull ??
+              const <Vaccination>[])
+        : const <Vaccination>[];
+    final List<HealthRecord> healthRecords = pet != null
+        ? (ref.watch(healthRecordsProvider(pet.id)).valueOrNull ??
+              const <HealthRecord>[])
+        : const <HealthRecord>[];
 
-    final collars = ref.watch(registeredCollarsProvider).valueOrNull ?? const [];
+    final collars =
+        ref.watch(registeredCollarsProvider).valueOrNull ?? const [];
     final pairedCollar = pet != null
         ? collars.where((c) => c.petId == pet.id).firstOrNull
         : null;
     final summaries = pairedCollar != null
-        ? ref.watch(collarActivitySummariesProvider(pairedCollar.id)).valueOrNull
+        ? ref
+              .watch(collarActivitySummariesProvider(pairedCollar.id))
+              .valueOrNull
         : null;
 
     final hasCollar = pairedCollar != null;
@@ -139,7 +163,34 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
 
     final latestWeight = pet?.weightKg != null
         ? '${pet!.weightKg!.toStringAsFixed(1)} kg'
-        : (weightLogs.isNotEmpty ? '${weightLogs.first.weightKg.toStringAsFixed(1)} kg' : 'Optimal');
+        : (weightLogs.isNotEmpty
+              ? '${weightLogs.first.weightKg.toStringAsFixed(1)} kg'
+              : 'Optimal');
+
+    final liveScore = (_liveReport?['overall_health_score'] as num?)?.round();
+    if (liveScore != null && liveScore >= 0 && liveScore <= 100) {
+      calculatedScore = liveScore;
+    }
+    final liveInsights =
+        (_liveReport?['key_insights'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final liveDiet = _liveReport?['dietary_recommendations']?.toString().trim();
+    final liveGaps =
+        (_liveReport?['data_gaps'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final liveSummary = liveInsights.isNotEmpty
+        ? [
+            ...liveInsights.map((i) => '• $i'),
+            if (liveDiet != null && liveDiet.isNotEmpty) '\nDiet: $liveDiet',
+            if (liveGaps.isNotEmpty) '\nData gaps: ${liveGaps.join(", ")}',
+          ].join('\n')
+        : null;
 
     final reports = [
       _Report(
@@ -147,36 +198,45 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
         'Weekly Wellness',
         currentWeekRange,
         _isGenerating ? _ReportStatus.generating : _ReportStatus.ready,
-        details: hasCollar
-            ? '$petName logged $realSteps steps and ${realActiveMin}m of activity via Smart Collar. Wellness index is $calculatedScore/100.'
-            : '$petName has verified vaccination and medical records on file. Wellness index is $calculatedScore/100 with manual care logging.',
+        details:
+            liveSummary ??
+            (hasCollar
+                ? '$petName logged $realSteps steps and ${realActiveMin}m of activity via Smart Collar. Wellness index is $calculatedScore/100.'
+                : '$petName has verified vaccination and medical records on file. Wellness index is $calculatedScore/100 with manual care logging.'),
       ),
       _Report(
         Icons.calendar_month_rounded,
         'Monthly Summary',
         lastMonthName,
         _ReportStatus.ready,
-        details: 'Comprehensive monthly health overview for $petName: Weight maintained at $latestWeight. $collarStatusText.',
+        details:
+            'Comprehensive monthly health overview for $petName: Weight maintained at $latestWeight. $collarStatusText.',
       ),
       _Report(
         Icons.vaccines_rounded,
         'Vaccination & Immunity Report',
         'Updated ${DateFormat('MMM yyyy').format(now)}',
         _ReportStatus.ready,
-        details: '${vaxList.length} core vaccinations and preventive care treatments recorded for $petName.',
+        details:
+            '${vaxList.length} core vaccinations and preventive care treatments recorded for $petName.',
       ),
       _Report(
         Icons.insights_rounded,
         'Quarterly Health Trends',
         'Last 90 Days Telemetry',
         _ReportStatus.ready,
-        details: '90-day telemetry for $petName: Body weight at $latestWeight, wellness index verified at $calculatedScore/100.',
+        details:
+            '90-day telemetry for $petName: Body weight at $latestWeight, wellness index verified at $calculatedScore/100.',
       ),
     ];
 
     final filteredReports = _filter == 'All'
         ? reports
-        : reports.where((r) => r.title.toLowerCase().contains(_filter.toLowerCase())).toList();
+        : reports
+              .where(
+                (r) => r.title.toLowerCase().contains(_filter.toLowerCase()),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -190,9 +250,18 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
             onSelected: (val) => setState(() => _filter = val),
             itemBuilder: (ctx) => [
               const PopupMenuItem(value: 'All', child: Text('All Reports')),
-              const PopupMenuItem(value: 'Weekly', child: Text('Weekly Wellness')),
-              const PopupMenuItem(value: 'Monthly', child: Text('Monthly Summaries')),
-              const PopupMenuItem(value: 'Vaccination', child: Text('Vaccination Records')),
+              const PopupMenuItem(
+                value: 'Weekly',
+                child: Text('Weekly Wellness'),
+              ),
+              const PopupMenuItem(
+                value: 'Monthly',
+                child: Text('Monthly Summaries'),
+              ),
+              const PopupMenuItem(
+                value: 'Vaccination',
+                child: Text('Vaccination Records'),
+              ),
             ],
           ),
         ],
@@ -299,14 +368,18 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
 
     final petName = pet.name;
     final breed = pet.breed ?? pet.species;
-    final weightLogs = ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
+    final weightLogs =
+        ref.read(petWeightLogsProvider(pet.id)).valueOrNull ?? [];
     final vaxList = ref.read(vaccinationsProvider(pet.id)).valueOrNull ?? [];
-    final healthRecords = ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
+    final healthRecords =
+        ref.read(healthRecordsProvider(pet.id)).valueOrNull ?? [];
     final owner = ref.read(currentUserProfileProvider).valueOrNull;
 
     final weight = pet.weightKg != null
         ? '${pet.weightKg!.toStringAsFixed(1)} kg'
-        : (weightLogs.isNotEmpty ? '${weightLogs.first.weightKg.toStringAsFixed(1)} kg' : 'Baseline');
+        : (weightLogs.isNotEmpty
+              ? '${weightLogs.first.weightKg.toStringAsFixed(1)} kg'
+              : 'Baseline');
 
     showModalBottomSheet<void>(
       context: context,
@@ -359,7 +432,9 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: context.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  color: context.colorScheme.primaryContainer.withValues(
+                    alpha: 0.3,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: context.colorScheme.primary.withValues(alpha: 0.2),
@@ -367,11 +442,15 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.auto_awesome, color: context.colorScheme.primary),
+                    Icon(
+                      Icons.auto_awesome,
+                      color: context.colorScheme.primary,
+                    ),
                     AppSpacing.hGapSm,
                     Expanded(
                       child: Text(
-                        report.details ?? 'Wellness overview generated via PetConnect Multi-Source Telemetry.',
+                        report.details ??
+                            'Wellness overview generated via PetConnect Multi-Source Telemetry.',
                         style: context.textTheme.bodyMedium,
                       ),
                     ),
@@ -428,7 +507,9 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
                           owner: owner,
                           reportTitle: report.title,
                           reportRange: report.range,
-                          reportSummary: report.details ?? 'Clinical health telemetry for ${pet.name}.',
+                          reportSummary:
+                              report.details ??
+                              'Clinical health telemetry for ${pet.name}.',
                           vaccinations: vaxList,
                           healthRecords: healthRecords,
                           weightLogs: weightLogs,
@@ -452,7 +533,9 @@ class _AiReportsScreenState extends ConsumerState<AiReportsScreen> {
                           owner: owner,
                           reportTitle: report.title,
                           reportRange: report.range,
-                          reportSummary: report.details ?? 'Clinical health telemetry for ${pet.name}.',
+                          reportSummary:
+                              report.details ??
+                              'Clinical health telemetry for ${pet.name}.',
                           vaccinations: vaxList,
                           healthRecords: healthRecords,
                           weightLogs: weightLogs,
@@ -495,7 +578,9 @@ class _MetricBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: context.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.5,
+        ),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -599,6 +684,15 @@ class _FeaturedReport extends StatelessWidget {
             children: [
               Expanded(
                 child: AppButton(
+                  label: isGenerating ? 'Generating...' : 'Generate AI Report',
+                  icon: Icons.auto_awesome_rounded,
+                  borderRadius: AppRadius.brPill,
+                  onPressed: isGenerating ? null : onGenerate,
+                ),
+              ),
+              AppSpacing.hGapSm,
+              Expanded(
+                child: AppButton.outlined(
                   label: 'View report',
                   icon: Icons.visibility_rounded,
                   borderRadius: AppRadius.brPill,
@@ -608,8 +702,12 @@ class _FeaturedReport extends StatelessWidget {
               AppSpacing.hGapSm,
               IconButton.outlined(
                 onPressed: () {
-                  final text = '🐾 PetConnect AI Weekly Wellness Report: $petName ($petBreed) • $dateRange\nActivity and vitals within optimal range.';
-                  ExternalActions.shareText(text, subject: 'PetConnect AI Report: $petName');
+                  final text =
+                      '🐾 PetConnect AI Weekly Wellness Report: $petName ($petBreed) • $dateRange\nActivity and vitals within optimal range.';
+                  ExternalActions.shareText(
+                    text,
+                    subject: 'PetConnect AI Report: $petName',
+                  );
                 },
                 icon: const Icon(
                   Icons.ios_share_rounded,
@@ -626,10 +724,7 @@ class _FeaturedReport extends StatelessWidget {
 }
 
 class _ReportRow extends StatelessWidget {
-  const _ReportRow({
-    required this.report,
-    required this.onTap,
-  });
+  const _ReportRow({required this.report, required this.onTap});
 
   final _Report report;
   final VoidCallback onTap;

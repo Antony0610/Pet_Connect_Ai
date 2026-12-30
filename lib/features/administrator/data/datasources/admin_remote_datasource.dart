@@ -429,12 +429,20 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           .single();
       return AdminArticleModel.fromJson(response);
     } catch (_) {
-      // If table differs, upsert to community_posts
+      // If educational_articles table differs, fall back to real community_posts columns.
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null || userId.isEmpty) {
+        throw const ServerException('Sign in required to publish articles.');
+      }
       final response = await _client
           .from('community_posts')
           .upsert({
             if (article.id.isNotEmpty) 'id': article.id,
-            'caption': '${article.title}: ${article.summary}',
+            'user_id': userId,
+            'title': article.title,
+            'content': article.content.trim().isNotEmpty
+                ? article.content
+                : article.summary,
             'category': article.category,
             'created_at': article.createdAt.toIso8601String(),
           })
@@ -486,14 +494,38 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     try {
       final response = await _client
           .from('community_posts')
-          .select()
+          .select('*, profiles:user_id(full_name, email)')
           .eq('is_flagged', true)
           .order('created_at', ascending: false)
           .limit(100);
 
-      return (response as List)
-          .map((item) => item as Map<String, dynamic>)
-          .toList();
+      return (response as List).map((item) {
+        final row = Map<String, dynamic>.from(item as Map);
+        final profile = row['profiles'] is Map
+            ? Map<String, dynamic>.from(row['profiles'] as Map)
+            : null;
+        final fullName = (profile?['full_name'] ?? '').toString().trim();
+        final email = (profile?['email'] ?? '').toString().trim();
+        final author = fullName.isNotEmpty
+            ? fullName
+            : (email.contains('@') ? email.split('@').first : 'Community User');
+        final createdAt = DateTime.tryParse(
+          row['created_at']?.toString() ?? '',
+        );
+        final timeLabel = createdAt != null
+            ? createdAt.toLocal().toIso8601String().split('T').first
+            : 'Recently';
+        return <String, dynamic>{
+          ...row,
+          'type': 'Post',
+          'author': author,
+          'author_id': (row['user_id'] ?? '').toString(),
+          'time': timeLabel,
+          'reason': (row['flag_reason'] ?? 'Flagged for review').toString(),
+          'priority': (row['priority'] ?? 'HIGH').toString().toUpperCase(),
+          'content': (row['content'] ?? row['title'] ?? '').toString(),
+        };
+      }).toList();
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,
@@ -512,10 +544,17 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }) async {
     try {
       if (action == 'approve') {
-        await _client
+        final updated = await _client
             .from('community_posts')
             .update({'is_flagged': false})
-            .eq('id', contentId);
+            .eq('id', contentId)
+            .select('id');
+        if ((updated as List).isEmpty) {
+          throw const ServerException(
+            'Post could not be approved (missing permission or already removed).',
+            statusCode: 403,
+          );
+        }
       } else if (action == 'remove') {
         try {
           await _client.rpc<void>(
@@ -523,9 +562,21 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             params: {'post_id': contentId},
           );
         } catch (_) {
-          await _client.from('community_posts').delete().eq('id', contentId);
+          final deleted = await _client
+              .from('community_posts')
+              .delete()
+              .eq('id', contentId)
+              .select('id');
+          if ((deleted as List).isEmpty) {
+            throw const ServerException(
+              'Post could not be removed (missing permission or already deleted).',
+              statusCode: 403,
+            );
+          }
         }
       }
+    } on ServerException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw ServerException(e.message);
     } catch (e) {

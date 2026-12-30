@@ -284,8 +284,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final result = await ref.read(updatePasswordProvider)(newPassword);
     if (!mounted) return;
 
-    result.fold(
-      (failure) {
+    await result.fold(
+      (failure) async {
         setState(() {
           _isLoading = false;
           _inlineError = _friendlyError(failure.message);
@@ -556,9 +556,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: AppTypography.bold,
                       ),
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         counterText: '',
-                        contentPadding: const EdgeInsets.symmetric(
+                        contentPadding: EdgeInsets.symmetric(
                           vertical: 14,
                         ),
                         border: OutlineInputBorder(

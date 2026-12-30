@@ -174,7 +174,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
       await ExternalActions.shareFiles(
         [file.path],
         text:
-            'ðŸš¨ MISSING PET ALERT: ${pet.name.toUpperCase()}!\n'
+            '🚨 MISSING PET ALERT: ${pet.name.toUpperCase()}!\n'
             'Please help spread the word and report any sightings immediately.',
       );
     } catch (e) {
@@ -234,27 +234,63 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
           ? _notesController.text.trim()
           : 'Active emergency missing pet poster. Scanning this QR code enables passersby to instantly alert the caregiver with live sighting coordinates.';
 
-      unawaited(
-        ref
-            .read(supabaseClientProvider)
-            .from('lost_pet_alerts')
-            .upsert({
-              'pet_id': pet.id,
-              'owner_id': ownerId,
-              'alert_status': 'ACTIVE',
-              'last_seen_location': location,
-              'last_seen_time': DateTime.now().toIso8601String(),
-              'contact_phone': phone,
-              'reward_amount': reward,
-              'description': notes,
-            }, onConflict: 'pet_id')
-            .catchError((Object err) {
-              ref
-                  .read(loggerProvider)
-                  .warning('Failed to sync lost pet alert: $err');
-              return null;
-            }),
-      );
+      unawaited(() async {
+        try {
+          final client = ref.read(supabaseClientProvider);
+          final existing = await client
+              .from('lost_pet_alerts')
+              .select('id, latitude, longitude')
+              .eq('pet_id', pet.id)
+              .ilike('alert_status', 'active')
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
+
+          if (existing != null && existing['id'] != null) {
+            await client
+                .from('lost_pet_alerts')
+                .update({
+                  'last_seen_location': location,
+                  'contact_phone': phone,
+                  'reward_amount': reward.isNotEmpty ? reward : null,
+                  'description': notes,
+                  'updated_at': DateTime.now().toUtc().toIso8601String(),
+                })
+                .eq('id', existing['id'].toString());
+            return;
+          }
+
+          final lat = profile?.latitude;
+          final lng = profile?.longitude;
+          if (lat == null || lng == null) {
+            ref
+                .read(loggerProvider)
+                .warning(
+                  'Skipped creating lost_pet_alerts row from poster: no GPS coordinates on profile yet.',
+                );
+            return;
+          }
+
+          await client.from('lost_pet_alerts').insert({
+            'pet_id': pet.id,
+            'owner_id': ownerId,
+            'alert_status': 'ACTIVE',
+            'last_seen_location': location.isNotEmpty
+                ? location
+                : 'Local Neighborhood',
+            'latitude': lat,
+            'longitude': lng,
+            'last_seen_time': DateTime.now().toUtc().toIso8601String(),
+            'contact_phone': phone,
+            'reward_amount': reward.isNotEmpty ? reward : null,
+            'description': notes,
+          });
+        } catch (err) {
+          ref
+              .read(loggerProvider)
+              .warning('Failed to sync lost pet alert: $err');
+        }
+      }());
     } catch (e) {
       ref.read(loggerProvider).warning('Lost pet alert sync error: $e');
     }
@@ -325,20 +361,31 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
 
   static String _cleanText(String input) {
     return input
-        .replaceAll('â‚¹', 'RS. ')
-        .replaceAll('â€¢', '-')
-        .replaceAll('â€“', '-')
-        .replaceAll('â€”', '-')
-        .replaceAll('â€™', "'")
-        .replaceAll('â€˜', "'")
-        .replaceAll('â€œ', '"')
-        .replaceAll('â€', '"')
+        .replaceAll('₹', 'RS. ')
+        .replaceAll('•', '-')
+        .replaceAll('–', '-')
+        .replaceAll('—', '-')
+        .replaceAll('’', "'")
+        .replaceAll('‘', "'")
+        .replaceAll('“', '"')
+        .replaceAll('”', '"')
         .replaceAll('\u2022', '-')
         .replaceAll('\u2013', '-')
         .replaceAll('\u2014', '-')
         .replaceAll('\u20B9', 'RS. ')
         .replaceAll(RegExp(r'[^\x00-\x7F]'), ' ')
         .trim();
+  }
+
+  static String _formatDisplayReward(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('\u20B9') ||
+        trimmed.toUpperCase().startsWith('RS') ||
+        trimmed.toUpperCase().startsWith('INR')) {
+      return trimmed;
+    }
+    return '\u20B9$trimmed';
   }
 
   Future<Uint8List?> _fetchImageBytes(String? url) async {
@@ -382,6 +429,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
     );
     final ownerEmail = _cleanText(profile?.email ?? '');
     final lastSeenLocation = _cleanText(_locationController.text);
+    final displayReward = _formatDisplayReward(_rewardController.text);
     final rewardAmount = _cleanText(_rewardController.text);
     final todayStr = DateFormat('dd MMM').format(DateTime.now());
     final rawBaseUrl = Env.webBaseUrl.isNotEmpty
@@ -392,7 +440,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
         ? rawBaseUrl
         : 'https://$rawBaseUrl';
 
-    // Opaque server-resolved ID only â€” avoid embedding owner PII in QR URLs.
+    // Opaque server-resolved ID only — avoid embedding owner PII in QR URLs.
     final qrPayload = Uri.parse(
       '$baseUrl/missing/${Uri.encodeComponent(pet.id)}',
     ).toString();
@@ -415,7 +463,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // â”€â”€ PALETTE SELECTOR BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── PALETTE SELECTOR BAR ──────────────────────────────────
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -466,7 +514,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                 ),
               ),
 
-              // â”€â”€ POSTER CANVAS WRAPPED IN REPAINT BOUNDARY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── POSTER CANVAS WRAPPED IN REPAINT BOUNDARY ─────────────
               RepaintBoundary(
                 key: _posterKey,
                 child: Container(
@@ -488,7 +536,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // â”€â”€ TOP BANNER PILL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── TOP BANNER PILL ─────────────────────────────
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -510,7 +558,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                       ),
                       AppSpacing.vGapMd,
 
-                      // â”€â”€ PET NAME & BREED â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── PET NAME & BREED ───────────────────────────────────
                       Text(
                         pet.name.toUpperCase(),
                         textAlign: TextAlign.center,
@@ -533,7 +581,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                       ),
                       AppSpacing.vGapMd,
 
-                      // â”€â”€ HERO PET PHOTO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── HERO PET PHOTO ─────────────────────────────────────
                       Container(
                         width: 220,
                         height: 180,
@@ -557,7 +605,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                       ),
                       AppSpacing.vGapMd,
 
-                      // â”€â”€ DETAILS ROWS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── DETAILS ROWS ───────────────────────────────────────
                       InkWell(
                         onTap: _openEditDialog,
                         child: Padding(
@@ -619,7 +667,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                       Divider(height: 12, thickness: 1.0, color: pBorder),
                       AppSpacing.vGapSm,
 
-                      // â”€â”€ HIGH-IMPACT EMERGENCY REWARD BANNER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── HIGH-IMPACT EMERGENCY REWARD BANNER ──────────
                       if (rewardAmount.isNotEmpty)
                         InkWell(
                           onTap: _openEditDialog,
@@ -667,7 +715,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                     ),
                                     SizedBox(width: 6),
                                     Text(
-                                      'â˜… CASH REWARD OFFERED â˜…',
+                                      '★ CASH REWARD OFFERED ★',
                                       style: TextStyle(
                                         color: Color(0xFFB45309),
                                         fontWeight: FontWeight.w900,
@@ -685,9 +733,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  rewardAmount.startsWith('â‚¹')
-                                      ? rewardAmount
-                                      : 'â‚¹$rewardAmount',
+                                  displayReward,
                                   style: const TextStyle(
                                     color: Color(0xFF78350F),
                                     fontWeight: FontWeight.w900,
@@ -698,7 +744,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ),
                                 const SizedBox(height: 2),
                                 const Text(
-                                  'Guaranteed for safe return or verified sighting â€¢ No questions asked',
+                                  'Guaranteed for safe return or verified sighting • No questions asked',
                                   style: TextStyle(
                                     color: Color(0xFF92400E),
                                     fontWeight: FontWeight.w600,
@@ -737,7 +783,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '+ Set Cash Reward (e.g. â‚¹5,000)',
+                                  '+ Set Cash Reward (e.g. \u20B95,000)',
                                   style: TextStyle(
                                     color: pAccent,
                                     fontWeight: FontWeight.w800,
@@ -750,7 +796,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                         ),
                       AppSpacing.vGapMd,
 
-                      // â”€â”€ EMERGENCY CONTACT & QR CODE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // ── EMERGENCY CONTACT & QR CODE ─────────────────────────
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -767,6 +813,18 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                     letterSpacing: 0.5,
                                   ),
                                 ),
+                                if (ownerPhone.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    ownerPhone,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: pBanner,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 2),
                                 Text(
                                   'Email: $ownerEmail',
@@ -778,7 +836,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Generated via PetConnect AI Emergency Rescue Network â€¢ Scan QR to report sighting',
+                                  'Generated via PetConnect AI Emergency Rescue Network • Scan QR to report sighting',
                                   style: TextStyle(
                                     fontSize: 7.5,
                                     color: pTextPrimary.withValues(alpha: 0.6),
@@ -813,7 +871,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
 
               const SizedBox(height: 16),
 
-              // â”€â”€ ACTION BUTTONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── ACTION BUTTONS ──────────────────────────────────────
               Container(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(
@@ -922,7 +980,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                     .CrossAxisAlignment
                                                     .center,
                                                 children: [
-                                                  // â”€â”€ TOP BANNER PILL â”€â”€
+                                                  // ── TOP BANNER PILL ──
                                                   pw.Container(
                                                     width: double.infinity,
                                                     padding:
@@ -953,7 +1011,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                   ),
                                                   pw.SizedBox(height: 14),
 
-                                                  // â”€â”€ PET NAME & BREED â”€â”€
+                                                  // ── PET NAME & BREED ──
                                                   pw.Text(
                                                     pet.name.toUpperCase(),
                                                     style: pw.TextStyle(
@@ -979,7 +1037,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                   ),
                                                   pw.SizedBox(height: 14),
 
-                                                  // â”€â”€ HERO PET PHOTO â”€â”€
+                                                  // ── HERO PET PHOTO ──
                                                   if (imgBytes != null)
                                                     pw.Container(
                                                       height: 280,
@@ -1027,7 +1085,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                     ),
                                                   pw.SizedBox(height: 16),
 
-                                                  // â”€â”€ DETAILS ROWS â”€â”€
+                                                  // ── DETAILS ROWS ──
                                                   pw.Row(
                                                     crossAxisAlignment: pw
                                                         .CrossAxisAlignment
@@ -1091,7 +1149,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                   ),
                                                   pw.SizedBox(height: 12),
 
-                                                  // â”€â”€ REWARD BOX â”€â”€
+                                                  // ── REWARD BOX ──
                                                   if (rewardAmount.isNotEmpty)
                                                     pw.Container(
                                                       width: double.infinity,
@@ -1126,7 +1184,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                             .center,
                                                         children: [
                                                           pw.Text(
-                                                            'â˜… CASH REWARD OFFERED â˜…',
+                                                            '* CASH REWARD OFFERED *',
                                                             style: pw.TextStyle(
                                                               color:
                                                                   PdfColor.fromHex(
@@ -1170,7 +1228,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                             height: 2,
                                                           ),
                                                           pw.Text(
-                                                            'Guaranteed for safe return or verified sighting â€¢ No questions asked',
+                                                            'Guaranteed for safe return or verified sighting - No questions asked',
                                                             style: pw.TextStyle(
                                                               color:
                                                                   PdfColor.fromHex(
@@ -1187,7 +1245,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                                     ),
                                                   pw.Spacer(),
 
-                                                  // â”€â”€ EMERGENCY CONTACT & QR CODE â”€â”€
+                                                  // ── EMERGENCY CONTACT & QR CODE ──
                                                   pw.Row(
                                                     mainAxisAlignment: pw
                                                         .MainAxisAlignment
@@ -1293,7 +1351,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                                           ),
                                         ],
                                         text:
-                                            'ðŸš¨ Missing Pet Poster (PDF) for ${pet.name}. Print or distribute immediately.',
+                                            'Missing Pet Poster (PDF) for ${pet.name}. Print or distribute immediately.',
                                         subject:
                                             'MISSING PET POSTER: ${pet.name}',
                                       );
@@ -1350,7 +1408,7 @@ class _LostPetPosterDialogState extends ConsumerState<LostPetPosterDialog> {
                         onPressed: () => PetQrCodeView.showQrActionSheet(
                           context,
                           qrPayload,
-                          title: 'ðŸš¨ Missing Pet Sighting Alert: ${pet.name}',
+                          title: 'Missing Pet Sighting Alert: ${pet.name}',
                         ),
                       ),
                     ),

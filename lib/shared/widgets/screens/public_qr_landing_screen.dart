@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petconnect_ai/core/config/env.dart';
+import 'package:petconnect_ai/core/providers/core_providers.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_radius.dart';
 import 'package:petconnect_ai/core/theme/tokens/app_spacing.dart';
 import 'package:petconnect_ai/core/utils/external_actions.dart';
 import 'package:petconnect_ai/router/route_paths.dart';
 
 /// Public landing screen displayed when a QR code or web link is opened inside the app.
-/// Handles:
-/// - Missing pet sighting alerts (`/missing/:id`)
-/// - Emergency clinical pet passes (`/emergency/:id`)
-/// - Adoption inquiry profiles (`/adopt/:id`)
-/// - Vaccination certificate verifications (`/verify/vaccine/:id` and `/verify/:id`)
-class PublicQrLandingScreen extends StatelessWidget {
+/// Fetches authoritative records live from Supabase RPCs instead of trusting URL query params.
+class PublicQrLandingScreen extends ConsumerStatefulWidget {
   const PublicQrLandingScreen({
     super.key,
     required this.type,
@@ -24,6 +22,117 @@ class PublicQrLandingScreen extends StatelessWidget {
   final String type;
   final String id;
   final Map<String, String> queryParams;
+
+  @override
+  ConsumerState<PublicQrLandingScreen> createState() =>
+      _PublicQrLandingScreenState();
+}
+
+class _PublicQrLandingScreenState extends ConsumerState<PublicQrLandingScreen> {
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic>? _record;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLiveRecord();
+  }
+
+  @override
+  void didUpdateWidget(covariant PublicQrLandingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.type != widget.type || oldWidget.id != widget.id) {
+      _fetchLiveRecord();
+    }
+  }
+
+  Future<void> _fetchLiveRecord() async {
+    final cleanId = widget.id.trim();
+    if (cleanId.isEmpty || !_uuidRegex.hasMatch(cleanId)) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _record = null;
+          _error = cleanId.isEmpty
+              ? 'No record ID was included in this QR code.'
+              : 'This QR link contains an invalid identifier and could not be verified.';
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    try {
+      final client = ref.read(supabaseClientProvider);
+      dynamic response;
+      switch (widget.type) {
+        case 'emergency':
+          response = await client.rpc<dynamic>(
+            'get_emergency_pet_dossier',
+            params: {'p_pet_id': cleanId},
+          );
+          break;
+        case 'missing':
+          response = await client.rpc<dynamic>(
+            'get_public_lost_pet_alert',
+            params: {'p_id': cleanId},
+          );
+          break;
+        case 'verify':
+          response = await client.rpc<dynamic>(
+            'get_public_vaccine_certificate',
+            params: {'p_vaccine_id': cleanId},
+          );
+          break;
+        case 'adopt':
+          response = await client
+              .from('adoption_listings')
+              .select(
+                'id, name, species, breed, age, gender, location, description, image_url, contact_phone, is_vaccinated, status',
+              )
+              .eq('id', cleanId)
+              .maybeSingle();
+          break;
+        default:
+          throw Exception('Unsupported QR destination type.');
+      }
+
+      if (!mounted) return;
+      final Object? liveData = response;
+      if (liveData is Map) {
+        setState(() {
+          _record = Map<String, dynamic>.from(liveData);
+          _loading = false;
+          _error = null;
+        });
+      } else {
+        setState(() {
+          _record = null;
+          _loading = false;
+          _error = 'No matching record was found in the PetConnect registry.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _record = null;
+        _loading = false;
+        _error =
+            'Unable to verify this QR pass right now. Check your connection and retry.';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +158,11 @@ class PublicQrLandingScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loading ? null : _fetchLiveRecord,
+          ),
+          IconButton(
             tooltip: 'Share QR Link',
             icon: const Icon(Icons.share_rounded),
             onPressed: () => _shareCurrentAlert(context),
@@ -66,7 +180,12 @@ class PublicQrLandingScreen extends StatelessWidget {
                 children: [
                   _buildHeaderBanner(context),
                   AppSpacing.vGapMd,
-                  _buildMainCard(context, isDark),
+                  if (_loading)
+                    _buildLoadingCard(isDark)
+                  else if (_error != null || _record == null)
+                    _buildErrorCard(context, isDark)
+                  else
+                    _buildMainCard(context, isDark, _record!),
                   AppSpacing.vGapMd,
                   _buildActionButtons(context),
                   AppSpacing.vGapLg,
@@ -82,28 +201,30 @@ class PublicQrLandingScreen extends StatelessWidget {
   }
 
   String get _appBarTitle {
-    switch (type) {
+    switch (widget.type) {
       case 'missing':
-        return 'ðŸš¨ Missing Pet Alert';
+        return 'Missing Pet Alert';
       case 'emergency':
-        return 'ðŸ›¡ï¸ Emergency Pass';
+        return 'Emergency Pass';
       case 'adopt':
-        return 'ðŸ¾ Adoption Profile';
+        return 'Adoption Profile';
       case 'verify':
-        return 'ðŸ’‰ Immunization Verification';
+        return 'Immunization Verification';
       default:
         return 'PetConnect QR Verification';
     }
   }
 
   Widget _buildHeaderBanner(BuildContext context) {
+    final isLostActive =
+        widget.type == 'emergency' && (_record?['is_lost'] == true);
     Color bannerBg;
     Color bannerFg;
     IconData icon;
     String badgeText;
     String subtitle;
 
-    switch (type) {
+    switch (widget.type) {
       case 'missing':
         bannerBg = const Color(0xFF9E3A1C);
         bannerFg = Colors.white;
@@ -113,27 +234,41 @@ class PublicQrLandingScreen extends StatelessWidget {
             'If spotted or found, please notify the caregiver immediately.';
         break;
       case 'emergency':
-        bannerBg = const Color(0xFF92400E);
+        bannerBg = isLostActive
+            ? const Color(0xFF9E3A1C)
+            : const Color(0xFF92400E);
         bannerFg = Colors.white;
-        icon = Icons.emergency_rounded;
-        badgeText = 'OFFICIAL PET EMERGENCY PASS';
-        subtitle = 'Critical medical info & guardian emergency contact.';
+        icon = isLostActive
+            ? Icons.warning_amber_rounded
+            : Icons.emergency_rounded;
+        badgeText = isLostActive
+            ? 'LOST MODE ACTIVE — URGENT'
+            : 'VERIFIED PET EMERGENCY PASS';
+        subtitle = isLostActive
+            ? 'This pet is reported lost. Guardian contact is enabled below.'
+            : 'Medical summary pulled live from the PetConnect registry.';
         break;
       case 'adopt':
         bannerBg = const Color(0xFF0F4C3A);
         bannerFg = Colors.white;
         icon = Icons.volunteer_activism_rounded;
         badgeText = 'PET ADOPTION INITIATIVE';
-        subtitle = 'Ready for a loving forever home.';
+        subtitle = 'Live listing from the PetConnect adoption directory.';
         break;
       case 'verify':
       default:
-        bannerBg = const Color(0xFF785312);
+        final verified = _record != null && _error == null;
+        bannerBg = verified ? const Color(0xFF0F4C3A) : const Color(0xFF785312);
         bannerFg = Colors.white;
-        icon = Icons.info_outline_rounded;
-        badgeText = 'UNVERIFIED QR LINK PREVIEW';
-        subtitle =
-            'Verify authenticity against PetConnect Registry before relying on these details.';
+        icon = verified
+            ? Icons.verified_user_rounded
+            : Icons.info_outline_rounded;
+        badgeText = verified
+            ? 'REGISTRY-VERIFIED CERTIFICATE'
+            : 'VACCINATION VERIFICATION';
+        subtitle = verified
+            ? 'Confirmed directly against the authoritative PetConnect database.'
+            : 'Checking record authenticity against the PetConnect registry.';
         break;
     }
 
@@ -190,23 +325,131 @@ class PublicQrLandingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMainCard(BuildContext context, bool isDark) {
-    final petName = queryParams['name'] ?? queryParams['pet'] ?? 'Companion';
-    final species = queryParams['species'] ?? 'Pet';
-    final breed = queryParams['breed'] ?? 'Registered Breed';
+  Widget _buildLoadingCard(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+      ),
+      child: const Column(
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 14),
+          Text('Verifying record with PetConnect registry...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorCard(BuildContext context, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C2420) : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            size: 36,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          AppSpacing.vGapSm,
+          Text(
+            _error ?? 'Record unavailable.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14),
+          ),
+          AppSpacing.vGapMd,
+          FilledButton.icon(
+            onPressed: _fetchLiveRecord,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Retry Verification'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatRewardDisplay(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('\u20B9') ||
+        trimmed.toUpperCase().startsWith('RS') ||
+        trimmed.toUpperCase().startsWith('INR')) {
+      return trimmed;
+    }
+    return '\u20B9$trimmed';
+  }
+
+  String get _resolvedPhone {
+    final rec = _record;
+    if (rec == null) return '';
+    switch (widget.type) {
+      case 'emergency':
+        if (rec['phone_shared'] == true && rec['owner_phone'] != null) {
+          return rec['owner_phone'].toString().trim();
+        }
+        return '';
+      case 'missing':
+      case 'adopt':
+        return (rec['contact_phone'] ?? '').toString().trim();
+      default:
+        return '';
+    }
+  }
+
+  String get _resolvedPetName {
+    final rec = _record;
+    if (rec == null) return 'Companion';
+    return (rec['pet_name'] ?? rec['name'] ?? 'Companion').toString();
+  }
+
+  Widget _buildMainCard(
+    BuildContext context,
+    bool isDark,
+    Map<String, dynamic> rec,
+  ) {
+    final petName = _resolvedPetName;
+    final species = (rec['pet_species'] ?? rec['species'] ?? 'Pet').toString();
+    final breed = (rec['pet_breed'] ?? rec['breed'] ?? 'Not specified')
+        .toString();
     final location =
-        queryParams['location'] ?? queryParams['loc'] ?? 'Reported Area';
-    final ownerName = queryParams['owner'] ?? 'Registered Guardian';
-    final phone = queryParams['phone'] ?? '';
-    final reward = queryParams['reward'] ?? '';
-    final microchip = queryParams['microchip'] ?? '';
-    final health = queryParams['health'] ?? '';
-    final vaxName = queryParams['vax'] ?? '';
-    final adminDate = queryParams['admin'] ?? '';
-    final nextDue = queryParams['next'] ?? '';
-    final batch = queryParams['batch'] ?? '';
-    final doctor = queryParams['doc'] ?? '';
-    final imgUrl = queryParams['img'] ?? '';
+        (rec['last_seen_location'] ??
+                rec['owner_city'] ??
+                rec['location'] ??
+                'Not specified')
+            .toString();
+    final ownerName = (rec['owner_name'] ?? 'Registered Guardian').toString();
+    final phone = _resolvedPhone;
+    final reward = _formatRewardDisplay(
+      (rec['reward_amount'] ?? '').toString(),
+    );
+    final microchip = (rec['microchip_id'] ?? '').toString();
+    final health = (rec['health_status'] ?? '').toString();
+    final allergies =
+        (rec['allergies'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final vaxName = (rec['vaccine_name'] ?? '').toString();
+    final adminDate = (rec['administered_date'] ?? '')
+        .toString()
+        .split('T')
+        .first;
+    final nextDue = (rec['next_due_date'] ?? '').toString().split('T').first;
+    final batch = (rec['batch_number'] ?? '').toString();
+    final doctor = (rec['administered_by'] ?? rec['clinic_name'] ?? '')
+        .toString();
+    final digest = (rec['verification_hash'] ?? '').toString();
+    final description = (rec['description'] ?? '').toString();
+    final age = (rec['age'] ?? '').toString();
+    final imgUrl = (rec['pet_image_url'] ?? rec['image_url'] ?? '').toString();
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -225,7 +468,6 @@ class PublicQrLandingScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Pet Header Row
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -263,17 +505,17 @@ class PublicQrLandingScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$species â€¢ $breed',
+                      '$species \u2022 $breed',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: isDark ? Colors.white70 : Colors.black54,
                       ),
                     ),
-                    if (id.isNotEmpty) ...[
+                    if (widget.id.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'ID: ${id.length > 12 ? id.substring(0, 12) : id}',
+                        'ID: ${widget.id.length > 12 ? widget.id.substring(0, 12) : widget.id}',
                         style: const TextStyle(
                           fontSize: 10,
                           fontFamily: 'monospace',
@@ -287,7 +529,6 @@ class PublicQrLandingScreen extends StatelessWidget {
             ],
           ),
 
-          // Reward Banner if present
           if (reward.isNotEmpty) ...[
             AppSpacing.vGapMd,
             Container(
@@ -308,7 +549,7 @@ class PublicQrLandingScreen extends StatelessWidget {
                   AppSpacing.hGapSm,
                   Expanded(
                     child: Text(
-                      'GUARANTEED REWARD: ${reward.startsWith('â‚¹') ? reward : 'â‚¹$reward'}',
+                      'GUARANTEED REWARD: $reward',
                       style: const TextStyle(
                         color: Color(0xFF78350F),
                         fontWeight: FontWeight.w900,
@@ -325,8 +566,7 @@ class PublicQrLandingScreen extends StatelessWidget {
           const Divider(),
           AppSpacing.vGapSm,
 
-          // Key Attributes
-          if (type == 'missing') ...[
+          if (widget.type == 'missing') ...[
             _buildDataRow(
               context,
               'Last Seen Location',
@@ -346,7 +586,14 @@ class PublicQrLandingScreen extends StatelessWidget {
                 phone,
                 Icons.phone_outlined,
               ),
-          ] else if (type == 'emergency') ...[
+            if (description.isNotEmpty)
+              _buildDataRow(
+                context,
+                'Details',
+                description,
+                Icons.notes_outlined,
+              ),
+          ] else if (widget.type == 'emergency') ...[
             if (microchip.isNotEmpty)
               _buildDataRow(context, 'Microchip ID', microchip, Icons.memory),
             if (health.isNotEmpty)
@@ -356,21 +603,45 @@ class PublicQrLandingScreen extends StatelessWidget {
                 health,
                 Icons.favorite_outline,
               ),
+            if (allergies.isNotEmpty)
+              _buildDataRow(
+                context,
+                'Allergies',
+                allergies.join(', '),
+                Icons.warning_amber_rounded,
+              ),
+            _buildDataRow(
+              context,
+              'Registered City',
+              location,
+              Icons.location_on_outlined,
+            ),
             _buildDataRow(
               context,
               'Emergency Contact',
-              '$ownerName ($phone)',
+              phone.isNotEmpty
+                  ? '$ownerName ($phone)'
+                  : '$ownerName (Phone hidden for privacy)',
               Icons.contact_phone_outlined,
             ),
-          ] else if (type == 'adopt') ...[
-            _buildDataRow(context, 'Inquiry Pet', petName, Icons.pets),
+          ] else if (widget.type == 'adopt') ...[
+            if (age.isNotEmpty)
+              _buildDataRow(context, 'Age', age, Icons.cake_outlined),
             _buildDataRow(
               context,
-              'Shelter / Rescue',
-              ownerName,
-              Icons.home_outlined,
+              'Location',
+              location,
+              Icons.location_on_outlined,
             ),
-          ] else if (type == 'verify') ...[
+            _buildDataRow(
+              context,
+              'Vaccination',
+              rec['is_vaccinated'] == true ? 'Vaccinated' : 'Not yet confirmed',
+              Icons.vaccines_outlined,
+            ),
+            if (description.isNotEmpty)
+              _buildDataRow(context, 'Story', description, Icons.pets_outlined),
+          ] else if (widget.type == 'verify') ...[
             if (vaxName.isNotEmpty)
               _buildDataRow(
                 context,
@@ -378,6 +649,8 @@ class PublicQrLandingScreen extends StatelessWidget {
                 vaxName,
                 Icons.medication_outlined,
               ),
+            if (microchip.isNotEmpty)
+              _buildDataRow(context, 'Microchip ID', microchip, Icons.memory),
             if (adminDate.isNotEmpty)
               _buildDataRow(
                 context,
@@ -402,9 +675,16 @@ class PublicQrLandingScreen extends StatelessWidget {
             if (doctor.isNotEmpty)
               _buildDataRow(
                 context,
-                'Veterinarian',
+                'Veterinarian / Clinic',
                 doctor,
                 Icons.medical_services_outlined,
+              ),
+            if (digest.isNotEmpty)
+              _buildDataRow(
+                context,
+                'SHA-256 Digest',
+                digest.length > 24 ? '${digest.substring(0, 24)}...' : digest,
+                Icons.lock_outline_rounded,
               ),
           ],
         ],
@@ -458,8 +738,8 @@ class PublicQrLandingScreen extends StatelessWidget {
   }
 
   Widget _buildActionButtons(BuildContext context) {
-    final phone = queryParams['phone'] ?? '';
-    final petName = queryParams['name'] ?? queryParams['pet'] ?? 'Pet';
+    final phone = _resolvedPhone;
+    final petName = _resolvedPetName;
 
     return Column(
       children: [
@@ -489,12 +769,13 @@ class PublicQrLandingScreen extends StatelessWidget {
                   icon: const Icon(Icons.chat_rounded, size: 18),
                   label: const Text('WhatsApp'),
                   onPressed: () {
-                    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                    final waDigits = digits.length == 10 ? '91$digits' : digits;
                     final msg = Uri.encodeComponent(
                       'Hi, I am contacting you regarding $petName on PetConnect AI!',
                     );
                     ExternalActions.openUrl(
-                      'https://wa.me/$cleanPhone?text=$msg',
+                      'https://wa.me/$waDigits?text=$msg',
                     );
                   },
                 ),
@@ -511,7 +792,7 @@ class PublicQrLandingScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.open_in_browser_rounded, size: 18),
             label: const Text('Open Web Portal Page'),
-            onPressed: () => _openExternalWebPortal(),
+            onPressed: _openExternalWebPortal,
           ),
         ),
       ],
@@ -522,7 +803,7 @@ class PublicQrLandingScreen extends StatelessWidget {
     return Column(
       children: [
         Text(
-          'Protected by PetConnect AI â€¢ Cryptographic Animal Health Network',
+          'Protected by PetConnect AI \u2022 Cryptographic Animal Health Network',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
@@ -531,7 +812,7 @@ class PublicQrLandingScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Destination: ${Env.webBaseUrl}/$type/$id',
+          'Destination: ${Env.webBaseUrl}/${widget.type}/${widget.id}',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
@@ -546,21 +827,21 @@ class PublicQrLandingScreen extends StatelessWidget {
   void _shareCurrentAlert(BuildContext context) {
     HapticFeedback.lightImpact();
     final url = _buildFullWebUrl();
-    final petName = queryParams['name'] ?? queryParams['pet'] ?? 'Companion';
+    final petName = _resolvedPetName;
     ExternalActions.shareText(
-      'ðŸš¨ PetConnect AI $type notice for $petName:\n$url',
+      'PetConnect AI ${widget.type} notice for $petName:\n$url',
       subject: 'PetConnect AI Notice: $petName',
     );
   }
 
   void _openExternalWebPortal() {
-    final url = _buildFullWebUrl();
-    ExternalActions.openUrl(url);
+    ExternalActions.openUrl(_buildFullWebUrl());
   }
 
   String _buildFullWebUrl() {
-    return Uri.parse('${Env.webBaseUrl}/$type/$id')
-        .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null)
-        .toString();
+    if (widget.type == 'verify') {
+      return '${Env.webBaseUrl}/verify/vaccine/${Uri.encodeComponent(widget.id)}';
+    }
+    return '${Env.webBaseUrl}/${widget.type}/${Uri.encodeComponent(widget.id)}';
   }
 }

@@ -107,7 +107,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // â”€â”€ Search & Filter Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Search & Filter Input ────────────────────────────
               AppTextField(
                 controller: _searchController,
                 hintText: 'Filter log by action type, resource, or severity...',
@@ -117,7 +117,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
 
               AppSpacing.vGapLg,
 
-              // â”€â”€ Audit Log Roster List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+              // ── Audit Log Roster List ────────────────────────────
               Text(
                 'Event Timeline Logs (${filtered.length} entries)',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -256,7 +256,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
                       const SizedBox(height: 2),
                     ],
                     Text(
-                      '$dateStr â€¢ $timestamp',
+                      '$dateStr • $timestamp',
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant.withValues(
                           alpha: 0.7,

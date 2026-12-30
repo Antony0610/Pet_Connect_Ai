@@ -55,7 +55,7 @@ function resolveRouteFromLocation(): AppRoute {
   if (firstSegment === 'emergency' || firstSegment === 'passport') return 'emergency';
   if (firstSegment === 'missing') return 'missing';
   if (firstSegment === 'adopt') return 'adopt';
-  if (firstSegment === 'verify') return 'verify';
+  if (firstSegment === 'verify' || firstSegment === 'verify.html') return 'verify';
   if (firstSegment === 'reset-password') return 'reset-password';
   return 'not-found';
 }

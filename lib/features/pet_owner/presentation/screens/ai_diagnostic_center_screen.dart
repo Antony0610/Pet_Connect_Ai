@@ -54,7 +54,7 @@ class _AiDiagnosticCenterScreenState
     'Excessive Thirst / Urination',
   ];
 
-  final List<String> _durations = const ['< 24 Hours', '1â€“3 Days', '1+ Week'];
+  final List<String> _durations = const ['< 24 Hours', '1–3 Days', '1+ Week'];
 
   @override
   void dispose() {
@@ -139,7 +139,7 @@ class _AiDiagnosticCenterScreenState
         _liveResult = parsed;
       });
     } else {
-      // Honest degraded state â€” never fabricate diagnostic certainty when AI fails
+      // Honest degraded state — never fabricate diagnostic certainty when AI fails
       setState(() {
         _isAnalyzing = false;
         _liveResult = null;
@@ -228,8 +228,8 @@ class _AiDiagnosticCenterScreenState
           'DO NOT administer human pain medications (Paracetamol, Ibuprofen, Aspirin) as they cause fatal organ toxicity in pets.';
       final rawContra = map['contraindications'];
       if (rawContra is List && rawContra.isNotEmpty) {
-        contra = rawContra.map((e) => e.toString()).join('\nâ€¢ ');
-        contra = 'â€¢ $contra';
+        contra = rawContra.map((e) => e.toString()).join('\n• ');
+        contra = '• $contra';
       } else if (rawContra is String && rawContra.isNotEmpty) {
         contra = rawContra;
       }
@@ -332,7 +332,7 @@ class _AiDiagnosticCenterScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // â”€â”€ Patient Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Patient Selector ──────────────────────────────────
                 Text(
                   'Active Patient Profile',
                   style: TextStyle(
@@ -392,7 +392,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Multi-Symptom Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Multi-Symptom Selector ────────────────────────────
                 Text(
                   'Select Observed Symptoms (${_selectedSymptoms.length} selected)',
                   style: TextStyle(
@@ -455,7 +455,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Symptom Duration Selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Symptom Duration Selector ─────────────────────────
                 Text(
                   'Symptom Duration',
                   style: TextStyle(
@@ -520,7 +520,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Owner Observations Text Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Owner Observations Text Field ─────────────────────
                 TextField(
                   controller: _notesController,
                   maxLines: 2,
@@ -549,7 +549,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapLg,
 
-                // â”€â”€ Run AI Diagnostic Button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Run AI Diagnostic Button ──────────────────────────
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -587,7 +587,7 @@ class _AiDiagnosticCenterScreenState
                 ),
                 AppSpacing.vGapXl,
 
-                // â”€â”€ Live Assessment Result Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Live Assessment Result Dashboard ──────────────────
                 if (_liveResult != null) ...[
                   _buildDiagnosticResultCard(
                     context,
@@ -597,7 +597,7 @@ class _AiDiagnosticCenterScreenState
                   AppSpacing.vGapXl,
                 ],
 
-                // â”€â”€ Veterinary Escalation Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // ── Veterinary Escalation Banner ───────────────────────
                 AppCard(
                   backgroundColor: isDark
                       ? scheme.primaryContainer.withValues(alpha: 0.25)
@@ -643,7 +643,7 @@ class _AiDiagnosticCenterScreenState
                             : () {
                                 final shareText =
                                     '''
-ðŸ©º PetConnect AI Clinical Assessment
+PetConnect AI Clinical Assessment
 Patient: $petName
 Symptoms: ${_selectedSymptoms.join(", ")}
 Duration: $_selectedDuration
@@ -707,7 +707,7 @@ ${_liveResult!.summary}
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // â”€â”€ Header Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Header Banner ──────────────────────────────────
           Row(
             children: [
               Container(
@@ -775,7 +775,7 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapLg,
 
-          // â”€â”€ Differential Breakdown Bars â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Differential Breakdown Bars ─────────────────────
           Text(
             'DIFFERENTIAL PROBABILITY SPECTRUM',
             style: TextStyle(
@@ -798,7 +798,7 @@ ${_liveResult!.summary}
           ],
           AppSpacing.vGapLg,
 
-          // â”€â”€ Clinical Synthesis â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Clinical Synthesis ──────────────────────────────
           Text(
             'CLINICAL SYNTHESIS & FINDINGS',
             style: TextStyle(
@@ -834,7 +834,7 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapLg,
 
-          // â”€â”€ Actionable Home Care â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Actionable Home Care ─────────────────────────────
           Text(
             'RECOMMENDED HOME CARE & FIRST AID',
             style: TextStyle(
@@ -883,7 +883,7 @@ ${_liveResult!.summary}
           ],
           AppSpacing.vGapLg,
 
-          // â”€â”€ Contraindication Safety Warning â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Contraindication Safety Warning ──────────────────
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -918,7 +918,7 @@ ${_liveResult!.summary}
           ),
           AppSpacing.vGapLg,
 
-          // â”€â”€ Action Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          // ── Action Buttons ──────────────────────────────────
           Row(
             children: [
               Expanded(

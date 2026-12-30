@@ -176,7 +176,19 @@ class StorageRemoteDataSourceImpl implements StorageRemoteDataSource {
   @override
   Future<void> deleteGalleryRecord(String mediaId) async {
     try {
-      await _client.from('pet_gallery_media').delete().eq('id', mediaId);
+      final deleted = await _client
+          .from('pet_gallery_media')
+          .delete()
+          .eq('id', mediaId)
+          .select('id');
+      if ((deleted as List).isEmpty) {
+        throw const ServerException(
+          'Media item could not be deleted (missing permission or already removed).',
+          statusCode: 403,
+        );
+      }
+    } on AppException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw ServerException(
         e.message,

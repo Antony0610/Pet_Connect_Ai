@@ -15,12 +15,21 @@ class CommunityRepositoryImpl implements CommunityRepository {
   final Map<String, List<CommunityPost>> _cachedRemotePosts = {};
   final Map<String, DateTime> _cacheTimestamps = {};
 
-  List<CommunityPost> _mergePosts(List<CommunityPost> remotePosts, String? category) {
+  static const _commentSelect =
+      '*, profiles(full_name, avatar_url, email, role)';
+
+  List<CommunityPost> _mergePosts(
+    List<CommunityPost> remotePosts,
+    String? category,
+  ) {
     final allPosts = <CommunityPost>[];
     final seenIds = <String>{};
 
     for (final post in _localPosts) {
-      if (category == null || category == 'All' || category == 'All Topics' || post.category == category) {
+      if (category == null ||
+          category == 'All' ||
+          category == 'All Topics' ||
+          post.category == category) {
         allPosts.add(post);
         seenIds.add(post.id);
       }
@@ -46,7 +55,6 @@ class CommunityRepositoryImpl implements CommunityRepository {
     final cached = _cachedRemotePosts[cacheKey];
     final lastTime = _cacheTimestamps[cacheKey];
 
-    // If cache is fresh (< 2 minutes old) and caller didn't request refresh, reuse.
     if (!forceRefresh &&
         cached != null &&
         lastTime != null &&
@@ -70,7 +78,9 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
       final remotePosts = (data as List<dynamic>)
           .whereType<Map<dynamic, dynamic>>()
-          .map((json) => CommunityPost.fromJson(Map<String, dynamic>.from(json)))
+          .map(
+            (json) => CommunityPost.fromJson(Map<String, dynamic>.from(json)),
+          )
           .where((p) => p.id.isNotEmpty)
           .toList();
 
@@ -133,47 +143,71 @@ class CommunityRepositoryImpl implements CommunityRepository {
   }
 
   @override
-  ResultFuture<void> likePost(String postId) async {
+  ResultFuture<({bool liked, int likesCount})> togglePostLike(
+    String postId,
+  ) async {
     try {
-      await _supabase.rpc<void>('increment_post_likes', params: {'post_id': postId});
+      final raw = await _supabase.rpc<dynamic>(
+        'toggle_post_like',
+        params: {'p_post_id': postId},
+      );
+      final map = raw is Map<dynamic, dynamic>
+          ? Map<String, dynamic>.from(raw)
+          : <String, dynamic>{};
+      final liked = map['liked'] == true;
+      final likesCount = (map['likes_count'] as num?)?.toInt() ?? 0;
+      _cachedRemotePosts.clear();
+      _cacheTimestamps.clear();
 
-      // Best-effort notification to post creator
-      try {
-        final postData = await _supabase
-            .from('community_posts')
-            .select('user_id, title')
-            .eq('id', postId)
-            .maybeSingle();
+      if (liked) {
+        try {
+          final postData = await _supabase
+              .from('community_posts')
+              .select('user_id, title')
+              .eq('id', postId)
+              .maybeSingle();
 
-        final currentUserId = _supabase.auth.currentUser?.id;
-        final authUser = _supabase.auth.currentUser;
-        final currentUserName = ((authUser?.userMetadata?['full_name'] as String?)?.trim().isNotEmpty == true)
-            ? authUser!.userMetadata!['full_name'] as String
-            : ((authUser?.email?.isNotEmpty == true)
-                ? '@${authUser!.email!.split('@').first}'
-                : 'Pet Companion');
+          final authUser = _supabase.auth.currentUser;
+          final currentUserName =
+              ((authUser?.userMetadata?['full_name'] as String?)
+                      ?.trim()
+                      .isNotEmpty ==
+                  true)
+              ? authUser!.userMetadata!['full_name'] as String
+              : ((authUser?.email?.isNotEmpty == true)
+                    ? '@${authUser!.email!.split('@').first}'
+                    : 'Pet Companion');
 
-        if (postData != null) {
-          final postOwnerId = postData['user_id'] as String?;
-          final postTitle = postData['title'] as String? ?? 'your post';
+          if (postData != null) {
+            final postOwnerId = postData['user_id'] as String?;
+            final postTitle = postData['title'] as String? ?? 'your post';
 
-          if (postOwnerId != null && postOwnerId.isNotEmpty && postOwnerId != currentUserId) {
-            await _supabase.from('user_notifications').insert({
-              'user_id': postOwnerId,
-              'title': 'New Like on your post! ❤️',
-              'body': '$currentUserName loved your post "$postTitle"',
-              'notification_type': 'community_like',
-              'is_read': false,
-              'payload': {'post_id': postId},
-            });
+            if (postOwnerId != null &&
+                postOwnerId.isNotEmpty &&
+                postOwnerId != authUser?.id) {
+              await _supabase.from('user_notifications').insert({
+                'user_id': postOwnerId,
+                'title': 'New Like on your post!',
+                'body': '$currentUserName liked your post "$postTitle"',
+                'notification_type': 'community_like',
+                'is_read': false,
+                'payload': {'post_id': postId},
+              });
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
 
-      return const Right(null);
+      return Right((liked: liked, likesCount: likesCount));
     } catch (e) {
-      return Left(ServerFailure('Failed to like post: $e'));
+      return Left(ServerFailure('Failed to update post like: $e'));
     }
+  }
+
+  @override
+  ResultFuture<void> likePost(String postId) async {
+    final res = await togglePostLike(postId);
+    return res.fold(Left.new, (_) => const Right(null));
   }
 
   @override
@@ -186,7 +220,7 @@ class CommunityRepositoryImpl implements CommunityRepository {
     List<String> tags = const [],
   }) async {
     try {
-      final data = await _supabase
+      final rows = await _supabase
           .from('community_posts')
           .update({
             'title': title,
@@ -196,9 +230,16 @@ class CommunityRepositoryImpl implements CommunityRepository {
             'tags': tags,
           })
           .eq('id', postId)
-          .select('*')
-          .single();
-      final remote = CommunityPost.fromJson(data);
+          .select('*, profiles:user_id(full_name, avatar_url)');
+      final list = rows as List<dynamic>;
+      if (list.isEmpty) {
+        return const Left(
+          AuthFailure('You do not have permission to edit this post.'),
+        );
+      }
+      final remote = CommunityPost.fromJson(
+        Map<String, dynamic>.from(list.first as Map<dynamic, dynamic>),
+      );
       _cachedRemotePosts.clear();
       _cacheTimestamps.clear();
       return Right(remote);
@@ -210,7 +251,16 @@ class CommunityRepositoryImpl implements CommunityRepository {
   @override
   ResultFuture<void> deletePost(String postId) async {
     try {
-      await _supabase.from('community_posts').delete().eq('id', postId);
+      final rows = await _supabase
+          .from('community_posts')
+          .delete()
+          .eq('id', postId)
+          .select('id');
+      if ((rows as List<dynamic>).isEmpty) {
+        return const Left(
+          AuthFailure('You do not have permission to delete this post.'),
+        );
+      }
       _localPosts.removeWhere((p) => p.id == postId);
       _cachedRemotePosts.clear();
       _cacheTimestamps.clear();
@@ -223,16 +273,23 @@ class CommunityRepositoryImpl implements CommunityRepository {
   final Map<String, List<CommunityPostComment>> _localCommentsByPost = {};
 
   @override
-  ResultFuture<List<CommunityPostComment>> getPostComments(String postId) async {
+  ResultFuture<List<CommunityPostComment>> getPostComments(
+    String postId,
+  ) async {
     try {
       final data = await _supabase
           .from('community_post_comments')
-          .select('*, profiles(full_name, avatar_url, email)')
+          .select(_commentSelect)
           .eq('post_id', postId)
           .order('created_at', ascending: true);
 
       final comments = (data as List<dynamic>)
-          .map((json) => CommunityPostComment.fromJson(json as Map<String, dynamic>))
+          .whereType<Map<dynamic, dynamic>>()
+          .map(
+            (json) => CommunityPostComment.fromJson(
+              Map<String, dynamic>.from(json),
+            ),
+          )
           .toList();
 
       final topLevel = <CommunityPostComment>[];
@@ -247,9 +304,19 @@ class CommunityRepositoryImpl implements CommunityRepository {
       }
 
       final resolved = topLevel.map((parent) {
-        final replies = repliesByParent[parent.id] ?? const <CommunityPostComment>[];
+        final replies =
+            repliesByParent[parent.id] ?? const <CommunityPostComment>[];
         return parent.copyWith(replies: replies);
       }).toList();
+
+      // Float verified veterinarian answers above unhidden peer comments while preserving time order.
+      resolved.sort((a, b) {
+        if (a.isHidden != b.isHidden) return a.isHidden ? 1 : -1;
+        if (a.isVerifiedVet != b.isVerifiedVet) {
+          return a.isVerifiedVet ? -1 : 1;
+        }
+        return a.createdAt.compareTo(b.createdAt);
+      });
 
       _localCommentsByPost[postId] = resolved;
       return Right(resolved);
@@ -278,21 +345,23 @@ class CommunityRepositoryImpl implements CommunityRepository {
         'post_id': postId,
         'user_id': safeUserId,
         'content': content,
-        if (parentCommentId != null && parentCommentId.isNotEmpty) 'parent_comment_id': parentCommentId,
+        if (parentCommentId != null && parentCommentId.isNotEmpty)
+          'parent_comment_id': parentCommentId,
         'likes_count': 0,
       };
 
       final data = await _supabase
           .from('community_post_comments')
           .insert(payload)
-          .select('*, profiles(full_name, avatar_url, email)')
+          .select(_commentSelect)
           .single();
 
       final remoteComment = CommunityPostComment.fromJson(data);
 
-      // Best-effort notifications to post creator & parent commenter
       try {
-        final authorName = authUser.userMetadata?['full_name'] as String? ?? 'Community Member';
+        final authorName =
+            authUser.userMetadata?['full_name'] as String? ??
+            'Community Member';
 
         if (parentCommentId != null && parentCommentId.isNotEmpty) {
           try {
@@ -304,10 +373,12 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
             if (parentComment != null) {
               final parentOwnerId = parentComment['user_id'] as String?;
-              if (parentOwnerId != null && parentOwnerId.isNotEmpty && parentOwnerId != safeUserId) {
+              if (parentOwnerId != null &&
+                  parentOwnerId.isNotEmpty &&
+                  parentOwnerId != safeUserId) {
                 await _supabase.from('user_notifications').insert({
                   'user_id': parentOwnerId,
-                  'title': 'New Reply to your comment! 💬',
+                  'title': 'New Reply to your comment',
                   'body': '$authorName replied: "$content"',
                   'notification_type': 'comment_reply',
                   'is_read': false,
@@ -333,10 +404,12 @@ class CommunityRepositoryImpl implements CommunityRepository {
           final postOwnerId = postData['user_id'] as String?;
           final postTitle = postData['title'] as String? ?? 'your post';
 
-          if (postOwnerId != null && postOwnerId.isNotEmpty && postOwnerId != safeUserId) {
+          if (postOwnerId != null &&
+              postOwnerId.isNotEmpty &&
+              postOwnerId != safeUserId) {
             await _supabase.from('user_notifications').insert({
               'user_id': postOwnerId,
-              'title': 'New Comment on your post! 💬',
+              'title': 'New Comment on your post',
               'body': '$authorName commented on "$postTitle": "$content"',
               'notification_type': 'community_comment',
               'is_read': false,
@@ -357,42 +430,70 @@ class CommunityRepositoryImpl implements CommunityRepository {
   }
 
   @override
+  ResultFuture<CommunityPostComment> editComment({
+    required String commentId,
+    required String content,
+  }) async {
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) {
+      return const Left(ValidationFailure('Comment cannot be empty.'));
+    }
+    try {
+      final rows = await _supabase
+          .from('community_post_comments')
+          .update({'content': trimmed, 'is_edited': true})
+          .eq('id', commentId)
+          .select(_commentSelect);
+      final list = rows as List<dynamic>;
+      if (list.isEmpty) {
+        return const Left(
+          AuthFailure('Only the comment author can edit this comment.'),
+        );
+      }
+      return Right(
+        CommunityPostComment.fromJson(
+          Map<String, dynamic>.from(list.first as Map<dynamic, dynamic>),
+        ),
+      );
+    } catch (e) {
+      return Left(ServerFailure('Failed to edit comment: $e'));
+    }
+  }
+
+  @override
+  ResultFuture<CommunityPostComment> setCommentHidden({
+    required String commentId,
+    required bool isHidden,
+  }) async {
+    try {
+      final rows = await _supabase
+          .from('community_post_comments')
+          .update({'is_hidden': isHidden})
+          .eq('id', commentId)
+          .select(_commentSelect);
+      final list = rows as List<dynamic>;
+      if (list.isEmpty) {
+        return const Left(
+          AuthFailure('Only the post author or an admin can hide comments.'),
+        );
+      }
+      return Right(
+        CommunityPostComment.fromJson(
+          Map<String, dynamic>.from(list.first as Map<dynamic, dynamic>),
+        ),
+      );
+    } catch (e) {
+      return Left(ServerFailure('Failed to update comment visibility: $e'));
+    }
+  }
+
+  @override
   ResultFuture<void> likeComment(String commentId) async {
     try {
-      final current = await _supabase
-          .from('community_post_comments')
-          .select('user_id, post_id, content, likes_count')
-          .eq('id', commentId)
-          .single();
-      final count = (current['likes_count'] as num?)?.toInt() ?? 0;
-      await _supabase
-          .from('community_post_comments')
-          .update({'likes_count': count + 1})
-          .eq('id', commentId);
-
-      // Best-effort notification to comment creator
-      try {
-        final commentOwnerId = current['user_id'] as String?;
-        final postId = current['post_id'] as String?;
-        final commentSnippet = current['content'] as String? ?? 'your comment';
-        final authUser = _supabase.auth.currentUser;
-        final currentUserName = authUser?.userMetadata?['full_name'] as String? ?? 'Community Member';
-
-        if (commentOwnerId != null && authUser != null && commentOwnerId != authUser.id) {
-          await _supabase.from('user_notifications').insert({
-            'user_id': commentOwnerId,
-            'title': 'Someone liked your comment! ❤️',
-            'body': '$currentUserName loved your comment "$commentSnippet"',
-            'notification_type': 'comment_like',
-            'is_read': false,
-            'payload': {
-              'post_id': postId,
-              'comment_id': commentId,
-              'action_type': 'comment_like',
-            },
-          });
-        }
-      } catch (_) {}
+      await _supabase.rpc<dynamic>(
+        'increment_comment_likes',
+        params: {'p_comment_id': commentId},
+      );
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure('Failed to like comment: $e'));
@@ -402,7 +503,18 @@ class CommunityRepositoryImpl implements CommunityRepository {
   @override
   ResultFuture<void> deleteComment(String commentId) async {
     try {
-      await _supabase.from('community_post_comments').delete().eq('id', commentId);
+      final rows = await _supabase
+          .from('community_post_comments')
+          .delete()
+          .eq('id', commentId)
+          .select('id');
+      if ((rows as List<dynamic>).isEmpty) {
+        return const Left(
+          AuthFailure(
+            'Only the comment author or an admin can delete this comment.',
+          ),
+        );
+      }
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure('Failed to delete comment: $e'));

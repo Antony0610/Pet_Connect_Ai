@@ -31,6 +31,8 @@ export interface EmergencyPetDossier {
   emergency_contact_name: string;
   emergency_contact_phone: string;
   owner_city: string;
+  is_lost?: boolean;
+  phone_shared?: boolean;
 }
 
 export interface VaccinationRecord {

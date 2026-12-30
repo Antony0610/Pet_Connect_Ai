@@ -621,13 +621,19 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                   rawModel != 'offline') {
                 restoredModel = _friendlyModelLabel(rawModel);
               }
-              _messages.add(
-                _ChatMessage(
-                  m.senderRole == 'user' ? _Role.user : _Role.ai,
-                  m.messageText,
-                  modelLabel: m.senderRole == 'user' ? null : restoredModel,
-                ),
-              );
+              final isUser = m.senderRole == 'user';
+              final extractedAction = isUser
+                  ? null
+                  : AppAction.extractFromText(m.messageText);
+              final cleanText = isUser
+                  ? m.messageText
+                  : AppAction.cleanDisplayText(m.messageText);
+              final chatMsg = _ChatMessage(
+                isUser ? _Role.user : _Role.ai,
+                cleanText,
+                modelLabel: isUser ? null : restoredModel,
+              )..action = extractedAction;
+              _messages.add(chatMsg);
             }
             if (restoredModel != null) {
               _activeModelShort = restoredModel!;
@@ -825,7 +831,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
               ? '${p.dateOfBirth!.year}-${p.dateOfBirth!.month.toString().padLeft(2, '0')}-${p.dateOfBirth!.day.toString().padLeft(2, '0')}'
               : 'Unknown';
           buffer.writeln(
-            '- ${p.name}: ${p.species}, ${p.breed ?? 'Unknown'}, ${p.gender}, DOB: $dobStr, Weight: ${p.weightKg ?? 'N/A'} kg, Health: ${p.healthStatus}',
+            '- ${p.name} (pet_id: ${p.id}): ${p.species}, ${p.breed ?? 'Unknown'}, ${p.gender}, DOB: $dobStr, Weight: ${p.weightKg ?? 'N/A'} kg, Health: ${p.healthStatus}',
           );
         }
       }
@@ -841,7 +847,7 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
         buffer.writeln('\nSMART COLLARS:');
         for (final c in scopedCollars) {
           buffer.writeln(
-            '- ${c.deviceId}: Battery ${c.batteryPercentage}%, Lost Mode ${c.isLostMode ? 'Active' : 'Normal'}',
+            '- ${c.deviceId} (collar_id: ${c.id}, pet_id: ${c.petId}): Battery ${c.batteryPercentage}%, Lost Mode ${c.isLostMode ? 'Active' : 'Normal'}',
           );
         }
       }
@@ -1793,10 +1799,25 @@ class _AiAssistantChatScreenState extends ConsumerState<AiAssistantChatScreen> {
                                         onExecuteAction: m.action != null
                                             ? () async {
                                                 setState(() {});
+                                                final activePets =
+                                                    ref
+                                                        .read(petsProvider)
+                                                        .valueOrNull ??
+                                                    const <Pet>[];
+                                                final activeFocusPet =
+                                                    _resolveFocusPet(
+                                                      activePets,
+                                                    );
                                                 await AiActionDispatcher.execute(
                                                   context: context,
                                                   ref: ref,
                                                   action: m.action!,
+                                                  activePetId:
+                                                      _contextMode ==
+                                                          AiChatContextMode
+                                                              .singlePet
+                                                      ? activeFocusPet?.id
+                                                      : null,
                                                 );
                                                 if (mounted) setState(() {});
                                               }

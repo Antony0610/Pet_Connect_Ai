@@ -56,6 +56,10 @@
                 <data
                     android:scheme="https"
                     android:host="petconnectai.vercel.app"
+                    android:pathPrefix="/passport" />
+                <data
+                    android:scheme="https"
+                    android:host="petconnectai.vercel.app"
                     android:pathPrefix="/missing" />
                 <data
                     android:scheme="https"

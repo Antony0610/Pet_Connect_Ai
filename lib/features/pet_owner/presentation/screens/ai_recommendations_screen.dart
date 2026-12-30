@@ -65,7 +65,10 @@ class AiRecommendationsScreen extends ConsumerWidget {
                   icon: Icons.health_and_safety_rounded,
                   title: 'Recommendation (${scan.urgencyLevel})',
                   detail: r.toString(),
-                  priority: scan.urgencyLevel == 'CRITICAL'
+                  priority:
+                      scan.urgencyLevel.toUpperCase() == 'EMERGENCY' ||
+                          scan.urgencyLevel.toUpperCase() == 'CRITICAL' ||
+                          scan.urgencyLevel.toUpperCase() == 'URGENT'
                       ? _Priority.recommended
                       : _Priority.suggested,
                   action: 'View details',
